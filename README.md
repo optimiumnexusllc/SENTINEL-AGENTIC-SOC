@@ -6,6 +6,8 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
+[![Version](https://img.shields.io/badge/version-4.28.0-22D3EE?style=flat-square)](VERSION)
+[![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
 [![Wazuh](https://img.shields.io/badge/Wazuh-4.14-7C3AED?style=flat-square)](https://wazuh.com)
 [![Python](https://img.shields.io/badge/Python-stdlib%20only-22D3EE?style=flat-square)](#)
@@ -16,15 +18,20 @@ SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque �
 
 ---
 
+> **Sommaire** · [Pourquoi](#pourquoi-sentinel-agentic-soc) · [Voir en action](#voir-en-action) · [Architecture](#architecture) · [Fonctionnalités](#fonctionnalités) · [Déploiement](#déploiement-all-in-one) · [Exploitation](#exploitation-cli-sentinel-soc) · [Tenants & agents](#tenants--agents-mssp) · [Édition Scale](#monter-en-charge--édition-scale-optionnelle) · [Qualité & CI](#qualité-sécurité--ci) · [Documentation](#documentation) · [Licence](#licence--attribution)
+
+---
+
 ## Pourquoi SENTINEL-AGENTIC-SOC ?
 
-Monter un SOC, c'est d'habitude des semaines d'intégration : SIEM ici, SOAR là, un scanner de vulnérabilités à brancher, un moteur d'enrichissement à écrire, du multi-tenant à bricoler, et une pile de conteneurs à maintenir. **SENTINEL-AGENTIC-SOC collapse tout ça en une seule plateforme auto-installée.** Vous lancez `bootstrap.sh`, vous revenez 20 minutes plus tard, et vous avez un centre d'opérations de sécurité complet, rebrandé à vos couleurs, avec une IA qui trie vos alertes et un copilot qui répond à vos questions.
+Monter un SOC, c'est d'habitude des semaines d'intégration : SIEM ici, SOAR là, un scanner de vulnérabilités à brancher, un moteur d'enrichissement à écrire, du multi-tenant à bricoler, et une pile de conteneurs à maintenir. **SENTINEL-AGENTIC-SOC réduit tout cela à une seule plateforme auto-installée.** Vous lancez `bootstrap.sh`, vous revenez 20 minutes plus tard, et vous avez un centre d'opérations de sécurité complet, rebrandé à vos couleurs, avec une IA qui trie vos alertes et un copilot qui répond à vos questions.
 
 - 🧠 **Agentique, pas juste « avec de l'IA »** — un moteur local (Ollama) ou distant (OpenAI/Anthropic-compatible) analyse, contextualise et priorise *chaque* alerte, écrit des règles de corrélation à partir de logs bruts, et alimente un copilot qui traduit vos questions en requêtes SIEM.
 - 🛰️ **Souverain** — tourne entièrement sur votre VM, modèle IA inclus. Aucune donnée de santé ne quitte votre périmètre.
 - 🏷️ **White-label jusqu'à l'os** — marque, thème, console, et jusqu'au GRUB / Plymouth / MOTD du système.
 - 🧩 **Tout-en-un, zéro conteneur** — Python stdlib uniquement, aucune dépendance exotique, un seul artefact à auditer.
 - 🏢 **Multi-tenant MSSP** — un tenant = un groupe d'agents + isolation RBAC/DLS + rapports IA dédiés. Hébergez autant de clients que vous voulez.
+- 📈 **Prêt à grandir** — l'[édition Scale](#monter-en-charge--édition-scale-optionnelle) ajoute un bus sémantique et l'architecture en couches, **sans jamais casser** le chemin mono-VM.
 
 ---
 
@@ -56,14 +63,15 @@ Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives
 | Domaine | Ce que vous obtenez |
 |---|---|
 | **Triage par IA** | Analyse, contextualisation et priorisation automatiques de chaque alerte (règles `100900+`). |
-| **Copilot SOC** | Questions en langage naturel → requête SIEM générée, exécutée, puis réponse. **Planificateur heuristique de secours + recherche auto-réparante** : le copilot renvoie toujours les événements, même si le modèle local est lent ou si le mapping d'index est dégradé. |
+| **Copilot SOC** | Questions en langage naturel → requête SIEM générée, exécutée, puis réponse. **Planificateur heuristique de secours + recherche auto-réparante + réponse déterministe de repli** : le copilot renvoie toujours les événements, même si le modèle local est lent, hors service, ou si le mapping d'index est dégradé. Garanti par des tests de non-régression. |
 | **SOAR agentique** | Blocage d'IP, isolation d'hôte, désactivation de compte — avec approbation humaine, double validation (4-eyes) et SLA. |
 | **Vulnérabilités** | Détecteur natif Wazuh (chaque poste) **+** Trivy (conteneurs & dépendances), scan à la demande depuis la console, priorisation par risque réel. |
 | **Détection-as-code** | Règles **Sigma** et **YARA** (CRUD, import, absorption depuis sources tierces) + génération de règles de corrélation depuis des logs bruts. |
-| **Multi-tenant** | Cloisonnement RBAC/DLS, synchro avec les groupes d'agents, 2 rapports IA par tenant. |
+| **Multi-tenant** | Cloisonnement RBAC/DLS, synchro avec les groupes d'agents, 2 rapports IA par tenant, isolation vérifiée automatiquement. |
 | **Conformité** | Contrôles NIST, PCI-DSS, ISO 27001/27002 évalués sur preuves réelles. |
 | **Rapports** | Exécutif + technique, par tenant, planifiés ou à la demande, avec graphiques natifs. |
 | **White-label** | De la console jusqu'au boot de l'OS. |
+| **Scale (opt-in)** | Bus sémantique (DLQ, replay, topics par tenant) + normalisation OCSF-lite ; architecture en couches activable par capacités. |
 
 ---
 
@@ -143,7 +151,7 @@ Un **tenant** représente un client/une entité et peut accueillir **autant de P
 sudo WAZUH_MANAGER='<SIEM_FQDN>' WAZUH_AGENT_GROUP='tenant_<id>' dpkg -i sentinel-agentic-soc-agent_*.deb
 ```
 
-Toutes les alertes d'un agent sont automatiquement taguées et isolées sur son tenant.
+Toutes les alertes d'un agent sont automatiquement taguées et isolées sur son tenant. L'étanchéité inter-tenant est **vérifiée automatiquement** à chaque build (voir [Qualité & CI](#qualité-sécurité--ci)).
 
 ---
 
@@ -151,21 +159,43 @@ Toutes les alertes d'un agent sont automatiquement taguées et isolées sur son 
 
 Besoin d'aller au-delà de la VM unique ? L'**édition Scale** introduit l'architecture en couches (ingestion fabric → bus sémantique → ontologie → maillage d'agents → runtime de mission → delivery) **par capacités activables, désactivées par défaut**, sans jamais casser le chemin mono-VM.
 
-La **Couche 0 est livrée** : un **bus sémantique** durable (DLQ, replay, topics par tenant) avec normalisation **OCSF-lite**, **stdlib-only** (backend fichier par défaut, bascule Kafka/Redpanda sans changement de code).
+La **Couche 0 est livrée (GA)** : un **bus sémantique** durable (DLQ, replay, topics par tenant) avec normalisation **OCSF-lite**, **stdlib-only** (backend fichier par défaut, bascule Kafka/Redpanda sans changement de code applicatif).
 
 ```bash
 sudo ./scale/install-scale.sh        # installateur opt-in, idempotent
 sentinel-scale status                # carte des capacités (Couche 0→5)
 sentinel-scale bus stats             # topics, offsets, lag, DLQ
+sentinel-scale bus replay events.ingest.dlq --to events.<tenant>   # rejeu
 ```
 
 > Guide complet, ordre de déploiement par ROI, et chemin de montée en charge : [`docs/SCALE.md`](docs/SCALE.md).
 
 ---
 
-## Dépannage
+## Qualité, sécurité & CI
 
-Les incidents fréquents (pare-feu/SSH, API Wazuh désalignée, mapping d'index, manager qui ne démarre pas) et leurs correctifs sont documentés dans [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
+Chaque *commit* est validé automatiquement par l'intégration continue ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) :
+
+- **Syntaxe & lint shell** — `bash -n` et `shellcheck -S error` sur l'installateur, le bootstrap et l'installateur Scale.
+- **Intégrité de l'installateur** — équilibre des *heredocs* embarqués et compilation (`py_compile`) des 11 modules Python embarqués.
+- **Non-régression du Copilot** — [`tests/test_copilot_pipeline.py`](tests/test_copilot_pipeline.py) rejoue la séquence réelle `plan → requête → recherche → réponse` et verrouille : réponse toujours fondée sur de vrais événements (même LLM en panne ou JSON invalide), auto-réparation sur mapping dégradé, **filtre tenant forcé toujours présent, aucune fuite inter-tenant**.
+- **Édition Scale** — 15 tests du bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités).
+- **Cohérence de version** — `VERSION` aligné sur l'installateur.
+
+Côté exécution, la plateforme applique le moindre privilège (services dédiés, actions privilégiées désactivées par défaut, secrets hors dépôt) et fournit `sudo sentinel-soc healthcheck` pour un contrôle de santé complet, test IA et isolation multi-tenant inclus.
+
+---
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Procédure de déploiement, phases, options ciblées |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Exploitation quotidienne, CLI, sauvegardes |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Composants, flux de données, choix de conception |
+| [`docs/SCALE.md`](docs/SCALE.md) | Édition Scale, couches, ordre de déploiement par ROI |
+| [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
+| [`config/sentinel-soc.conf.example`](config/sentinel-soc.conf.example) | Référence de configuration commentée |
 
 ---
 
