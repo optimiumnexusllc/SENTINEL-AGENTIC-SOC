@@ -1,43 +1,75 @@
 <div align="center">
 
-# SENTINEL-AGENTIC-SOC
+![SENTINEL-AGENTIC-SOC](docs/screenshots/hero.png)
 
-**Plateforme SOC agentique, souveraine et white-label — tout-en-un.**
+**Le SOC agentique que vous déployez en une commande — et que vous vendez sous votre marque.**
 
-SIEM + XDR + SOAR + détection de vulnérabilités + triage par IA + multi-tenant,
-déployés sur une seule VM par un installateur idempotent, sans Docker.
+SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
+
+[![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
+[![Wazuh](https://img.shields.io/badge/Wazuh-4.14-7C3AED?style=flat-square)](https://wazuh.com)
+[![Python](https://img.shields.io/badge/Python-stdlib%20only-22D3EE?style=flat-square)](#)
+[![White-label](https://img.shields.io/badge/white--label-complet-7C3AED?style=flat-square)](#)
+[![License](https://img.shields.io/badge/licence-propriétaire-64789a?style=flat-square)](LICENSE)
 
 </div>
 
 ---
 
-## Qu'est-ce que c'est ?
+## Pourquoi SENTINEL-AGENTIC-SOC ?
 
-SENTINEL-AGENTIC-SOC est une plateforme de sécurité opérationnelle complète,
-bâtie sur **Wazuh 4.14** (SIEM/XDR) et **OpenSearch** (indexeur + dashboards),
-entièrement rebrandée et augmentée de capacités agentiques :
+Monter un SOC, c'est d'habitude des semaines d'intégration : SIEM ici, SOAR là, un scanner de vulnérabilités à brancher, un moteur d'enrichissement à écrire, du multi-tenant à bricoler, et une pile de conteneurs à maintenir. **SENTINEL-AGENTIC-SOC collapse tout ça en une seule plateforme auto-installée.** Vous lancez `bootstrap.sh`, vous revenez 20 minutes plus tard, et vous avez un centre d'opérations de sécurité complet, rebrandé à vos couleurs, avec une IA qui trie vos alertes et un copilot qui répond à vos questions.
 
-- **Triage par IA** — chaque alerte est analysée, contextualisée et priorisée par un moteur IA local (Ollama) ou distant (OpenAI/Anthropic compatible).
-- **Copilot SOC** — posez vos questions en langage naturel ; le copilot génère la requête, interroge l'indexeur et répond (avec audit du plan).
-- **SOAR agentique** — réponse orchestrée (blocage d'IP, isolation d'hôte, désactivation de compte) avec approbation humaine, 4-eyes et SLA.
-- **Détection de vulnérabilités avancée** — détecteur natif Wazuh (chaque poste) + Trivy (conteneurs & dépendances), priorisation par **risque réel** (CVSS × EPSS × KEV).
-- **Détection-as-code** — règles **Sigma** (type SigmaHQ) et **YARA** (CRUD, import, génération de règles de corrélation depuis des logs bruts, absorption depuis des sources tierces).
-- **Multi-tenant** — cloisonnement MSSP par RBAC/DLS : un tenant = un groupe d'agents, isolation des données, rapport IA par tenant.
-- **Conformité** — contrôles NIST, PCI-DSS, ISO 27001/27002 évalués sur preuves réelles.
-- **Console unifiée** — une interface SOC unique (SOAR, incidents, threat intel, playbooks, hunting, vulnérabilités, pentest/BAS, tenants, conformité, rapports).
-- **White-label complet** — marque, thème, console, et jusqu'au GRUB/Plymouth/MOTD de l'OS.
+- 🧠 **Agentique, pas juste « avec de l'IA »** — un moteur local (Ollama) ou distant (OpenAI/Anthropic-compatible) analyse, contextualise et priorise *chaque* alerte, écrit des règles de corrélation à partir de logs bruts, et alimente un copilot qui traduit vos questions en requêtes SIEM.
+- 🛰️ **Souverain** — tourne entièrement sur votre VM, modèle IA inclus. Aucune donnée de santé ne quitte votre périmètre.
+- 🏷️ **White-label jusqu'à l'os** — marque, thème, console, et jusqu'au GRUB / Plymouth / MOTD du système.
+- 🧩 **Tout-en-un, zéro conteneur** — Python stdlib uniquement, aucune dépendance exotique, un seul artefact à auditer.
+- 🏢 **Multi-tenant MSSP** — un tenant = un groupe d'agents + isolation RBAC/DLS + rapports IA dédiés. Hébergez autant de clients que vous voulez.
 
-Le tout est livré comme **un seul script Bash idempotent** (stdlib Python uniquement,
-aucune dépendance exotique) qui embarque les modules, la console et le kit d'agents.
+---
+
+## Voir en action
+
+Chaque tenant reçoit **deux rapports automatisés** — un rapport exécutif pour la direction et un rapport technique pour les analystes — générés par l'IA et illustrés de graphiques natifs (jauge de risque, tendances, camemberts, barres), sans dépendance externe.
+
+| Rapport exécutif (direction) | Rapport technique (analystes) |
+|---|---|
+| ![Rapport exécutif](docs/screenshots/rapport-executif.png) | ![Rapport technique](docs/screenshots/rapport-technique.png) |
+| Jauge de posture de risque, tendance d'activité, répartition par sévérité, agents les plus exposés, tactiques MITRE — langage clair, orienté décision. | Événements notables, IOC, vulnérabilités ouvertes priorisées, règles déclenchées, MITRE ATT&CK, sources IP — dense et opérationnel. |
+
+> Les captures ci-dessus sont des rapports réels générés par la plateforme (données de démonstration).
+
+---
+
+## Architecture
+
+![Architecture](docs/screenshots/architecture.png)
+
+Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives + **Sigma** + **YARA**) et indexe dans **OpenSearch**. Le moteur agentique enrichit et priorise, le détecteur de vulnérabilités score au **risque réel (CVSS × EPSS × KEV)**, et tout converge dans **une console unifiée** : SOAR, incidents, threat intel, playbooks, hunting, vulnérabilités, pentest/BAS, tenants, conformité et rapports.
+
+> Détails : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## Fonctionnalités
+
+| Domaine | Ce que vous obtenez |
+|---|---|
+| **Triage par IA** | Analyse, contextualisation et priorisation automatiques de chaque alerte (règles `100900+`). |
+| **Copilot SOC** | Questions en langage naturel → requête SIEM générée, exécutée, puis réponse. **Planificateur heuristique de secours + recherche auto-réparante** : le copilot renvoie toujours les événements, même si le modèle local est lent ou si le mapping d'index est dégradé. |
+| **SOAR agentique** | Blocage d'IP, isolation d'hôte, désactivation de compte — avec approbation humaine, double validation (4-eyes) et SLA. |
+| **Vulnérabilités** | Détecteur natif Wazuh (chaque poste) **+** Trivy (conteneurs & dépendances), scan à la demande depuis la console, priorisation par risque réel. |
+| **Détection-as-code** | Règles **Sigma** et **YARA** (CRUD, import, absorption depuis sources tierces) + génération de règles de corrélation depuis des logs bruts. |
+| **Multi-tenant** | Cloisonnement RBAC/DLS, synchro avec les groupes d'agents, 2 rapports IA par tenant. |
+| **Conformité** | Contrôles NIST, PCI-DSS, ISO 27001/27002 évalués sur preuves réelles. |
+| **Rapports** | Exécutif + technique, par tenant, planifiés ou à la demande, avec graphiques natifs. |
+| **White-label** | De la console jusqu'au boot de l'OS. |
 
 ---
 
 ## Déploiement all-in-one
 
-### Pré-requis
-- **OS** : Ubuntu 22.04 / 24.04 ou Debian 11 / 12 (VM dédiée).
-- **Ressources** : 8 Go RAM, 4 vCPU, 50 Go disque (minimum).
-- **Accès** : root/sudo, et un accès réseau sortant (installation des paquets Wazuh/OpenSearch).
+**Pré-requis** : Ubuntu 22.04/24.04 ou Debian 11/12 (VM dédiée) · 8 Go RAM, 4 vCPU, 50 Go disque (minimum) · root/sudo + accès réseau sortant.
 
 ### Option A — en une commande (recommandé)
 ```bash
@@ -49,7 +81,7 @@ sudo ./bootstrap.sh
 ### Option B — avec configuration personnalisée
 ```bash
 cp config/sentinel-soc.conf.example sentinel-soc.conf
-# éditez sentinel-soc.conf (FQDN, multi-tenant, IA, etc.)
+# éditez : FQDN, multi-tenant, fournisseur IA, SMTP, white-label…
 sudo ./bootstrap.sh -c sentinel-soc.conf
 ```
 
@@ -58,17 +90,16 @@ sudo ./bootstrap.sh -c sentinel-soc.conf
 curl -fsSL https://raw.githubusercontent.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC/main/bootstrap.sh | sudo bash
 ```
 
-L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où elle
-s'est arrêtée. Durée typique : 15–30 min (selon le réseau et le tirage du modèle IA).
+L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où elle s'est arrêtée. Durée typique : 15–30 min (selon le réseau et le tirage du modèle IA).
 
-> Voir [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) pour la procédure détaillée, les
-> phases, et le déploiement ciblé (`--only`, `--dry-run`).
+> Procédure détaillée, phases et déploiement ciblé (`--only`, `--dry-run`) : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ---
 
 ## Après l'installation
 
 - **Console SOC** : `https://<SIEM_FQDN>/console/`
+- **Copilot IA** : `https://<SIEM_FQDN>/copilot/`
 - **Dashboard SIEM** : `https://<SIEM_FQDN>/`
 - **Mots de passe** générés : `sudo sentinel-soc show-password admin` (et `wazuh`, `wazuh-wui`…)
 
@@ -85,11 +116,12 @@ sudo sentinel-soc healthcheck   # contrôles de santé (dont test IA et isolatio
 |---|---|
 | `status` / `healthcheck` | état synthétique / contrôles de santé |
 | `set-address <fqdn-ou-ip>` | change l'adresse publiée et l'applique partout |
-| `tenant-add <id> --name "Nom"` / `tenant-list` / `tenant-del <id>` | gestion des tenants |
-| `scan-now` | scan de vulnérabilités Trivy immédiat |
+| `tenant-list` / `tenant-del <id>` | gestion des tenants (création depuis la console) |
+| `scan-now` | scan de vulnérabilités Trivy immédiat (aussi disponible dans la console) |
 | `rule-sync` | absorbe les règles Sigma/YARA des sources tierces activées |
 | `agent-build` / `agent-cmds` | construit / affiche les commandes d'enrôlement d'agents |
 | `resync-api-password` | réaligne les comptes API Wazuh + dashboard sur les secrets stockés |
+| `fix-index-mapping [--delete]` | répare le mapping d'index (et supprime les indices cassés) |
 | `soar-list` / `soar-approve <id>` / `soar-deny <id>` | file d'approbation SOAR |
 | `pentest-run` / `pentest-report` | validation de détection (BAS) |
 | `backup` | sauvegarde immédiate de la configuration |
@@ -100,12 +132,7 @@ sudo sentinel-soc healthcheck   # contrôles de santé (dont test IA et isolatio
 
 ## Tenants & agents (MSSP)
 
-Un **tenant** représente un client/une entité et peut accueillir **autant de PC et
-serveurs que nécessaire**. Chaque tenant correspond à un groupe d'agents
-`tenant_<id>` et à une isolation DLS côté indexeur.
-
-Provisionner depuis la console (onglet **Tenants**), puis enrôler chaque machine
-dans le groupe du tenant :
+Un **tenant** représente un client/une entité et peut accueillir **autant de PC et serveurs que nécessaire**. Vous le créez depuis la console (onglet **Tenants**) ; la plateforme provisionne alors le rôle RBAC, l'isolation DLS, le groupe d'agents `tenant_<id>` et le compte de service des rapports. Il ne reste qu'à enrôler les machines :
 
 ```powershell
 # Windows
@@ -120,36 +147,14 @@ Toutes les alertes d'un agent sont automatiquement taguées et isolées sur son 
 
 ---
 
-## Architecture
-
-```
-          ┌───────────────────────────── VM unique (Ubuntu/Debian) ─────────────────────────────┐
- Agents → │  wazuh-manager ──► analysisd ──► indexeur OpenSearch ──► dashboards (rebrandés)       │
- (parc)   │        │                 │                                                            │
-          │        └─► spool IA ─► moteur IA (triage) ─► règles 100900+ ─► alertes enrichies      │
-          │  Console unifiée (:443/console) ─ SOAR ─ modules SOC ─ copilot ─ rapports IA          │
-          │  Trivy (vuln) ─ pentest/BAS ─ multi-tenant RBAC/DLS ─ white-label OS                  │
-          └─────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-> Détails : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
----
-
 ## Dépannage
 
-Les incidents fréquents (pare-feu/SSH, API Wazuh désalignée, mapping d'index,
-manager qui ne démarre pas) et leurs correctifs sont documentés dans
-[`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
+Les incidents fréquents (pare-feu/SSH, API Wazuh désalignée, mapping d'index, manager qui ne démarre pas) et leurs correctifs sont documentés dans [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 
 ---
 
 ## Licence & attribution
 
-SENTINEL-AGENTIC-SOC s'appuie sur des logiciels libres (Wazuh, OpenSearch, Trivy…)
-sous leurs licences respectives — voir [`NOTICE`](NOTICE). Les scripts de
-déploiement et d'industrialisation de ce dépôt sont distribués selon la
-[`LICENSE`](LICENSE). Vérifiez la compatibilité des licences avant toute
-redistribution commerciale.
+SENTINEL-AGENTIC-SOC s'appuie sur des logiciels libres (Wazuh, OpenSearch, Trivy…) sous leurs licences respectives — voir [`NOTICE`](NOTICE). Les scripts de déploiement et d'industrialisation de ce dépôt sont distribués selon la [`LICENSE`](LICENSE). Vérifiez la compatibilité des licences avant toute redistribution commerciale.
 
 © Optimium Nexus LLC — SENTINEL-AGENTIC-SOC.

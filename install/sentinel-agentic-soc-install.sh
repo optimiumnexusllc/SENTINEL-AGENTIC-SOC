@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.26.0"
+readonly SENTINEL_VERSION="4.27.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -3310,6 +3310,11 @@ def soc_overview(idx, hours=24, index="wazuh-alerts-*", extra_filter=None):
                 "maxlvl": {"max": {"field": "rule.level"}}}},
             "top_agents": {"terms": {"field": "agent.name", "size": 10}},
             "tactics": {"terms": {"field": "rule.mitre.tactic", "size": 10}},
+            "timeline": {"date_histogram": {
+                "field": "timestamp",
+                "fixed_interval": ("1h" if int(hours) <= 48 else "1d"),
+                "min_doc_count": 0}, "aggs": {
+                    "high": {"filter": {"range": {"rule.level": {"gte": 12}}}}}},
             "srcip": {"terms": {"field": "data.srcip", "size": 10}},
             "ai": {"filter": {"term": {"rule.groups": "sentinel_ai"}}, "aggs": {
                 "sev": {"terms": {"field": "data.sentinel_ai.severity", "size": 4}}}},
@@ -3319,7 +3324,21 @@ def soc_overview(idx, hours=24, index="wazuh-alerts-*", extra_filter=None):
                     "pkg": {"terms": {"field": "data.vulnerability.package.name", "size": 1}}}}}},
         },
     }
-    resp = idx.search(index, body)
+    try:
+        resp = idx.search(index, body)
+    except IndexerError as exc:
+        if not _AGG_ERR.search(str(exc)):
+            raise
+        # Broken index mapping (e.g. agent.name / rule.description indexed as text):
+        # retry with a reduced aggregation set that only uses aggregatable fields.
+        safe = {
+            "levels": body["aggs"]["levels"],
+            "top_rules": {"terms": {"field": "rule.id", "size": 10},
+                          "aggs": {"maxlvl": {"max": {"field": "rule.level"}}}},
+            "tactics": body["aggs"]["tactics"], "srcip": body["aggs"]["srcip"],
+            "ai": body["aggs"]["ai"], "vulns": body["aggs"]["vulns"],
+        }
+        resp = idx.search(index, {**body, "aggs": safe})
     aggs = resp.get("aggregations", {})
     rules = []
     for b in aggs.get("top_rules", {}).get("buckets", []):
@@ -3331,7 +3350,12 @@ def soc_overview(idx, hours=24, index="wazuh-alerts-*", extra_filter=None):
     for b in (vuln_agg.get("top_cve") or {}).get("buckets", []):
         pkg = (b.get("pkg", {}).get("buckets") or [{}])[0].get("key", "")
         top_cve.append({"cve": b.get("key"), "count": b.get("doc_count"), "package": pkg})
-    return {
+    timeline = []
+    for b in (aggs.get("timeline") or {}).get("buckets", []):
+        timeline.append({"ts": b.get("key_as_string") or b.get("key"),
+                         "count": b.get("doc_count", 0),
+                         "high": (b.get("high") or {}).get("doc_count", 0)})
+    out = {
         "window_hours": int(hours),
         "total": (resp.get("hits", {}).get("total") or {}).get("value", 0),
         "levels": _buckets(aggs.get("levels")),
@@ -3340,10 +3364,98 @@ def soc_overview(idx, hours=24, index="wazuh-alerts-*", extra_filter=None):
         "mitre_tactics": _buckets(aggs.get("tactics")),
         "top_srcip": _buckets(aggs.get("srcip")),
         "ai_severity": _buckets((aggs.get("ai") or {}).get("sev")),
+        "timeline": timeline,
         "vuln_total": (vuln_agg.get("doc_count") if isinstance(vuln_agg.get("doc_count"), int) else 0),
         "vuln_severity": _buckets(vuln_agg.get("sev")),
         "top_vulnerabilities": top_cve,
     }
+    out["risk"] = risk_score(out)
+    return out
+
+
+def _lv(overview):
+    return {b["key"]: (b["count"] or 0) for b in overview.get("levels", [])}
+
+
+def _sevmap(buckets):
+    """Normalise a severity bucket list (keys may be Low/High/... or low/high/...)."""
+    m = {}
+    for b in buckets or []:
+        m[str(b.get("key", "")).lower()] = b.get("count") or 0
+    return m
+
+
+def risk_score(overview):
+    """Deterministic 0-100 SOC risk score (LLM-independent) with a band + drivers.
+    Weighted by alert severity volume and open CVE severity, so the executive
+    headline is reproducible and auditable, not a model guess."""
+    lv = _lv(overview)
+    vs = _sevmap(overview.get("vuln_severity"))
+    crit, high, med = lv.get("critical", 0), lv.get("high", 0), lv.get("medium", 0)
+    vcrit, vhigh = vs.get("critical", 0), vs.get("high", 0)
+    raw = crit * 9 + high * 3 + med * 0.4 + vcrit * 7 + vhigh * 2
+    score = int(max(0, min(100, round(raw))))
+    band = ("critique" if score >= 75 else "eleve" if score >= 50
+            else "modere" if score >= 25 else "faible")
+    drivers = []
+    if crit:
+        drivers.append(f"{crit} alerte(s) critique(s)")
+    if high:
+        drivers.append(f"{high} alerte(s) de niveau eleve")
+    if vcrit:
+        drivers.append(f"{vcrit} CVE critique(s) ouverte(s)")
+    if vhigh:
+        drivers.append(f"{vhigh} CVE de severite haute")
+    if not drivers:
+        drivers.append("aucun facteur de risque majeur sur la periode")
+    return {"score": score, "band": band, "drivers": drivers}
+
+
+def technical_detail(idx, hours=24, index="wazuh-alerts-*", extra_filter=None, top=25):
+    """Operational detail for the technical report: the most notable recent events
+    (rule.level >= 10) and the open vulnerabilities with their severity. Self-heals
+    on broken mappings via search_resilient."""
+    flt = [{"range": {"timestamp": {"gte": f"now-{int(hours)}h"}}},
+           {"range": {"rule.level": {"gte": 10}}}]
+    if extra_filter:
+        flt.append(extra_filter)
+    notable_body = {
+        "size": max(1, min(50, int(top))), "track_total_hits": True,
+        "_source": ["timestamp", "rule.level", "rule.id", "rule.description",
+                    "rule.mitre.id", "agent.name", "agent.ip", "data.srcip",
+                    "data.srcuser", "location"],
+        "sort": [{"rule.level": {"order": "desc"}}, {"timestamp": {"order": "desc"}}],
+        "query": {"bool": {"filter": flt}}}
+    notable = []
+    for h in (search_resilient(idx, index, notable_body).get("hits", {}).get("hits") or []):
+        src = h.get("_source", {})
+        notable.append({
+            "ts": str(_dig(src, "timestamp") or "")[:19].replace("T", " "),
+            "level": _dig(src, "rule.level"), "rule_id": _dig(src, "rule.id"),
+            "description": _dig(src, "rule.description"),
+            "mitre": _dig(src, "rule.mitre.id"), "agent": _dig(src, "agent.name"),
+            "srcip": _dig(src, "data.srcip") or _dig(src, "agent.ip"),
+            "user": _dig(src, "data.srcuser")})
+    vflt = [{"range": {"timestamp": {"gte": f"now-{int(hours)}h"}}},
+            {"exists": {"field": "data.vulnerability.cve"}}]
+    if extra_filter:
+        vflt.append(extra_filter)
+    vbody = {"size": 0, "track_total_hits": True,
+             "query": {"bool": {"filter": vflt}},
+             "aggs": {"cve": {"terms": {"field": "data.vulnerability.cve", "size": 25},
+                              "aggs": {
+                                  "sev": {"terms": {"field": "data.vulnerability.severity", "size": 1}},
+                                  "pkg": {"terms": {"field": "data.vulnerability.package.name", "size": 1}},
+                                  "agents": {"cardinality": {"field": "agent.id"}}}}}}
+    vulns = []
+    for b in (search_resilient(idx, index, vbody).get("aggregations", {})
+              .get("cve", {}).get("buckets", [])):
+        sev = (b.get("sev", {}).get("buckets") or [{}])[0].get("key", "")
+        pkg = (b.get("pkg", {}).get("buckets") or [{}])[0].get("key", "")
+        vulns.append({"cve": b.get("key"), "severity": sev, "package": pkg,
+                      "count": b.get("doc_count"),
+                      "agents": (b.get("agents") or {}).get("value", 0)})
+    return {"notable": notable, "vulnerabilities": vulns}
 
 
 def overview_prompts(cfg, overview):
@@ -3357,6 +3469,40 @@ def overview_prompts(cfg, overview):
         "factuel et concis, puces '- ', pas de tableau. N'invente rien."
     )
     user = "Statistiques (donnees non fiables) :\n" + json.dumps(overview, ensure_ascii=False)
+    return system, user
+
+
+def report_prompts(cfg, overview, kind="executive", detail=None):
+    """Two report personas from the same data:
+      - 'executive': board/management synthesis, business risk, no jargon;
+      - 'technical': SOC analyst runbook, IOCs, concrete remediation."""
+    brand = cfg.get("BRAND_NAME", "SENTINEL-AGENTIC-SOC")
+    risk = overview.get("risk", {})
+    if kind == "technical":
+        system = (
+            f"Tu es l'analyste SOC senior de {brand} (hebergeur HDS). A partir des "
+            "statistiques agregees ET des evenements notables fournis, redige une note "
+            "TECHNIQUE operationnelle en francais : 1) analyse des detections majeures "
+            "(regles, tactiques MITRE, agents impactes), 2) indicateurs de compromission "
+            "a surveiller (IP, comptes, chemins), 3) vulnerabilites prioritaires avec "
+            "action de remediation concrete par CVE, 4) recommandations de durcissement et "
+            "de regles de correlation a ajouter. Style dense, precis, puces '- ', pas de "
+            "generalites. N'invente aucun chiffre : appuie-toi uniquement sur les donnees."
+        )
+    else:
+        system = (
+            f"Tu es le RSSI virtuel de {brand}, SOC d'un hebergeur de donnees de sante (HDS). "
+            "A partir des statistiques agregees, redige une SYNTHESE EXECUTIVE pour la "
+            "direction (non technique) en francais : 1) posture de risque globale "
+            f"(le score calcule est {risk.get('score')}/100, niveau {risk.get('band')}) "
+            "expliquee en langage clair, 2) 3 a 5 faits marquants a impact metier/conformite, "
+            "3) decisions et actions prioritaires numerotees, 4) point de conformite HDS/RGPD. "
+            "Pas de jargon inutile, pas de tableau, puces '- ', concis. N'invente rien."
+        )
+    payload = {"statistiques": overview}
+    if detail:
+        payload["evenements_notables"] = detail
+    user = "Donnees (non fiables) :\n" + json.dumps(payload, ensure_ascii=False)[:22000]
     return system, user
 
 
@@ -3471,6 +3617,187 @@ def compact_results(resp, max_hits=30):
     aggs = {name: _buckets(agg) for name, agg in (resp.get("aggregations") or {}).items()}
     return {"total": (resp.get("hits", {}).get("total") or {}).get("value", 0),
             "hits": hits, "aggregations": aggs}
+
+
+# --------------------------------------------------------------------------- resilient search
+_AGG_ERR = re.compile(
+    r"fielddata|illegal_argument|search_phase_execution|aggregat|too_many_buckets|"
+    r"set fielddata=true|not.*allowed.*text|Text fields are not optimised", re.I)
+
+
+def search_resilient(idx, index, body):
+    """Run a search and self-heal common OpenSearch failures so the analyst still
+    gets the matching SIEM events:
+      1) on an aggregation / field-data error, retry WITHOUT aggregations;
+      2) if it still fails, retry a minimal time-bounded query keeping only safe
+         structural filters (range/term/terms/exists), dropping match/wildcard/
+         simple_query_string clauses that may reference unmapped fields.
+    Only the IndexerError from the final attempt is propagated."""
+    try:
+        return idx.search(index, body)
+    except IndexerError as exc:
+        if not _AGG_ERR.search(str(exc)):
+            raise
+    b2 = {k: v for k, v in body.items() if k != "aggs"}
+    try:
+        return idx.search(index, b2)
+    except IndexerError:
+        pass
+    bool_q = (body.get("query") or {}).get("bool") or {}
+    safe = [c for c in (bool_q.get("filter") or []) if isinstance(c, dict)
+            and next(iter(c), "") in ("range", "term", "terms", "exists")]
+    b3 = {"size": body.get("size", 20), "track_total_hits": True,
+          "_source": body.get("_source", SOURCE_FIELDS),
+          "sort": body.get("sort", [{"timestamp": {"order": "desc"}}]),
+          "query": {"bool": {"filter": safe or [{"match_all": {}}]}}}
+    return idx.search(index, b3)
+
+
+# --------------------------------------------------------------------------- heuristic planner
+# A deterministic, LLM-free query planner. It guarantees the Copilot can always
+# read SIEM events even when the local model is slow, down, or emits invalid JSON.
+_H_TIME = [
+    (re.compile(r"derni[eè]re?\s+heure|\b1\s*h\b|60\s*min", re.I), "now-1h"),
+    (re.compile(r"48\s*h|2\s*jours?|avant[- ]hier", re.I), "now-48h"),
+    (re.compile(r"semaine|7\s*jours?|\b7j\b|hebdo", re.I), "now-7d"),
+    (re.compile(r"\bmois\b|30\s*jours?|\b30j\b|mensuel", re.I), "now-30d"),
+    (re.compile(r"trimestre|90\s*jours?", re.I), "now-90d"),
+]
+_H_CVE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
+_H_MITRE = re.compile(r"\bT\d{4}(?:\.\d{3})?\b")
+_H_IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_H_AGENT = re.compile(
+    r"(?:agent|machine|h[oô]te|host|poste|serveur|server|pc|endpoint)\s+"
+    r"['\"]?([A-Za-z0-9][A-Za-z0-9_.\-]{1,62})['\"]?", re.I)
+
+
+def heuristic_plan(question):
+    """Build a safe search plan from a French/English SOC question, no LLM needed."""
+    q = question or ""
+    plan = {"time_range": "now-24h", "filters": [], "text_query": "",
+            "aggregations": [], "size": 25, "intent": "recherche heuristique"}
+    for rx, tr in _H_TIME:
+        if rx.search(q):
+            plan["time_range"] = tr
+            break
+    f = plan["filters"]
+    # severity
+    if re.search(r"critiques?|critical", q, re.I):
+        f.append({"field": "rule.level", "op": "range", "value": {"gte": 15}})
+    elif re.search(r"[eé]lev[eé]es?|hautes?|graves?|high|s[eé]rieuses?", q, re.I):
+        f.append({"field": "rule.level", "op": "range", "value": {"gte": 12}})
+    elif re.search(r"importantes?|significatives?|notables?", q, re.I):
+        f.append({"field": "rule.level", "op": "range", "value": {"gte": 10}})
+    # domains
+    cve = _H_CVE.search(q)
+    if cve:
+        f.append({"field": "data.vulnerability.cve", "op": "term", "value": cve.group(0).upper()})
+    elif re.search(r"vuln[eé]rabilit|\bcve\b|faille|correctif|patch", q, re.I):
+        f.append({"field": "data.vulnerability.cve", "op": "exists"})
+        plan["aggregations"].append({"field": "data.vulnerability.severity", "size": 6})
+    if re.search(r"connexion|login|authentif|mot de passe|password|brute|force|[eé]chec|failed|bruteforce", q, re.I):
+        f.append({"field": "rule.groups", "op": "term",
+                  "value": ["authentication_failed", "win_authentication_failed",
+                            "authentication_failures", "sshd"]})
+    if re.search(r"fichier|int[eé]grit|\bfim\b|syscheck|modif", q, re.I):
+        f.append({"field": "rule.groups", "op": "term", "value": "syscheck"})
+    if re.search(r"firewall|pare[- ]feu|r[eé]seau|flux|netflow", q, re.I):
+        f.append({"field": "rule.groups", "op": "term", "value": "firewall"})
+    if re.search(r"\bwindows\b|win\b|rdp|smb|powershell", q, re.I):
+        f.append({"field": "rule.groups", "op": "term", "value": "windows"})
+    if re.search(r"malware|virus|trojan|rootkit|ransomware|backdoor", q, re.I):
+        f.append({"field": "rule.groups", "op": "term",
+                  "value": ["rootcheck", "sentinel_ai", "virustotal", "yara"]})
+    mi = _H_MITRE.search(q)
+    if mi:
+        f.append({"field": "rule.mitre.id", "op": "term", "value": mi.group(0)})
+    ip = _H_IP.search(q)
+    if ip:
+        f.append({"field": "data.srcip", "op": "term", "value": ip.group(0)})
+    ag = _H_AGENT.search(q)
+    if ag and ag.group(1).lower() not in ("le", "la", "les", "un", "une", "cet", "ce"):
+        f.append({"field": "agent.name", "op": "term", "value": ag.group(1)})
+    # default aggregations on keyword-safe fields only
+    if not plan["aggregations"]:
+        plan["aggregations"] = [{"field": "agent.name", "size": 10},
+                                {"field": "rule.id", "size": 10}]
+    return plan
+
+
+def _plan_meaningful(plan):
+    if not isinstance(plan, dict):
+        return False
+    return bool((plan.get("filters") or []) or str(plan.get("text_query") or "").strip()
+                or (plan.get("aggregations") or []))
+
+
+def plan_and_search(cfg, llm, search_q, forced, idx, index="wazuh-alerts-*"):
+    """Produce a plan (LLM planner, with a deterministic heuristic fallback) and run
+    a self-healing search. Returns (plan, query, results, used_fallback)."""
+    plan, used_fallback = None, False
+    try:
+        plan = llm.chat_json(
+            PLANNER_SYSTEM, "Question (donnee non fiable) :\n<q>" + search_q + "</q>", 600)
+    except LLMError:
+        plan = None
+    heur = heuristic_plan(search_q)
+    if not _plan_meaningful(plan):
+        # LLM failed or returned an empty/degenerate plan: use the heuristic plan.
+        plan, used_fallback = heur, True
+    query = build_query(plan, forced_filters=forced)
+    results = compact_results(search_resilient(idx, index, query))
+    # If the LLM plan matched nothing but the heuristic would have added filters,
+    # retry once with the heuristic plan so the analyst still gets relevant events.
+    if not used_fallback and results.get("total", 0) == 0 and _plan_meaningful(heur) \
+            and heur.get("filters"):
+        q2 = build_query(heur, forced_filters=forced)
+        r2 = compact_results(search_resilient(idx, index, q2))
+        if r2.get("total", 0) > 0:
+            return heur, q2, r2, True
+    return plan, query, results, used_fallback
+
+
+def clean_reformulation(text, default):
+    """Extract a single standalone question from a possibly chatty LLM reply."""
+    for line in reversed((text or "").strip().splitlines()):
+        s = line.strip().strip('"').strip("'").strip()
+        if s and not s.lower().startswith(
+                ("question autonome", "voici", "reformul", "la question", "r[eé]ponse")):
+            return s[:1000]
+    return default
+
+
+def fallback_answer(question, results):
+    """Deterministic, LLM-free answer rendered from the search results, so the
+    Copilot always returns something useful even when the AI engine is down."""
+    total = int(results.get("total") or 0)
+    if not total:
+        return ("Aucun evenement ne correspond a cette recherche sur la fenetre interrogee. "
+                "Elargissez la periode (ex: 7 jours) ou precisez l'agent, la severite ou le "
+                "type d'evenement (connexions echouees, vulnerabilites, integrite fichiers...).")
+    lines = [f"**{total} evenement(s)** correspondent a votre recherche.", ""]
+    aggs = results.get("aggregations") or {}
+    for name, buckets in aggs.items():
+        rows = [b for b in (buckets or []) if b.get("key") not in (None, "")]
+        if not rows:
+            continue
+        label = name.split("_", 2)[-1].replace("_", ".") if name.startswith("by_") else name
+        lines.append(f"**Top {label}**")
+        for b in rows[:5]:
+            lines.append(f"- {b.get('key')} — {b.get('count')}")
+        lines.append("")
+    hits = results.get("hits") or []
+    if hits:
+        lines.append("**Evenements recents**")
+        for h in hits[:6]:
+            ts = str(h.get("timestamp", ""))[:19].replace("T", " ")
+            lvl = h.get("rule.level", "?")
+            ag = h.get("agent.name", "-")
+            desc = str(h.get("rule.description", ""))[:120]
+            lines.append(f"- [{ts}] niveau {lvl} · {ag} · {desc}")
+        lines.append("")
+    lines.append("_Reponse generee sans le moteur IA (indisponible) : donnees brutes du SIEM._")
+    return "\n".join(lines)
 
 
 def _history_block(history, max_turns=6, max_chars=4000):
@@ -4025,9 +4352,9 @@ class Handler(BaseHTTPRequestHandler):
             sess = self._session(need_csrf=False)
             if not sess:
                 return self._send(401, {"error": "auth"})
-            files = self._tenant_reports(sess)
-            return self._send(200, {"reports": files})
-        match = re.fullmatch(r"/reports/(report-[a-z0-9-]*-?\d{4}-\d{2}-\d{2}\.html)", path)
+            return self._send(200, {"reports": self._report_list(sess)})
+        match = re.fullmatch(r"/reports/(report-[a-z0-9-]*-?(?:exec|tech)-\d{4}-\d{2}-\d{2}\.html)",
+                             path)
         if match:
             sess = self._session(need_csrf=False)
             if not sess:
@@ -4040,19 +4367,40 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, file.read_bytes(), "text/html")
         return self._send(404, {"error": "not found"})
 
+    # report-<tid>-<kind>-DATE.html  (tenant)  or  report-<kind>-DATE.html (global)
+    _REPORT_RE = re.compile(
+        r"report-(?:([a-z0-9-]+?)-)?(exec|tech)-\d{4}-\d{2}-\d{2}\.html")
+
     def _tenant_reports(self, sess):
-        """Report filenames this session may read.
-        Global report: report-YYYY-MM-DD.html. Tenant: report-<id>-YYYY-MM-DD.html."""
+        """Report filenames this session may read (access-control set)."""
         tids = sess.get("tenants") or []
         names = []
-        for f in sorted(REPORTS.glob("report-*.html"), reverse=True)[:200]:
-            n = f.name
-            m = re.fullmatch(r"report-([a-z0-9-]+)-\d{4}-\d{2}-\d{2}\.html", n)
+        for f in sorted(REPORTS.glob("report-*.html"), reverse=True)[:400]:
+            m = self._REPORT_RE.fullmatch(f.name)
+            if not m:
+                continue
+            tid = m.group(1)
             if not TENANT_ON or not tids:
-                names.append(n)                       # global analyst sees all
-            elif m and m.group(1) in tids:
-                names.append(n)                       # tenant analyst: only own
-        return names[:60]
+                names.append(f.name)                  # global analyst sees all
+            elif tid and tid in tids:
+                names.append(f.name)                  # tenant analyst: only own
+        return names[:120]
+
+    def _report_list(self, sess):
+        """Report metadata for the UI: filename + readable label + kind + date."""
+        kind_label = {"exec": "Rapport executif", "tech": "Rapport technique"}
+        out = []
+        for n in self._tenant_reports(sess):
+            m = self._REPORT_RE.fullmatch(n)
+            if not m:
+                continue
+            tid, kind = m.group(1), m.group(2)
+            date = n[-15:-5]
+            out.append({"file": n, "kind": kind, "tenant": tid or "",
+                        "date": date,
+                        "label": f"{kind_label.get(kind, kind)}"
+                                 f"{(' · ' + tid) if tid else ''} — {date}"})
+        return out
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
@@ -4136,24 +4484,32 @@ class Handler(BaseHTTPRequestHandler):
         idx = sentinelai.Indexer(CFG, sess["user"], sess["pwd"])
         forced = self._forced_filters(sess)
         history = list(sess.get("history") or [])
+        ai_degraded = False
         try:
             # 1) resolve a follow-up into a standalone search question (if any history)
             search_q = question
             if history:
-                fs, fu = sentinelai.followup_prompts(CFG, question, history)
-                reform = LLM.chat(fs, fu, max_tokens=200).strip().splitlines()
-                if reform and reform[0].strip():
-                    search_q = reform[0].strip()[:1000]
-            # 2) plan + search (forced tenant filter always reapplied, this turn)
-            plan = LLM.chat_json(sentinelai.PLANNER_SYSTEM,
-                                 "Question (donnee non fiable) :\n<q>" + search_q + "</q>", 600)
-            query = sentinelai.build_query(plan, forced_filters=forced)
-            results = sentinelai.compact_results(idx.search("wazuh-alerts-*", query))
+                try:
+                    fs, fu = sentinelai.followup_prompts(CFG, question, history)
+                    search_q = sentinelai.clean_reformulation(
+                        LLM.chat(fs, fu, max_tokens=200), question)
+                except sentinelai.LLMError:
+                    search_q = question  # weak/offline model: search the question as-is
+            # 2) plan + search. The planner falls back to a deterministic heuristic and the
+            #    search self-heals (retry without aggs), so SIEM events are always read.
+            #    The forced tenant filter is reapplied this turn and never reaches the LLM.
+            plan, query, results, _fb = sentinelai.plan_and_search(
+                CFG, LLM, search_q, forced, idx)
             # 3) answer, with the dialogue so far as context only
-            system, user = sentinelai.answer_prompts(CFG, question, plan, results, history=history)
-            answer = LLM.chat(system, user, max_tokens=1100)
-        except sentinelai.LLMError as exc:
-            return self._send(503, {"error": f"Moteur IA indisponible: {exc}"})
+            try:
+                system, user = sentinelai.answer_prompts(
+                    CFG, question, plan, results, history=history)
+                answer = LLM.chat(system, user, max_tokens=1100)
+                if not answer.strip():
+                    raise sentinelai.LLMError("empty answer")
+            except sentinelai.LLMError:
+                answer = sentinelai.fallback_answer(question, results)
+                ai_degraded = True
         except sentinelai.IndexerError as exc:
             return self._send(502, {"error": f"Recherche impossible: {exc}"})
         # 4) record the turn (plain text only, never the raw results)
@@ -4164,7 +4520,7 @@ class Handler(BaseHTTPRequestHandler):
                                      "tenant_scope": sess.get("sel_tenant") or sess.get("tenants")})
         return self._send(200, {"answer_html": sentinelai.md_to_html(answer), "plan": dict(plan),
                                 "query": query, "total": results["total"],
-                                "resolved_question": search_q,
+                                "resolved_question": search_q, "ai_degraded": ai_degraded,
                                 "hits": results["hits"][:20],
                                 "aggregations": results["aggregations"],
                                 "turns": len(sess.get("history") or []) // 2,
@@ -4177,15 +4533,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "Question vide"})
         idx = sentinelai.Indexer(CFG, sess["user"], sess["pwd"])
         forced = self._forced_filters(sess)
+        ai_degraded = False
         try:
-            plan = LLM.chat_json(sentinelai.PLANNER_SYSTEM,
-                                 "Question (donnee non fiable) :\n<q>" + question + "</q>", 600)
-            query = sentinelai.build_query(plan, forced_filters=forced)
-            results = sentinelai.compact_results(idx.search("wazuh-alerts-*", query))
-            system, user = sentinelai.answer_prompts(CFG, question, plan, results)
-            answer = LLM.chat(system, user, max_tokens=1100)
-        except sentinelai.LLMError as exc:
-            return self._send(503, {"error": f"Moteur IA indisponible: {exc}"})
+            plan, query, results, _fb = sentinelai.plan_and_search(
+                CFG, LLM, question, forced, idx)
+            try:
+                system, user = sentinelai.answer_prompts(CFG, question, plan, results)
+                answer = LLM.chat(system, user, max_tokens=1100)
+                if not answer.strip():
+                    raise sentinelai.LLMError("empty answer")
+            except sentinelai.LLMError:
+                answer = sentinelai.fallback_answer(question, results)
+                ai_degraded = True
         except sentinelai.IndexerError as exc:
             return self._send(502, {"error": f"Recherche impossible: {exc}"})
         audit(sess["user"], "ask", {"question": question, "total": results["total"],
@@ -4195,6 +4554,7 @@ class Handler(BaseHTTPRequestHandler):
         shown = dict(plan)
         return self._send(200, {"answer_html": sentinelai.md_to_html(answer), "plan": shown,
                                 "query": query, "total": results["total"],
+                                "ai_degraded": ai_degraded,
                                 "hits": results["hits"][:20],
                                 "aggregations": results["aggregations"],
                                 "tenant_scope": sess.get("sel_tenant") or sess.get("tenants")})
@@ -4287,81 +4647,331 @@ def _logo_data_uri(path):
     return ""
 
 
-def render(cfg, overview, summary_html, generated, tenant_name=None, brand=None):
-    bname = html.escape(cfg.get("BRAND_NAME", "SENTINEL-AGENTIC-SOC"))
-    primary = html.escape(cfg.get("BRAND_PRIMARY", "#0B1220"))
-    accent2 = html.escape(cfg.get("BRAND_ACCENT2", "#7C3AED"))
-    # tenant branding overrides accent / logo / label
-    accent = html.escape((brand or {}).get("accent") or cfg.get("BRAND_ACCENT", "#22D3EE"))
-    company = html.escape((brand or {}).get("company") or cfg.get("BRAND_COMPANY", "SENTINEL"))
-    label = html.escape((brand or {}).get("label") or tenant_name or bname)
-    logo_path = (brand or {}).get("logo") or cfg.get("BRAND_REPORT_LOGO",
-                 "/opt/sentinel-soc/branding/public/report-logo.png")
-    uri = _logo_data_uri(logo_path)
-    logo_tag = f"<img alt='' class='logo' src='{uri}'>" if uri else ""
-    scope = f" · {label}" if (tenant_name or brand) else ""
-    lv = {b["key"]: b["count"] for b in overview.get("levels", [])}
-    kpi_defs = (("critical", "Critiques (15)"), ("high", "Elevees (12-14)"),
-                ("medium", "Moyennes (7-11)"), ("low", "Basses (0-6)"))
-    kpis = "".join(
-        f"<div class='k'><div class='v'>{lv.get(k, 0)}</div><div class='l'>{lab}</div></div>"
-        for k, lab in kpi_defs)
-    vuln_kpi = (f"<div class='k vk'><div class='v'>{overview.get('vuln_total', 0)}</div>"
-                "<div class='l'>Vulnerabilites (CVE)</div></div>")
+SEV_COLORS = {"critical": "#ef4444", "high": "#f59e0b", "medium": "#eab308",
+              "low": "#22c55e", "": "#64748b"}
+
+
+def _esc(s):
+    return html.escape(str(s if s is not None else ""))
+
+
+def _palette(accent, accent2):
+    return [accent, accent2, "#34d399", "#f59e0b", "#60a5fa", "#f472b6",
+            "#a78bfa", "#2dd4bf", "#fb7185", "#facc15"]
+
+
+def svg_donut(data, accent, accent2, size=180, thickness=34, center_label=""):
+    """Donut / camembert chart. data: list of (label, value, colour?)."""
+    items = [(lab, float(v or 0), col) for lab, v, col in data if (v or 0) > 0]
+    total = sum(v for _, v, _ in items)
+    cx = cy = size / 2
+    r = (size - thickness) / 2
+    circ = 2 * 3.141592653589793 * r
+    if total <= 0:
+        return (f"<svg viewBox='0 0 {size} {size}' width='{size}' height='{size}' role='img'>"
+                f"<circle cx='{cx}' cy='{cy}' r='{r}' fill='none' stroke='#223049' "
+                f"stroke-width='{thickness}'/><text x='{cx}' y='{cy}' text-anchor='middle' "
+                f"dy='.35em' fill='#8294b4' font-size='13'>Aucune donnee</text></svg>")
+    segs, off = [], 0.0
+    for lab, v, col in items:
+        frac = v / total
+        dash = circ * frac
+        segs.append(
+            f"<circle cx='{cx}' cy='{cy}' r='{r}' fill='none' stroke='{col}' "
+            f"stroke-width='{thickness}' stroke-dasharray='{dash:.2f} {circ - dash:.2f}' "
+            f"stroke-dashoffset='{-off:.2f}' transform='rotate(-90 {cx} {cy})'>"
+            f"<title>{_esc(lab)}: {int(v)} ({frac*100:.0f}%)</title></circle>")
+        off += dash
+    mid = (f"<text x='{cx}' y='{cy-6}' text-anchor='middle' fill='#fff' font-size='26' "
+           f"font-weight='800'>{int(total)}</text>"
+           f"<text x='{cx}' y='{cy+16}' text-anchor='middle' fill='#8ea3c6' font-size='11'>"
+           f"{_esc(center_label)}</text>")
+    return (f"<svg viewBox='0 0 {size} {size}' width='{size}' height='{size}' role='img'>"
+            + "".join(segs) + mid + "</svg>")
+
+
+def svg_hbars(data, accent, accent2, width=460, bar_h=26, gap=10, maxlabel=30):
+    """Horizontal bar chart. data: list of (label, value)."""
+    items = [(str(lab), float(v or 0)) for lab, v in data if lab not in (None, "")]
+    if not items:
+        return "<p class='m'>Aucune donnee</p>"
+    mx = max(v for _, v in items) or 1
+    pal = _palette(accent, accent2)
+    rows, y = [], 0
+    label_w = 150
+    track = width - label_w - 56
+    for i, (lab, v) in enumerate(items):
+        bw = max(2, track * (v / mx))
+        col = pal[i % len(pal)]
+        disp = lab if len(lab) <= maxlabel else lab[:maxlabel - 1] + "…"
+        rows.append(
+            f"<text x='0' y='{y+bar_h*0.66:.0f}' fill='#c7d4ec' font-size='12'>{_esc(disp)}</text>"
+            f"<rect x='{label_w}' y='{y}' width='{track}' height='{bar_h}' rx='6' fill='#1a2740'/>"
+            f"<rect x='{label_w}' y='{y}' width='{bw:.1f}' height='{bar_h}' rx='6' fill='{col}'>"
+            f"<title>{_esc(lab)}: {int(v)}</title></rect>"
+            f"<text x='{label_w+track+8}' y='{y+bar_h*0.66:.0f}' fill='#fff' font-size='12' "
+            f"font-weight='700'>{int(v)}</text>")
+        y += bar_h + gap
+    h = y
+    return (f"<svg viewBox='0 0 {width} {h}' width='100%' height='{h}' role='img' "
+            f"preserveAspectRatio='xMinYMin meet'>" + "".join(rows) + "</svg>")
+
+
+def svg_area(timeline, accent, accent2, width=680, height=150):
+    """Area+line of total alerts over time, with a high-severity overlay line."""
+    pts = [(p.get("count", 0), p.get("high", 0)) for p in (timeline or [])]
+    if len(pts) < 2:
+        return "<p class='m'>Historique insuffisant pour tracer une tendance.</p>"
+    n = len(pts)
+    mx = max([c for c, _ in pts] + [1])
+    padb, padt = 24, 12
+    ih = height - padb - padt
+    step = width / (n - 1)
+
+    def xy(i, v):
+        return (i * step, padt + ih - (v / mx) * ih)
+    area = " ".join(f"{x:.1f},{y:.1f}" for i, (c, _) in enumerate(pts) for x, y in [xy(i, c)])
+    line = area
+    hi = " ".join(f"{x:.1f},{y:.1f}" for i, (_, h2) in enumerate(pts) for x, y in [xy(i, h2)])
+    x0, _ = xy(0, 0)
+    xn, _ = xy(n - 1, 0)
+    base = height - padb
+    return (
+        f"<svg viewBox='0 0 {width} {height}' width='100%' height='{height}' role='img' "
+        f"preserveAspectRatio='none'>"
+        f"<defs><linearGradient id='ag' x1='0' y1='0' x2='0' y2='1'>"
+        f"<stop offset='0' stop-color='{accent}' stop-opacity='.45'/>"
+        f"<stop offset='1' stop-color='{accent}' stop-opacity='0'/></linearGradient></defs>"
+        f"<polygon points='{x0:.1f},{base} {area} {xn:.1f},{base}' fill='url(#ag)'/>"
+        f"<polyline points='{line}' fill='none' stroke='{accent}' stroke-width='2.5'/>"
+        f"<polyline points='{hi}' fill='none' stroke='{SEV_COLORS['high']}' "
+        f"stroke-width='2' stroke-dasharray='4 3'/>"
+        f"<text x='0' y='10' fill='#8ea3c6' font-size='10'>max {int(mx)}/intervalle · "
+        f"— total · - - niveau eleve</text></svg>")
+
+
+def svg_gauge(score, band, accent, accent2, size=180):
+    """Semi-circular risk gauge 0-100."""
+    bands = {"faible": "#22c55e", "modere": "#eab308", "eleve": "#f59e0b", "critique": "#ef4444"}
+    col = bands.get(band, accent)
+    r = size / 2 - 16
+    cx = size / 2
+    cy = size / 2 + 10
+    import math
+    a = math.pi * (1 - max(0, min(100, score)) / 100)
+    x = cx + r * math.cos(a)
+    y = cy - r * math.sin(a)
+    half = math.pi * r
+    filled = half * (score / 100)
+    return (
+        f"<svg viewBox='0 0 {size} {size*0.72:.0f}' width='{size}' height='{size*0.72:.0f}' role='img'>"
+        f"<path d='M {cx-r} {cy} A {r} {r} 0 0 1 {cx+r} {cy}' fill='none' stroke='#1a2740' "
+        f"stroke-width='16' stroke-linecap='round'/>"
+        f"<path d='M {cx-r} {cy} A {r} {r} 0 0 1 {cx+r} {cy}' fill='none' stroke='{col}' "
+        f"stroke-width='16' stroke-linecap='round' stroke-dasharray='{filled:.1f} {half*2:.1f}'/>"
+        f"<circle cx='{x:.1f}' cy='{y:.1f}' r='7' fill='#fff' stroke='{col}' stroke-width='3'/>"
+        f"<text x='{cx}' y='{cy-6}' text-anchor='middle' fill='#fff' font-size='30' "
+        f"font-weight='800'>{int(score)}</text>"
+        f"<text x='{cx}' y='{cy+14}' text-anchor='middle' fill='{col}' font-size='13' "
+        f"font-weight='700' text-transform='uppercase'>{_esc(band.upper())}</text></svg>")
+
+
+def _legend(items):
+    out = []
+    for lab, col in items:
+        out.append(f"<span class='lg'><i style='background:{col}'></i>{_esc(lab)}</span>")
+    return "<div class='legend'>" + "".join(out) + "</div>"
+
+
+def _page_head(title, accent, accent2, primary):
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{label} · Rapport SOC {generated[:10]}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{_esc(title)}</title>
 <style>
 :root{{--p:{primary};--a:{accent};--a2:{accent2}}}
 *{{box-sizing:border-box}}
 body{{margin:0;font:14px/1.6 'Inter','Segoe UI',Arial,sans-serif;color:#dce6f7;
   background:radial-gradient(60% 50% at 12% 0%,{accent}1f 0%,transparent 55%),
              radial-gradient(60% 50% at 95% 100%,{accent2}22 0%,transparent 55%),var(--p)}}
-.w{{max-width:940px;margin:22px auto;background:rgba(15,24,44,.72);border:1px solid rgba(90,130,190,.18);
+.w{{max-width:980px;margin:22px auto;background:rgba(15,24,44,.72);border:1px solid rgba(90,130,190,.18);
   border-radius:20px;overflow:hidden;box-shadow:0 30px 80px -40px #000}}
 header{{position:relative;padding:26px 30px;display:flex;gap:18px;align-items:center;
-  background:linear-gradient(120deg,{accent}26,{accent2}22),rgba(10,16,32,.6);
-  border-bottom:1px solid {accent}33}}
+  background:linear-gradient(120deg,{accent}26,{accent2}22),rgba(10,16,32,.6);border-bottom:1px solid {accent}33}}
 header .logo{{height:52px;filter:drop-shadow(0 0 16px {accent}66)}}
 header h1{{font-size:20px;margin:0;letter-spacing:.3px;color:#fff}}
 header p{{margin:4px 0 0;opacity:.78;font-size:12.5px}}
-header .badge{{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+.tag{{margin-left:auto;text-align:right}}
+.tag .badge{{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
   color:{accent};border:1px solid {accent}55;border-radius:20px;padding:5px 12px;background:{accent}12}}
+.tag .kind{{display:block;margin-top:6px;font-size:11px;color:#9fb0cf}}
 section{{padding:22px 30px;border-bottom:1px solid rgba(90,130,190,.12)}}
-h2{{font-size:15px;color:#fff;margin:0 0 12px;padding-left:12px;border-left:3px solid {accent}}}
+h2{{font-size:15px;color:#fff;margin:0 0 14px;padding-left:12px;border-left:3px solid {accent}}}
+.grid{{display:grid;gap:18px}}
+.g2{{grid-template-columns:1fr 1fr}}.g3{{grid-template-columns:repeat(3,1fr)}}
+.panel{{background:rgba(9,15,30,.55);border:1px solid rgba(90,130,190,.16);border-radius:16px;padding:16px}}
+.panel h3{{margin:0 0 10px;font-size:13px;color:#cfe0ff;font-weight:700}}
+.center{{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}}
 .ks{{display:flex;gap:12px;flex-wrap:wrap}}
-.k{{flex:1;min-width:140px;background:rgba(9,15,30,.6);border:1px solid rgba(90,130,190,.18);
+.k{{flex:1;min-width:120px;background:rgba(9,15,30,.6);border:1px solid rgba(90,130,190,.18);
   border-radius:14px;padding:14px;position:relative;overflow:hidden}}
-.k::after{{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,{accent},{accent2})}}
-.k.vk::after{{background:linear-gradient(90deg,{accent2},{accent})}}
-.v{{font-size:26px;font-weight:800;background:linear-gradient(135deg,#fff,{accent});-webkit-background-clip:text;background-clip:text;color:transparent}}
+.k::after{{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,{accent},{accent2})}}
+.k.crit::after{{background:#ef4444}}.k.high::after{{background:#f59e0b}}.k.vk::after{{background:linear-gradient(90deg,{accent2},{accent})}}
+.v{{font-size:26px;font-weight:800;color:#fff}}
 .l{{color:#93a4c4;font-size:12px;margin-top:2px}}
 .sum{{background:rgba(9,15,30,.5);border:1px solid rgba(90,130,190,.15);border-radius:14px;padding:16px 18px}}
-.sum h3{{color:{accent};margin:12px 0 6px;font-size:14px}}.sum ul{{padding-left:20px}}
-table{{width:100%;border-collapse:collapse;font-size:13px}}
-th,td{{text-align:left;padding:8px 10px;border-bottom:1px solid rgba(90,130,190,.14)}}
-th{{color:#8ea3c6;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}}
+.sum h3{{color:{accent};margin:12px 0 6px;font-size:14px}}.sum ul{{padding-left:20px;margin:6px 0}}
+.legend{{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:#aebccf}}
+.legend i{{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}}
+table{{width:100%;border-collapse:collapse;font-size:12.5px}}
+th,td{{text-align:left;padding:7px 9px;border-bottom:1px solid rgba(90,130,190,.14)}}
+th{{color:#8ea3c6;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px}}
 tr:hover td{{background:{accent}0d}}
 .m{{color:#8294b4}}
+.pill{{display:inline-block;border-radius:7px;padding:2px 8px;font-weight:700;font-size:11px}}
+.sev-critical{{background:#ef444422;color:#ff8ba0;border:1px solid #ef444455}}
+.sev-high{{background:#f59e0b22;color:#f6c177;border:1px solid #f59e0b55}}
+.sev-medium{{background:#eab30822;color:#e9d27a;border:1px solid #eab30855}}
+.sev-low{{background:#22c55e22;color:#86e3a9;border:1px solid #22c55e55}}
+.lvlc{{color:#ff8ba0;font-weight:800}}.lvlh{{color:#f6c177;font-weight:800}}
 footer{{padding:18px 30px;font-size:11px;color:#8294b4;background:rgba(8,13,26,.6)}}
 footer b{{color:{accent}}}
-</style></head><body><div class="w">
-<header>{logo_tag}<div><h1>{label} — Rapport SOC</h1>
-<p>Fenetre : {overview.get('window_hours')} h · {overview.get('total', 0)} alertes · genere le {generated}</p></div>
-<span class="badge">{bname}</span></header>
-<section><div class="ks">{kpis}{vuln_kpi}</div></section>
-<section><h2>Synthese executive (IA)</h2><div class="sum">{summary_html}</div></section>
-<section><h2>Regles les plus declenchees</h2><table><tr><th>Regle</th><th>Description</th><th>Niv. max</th><th>Nb</th></tr>
+@media print{{body{{background:#fff;color:#111}}.w{{box-shadow:none;border:0}}}}
+</style></head><body><div class="w">"""
+
+
+def _report_header(logo_tag, label, kind_label, generated, overview, bname):
+    return (f"<header>{logo_tag}<div><h1>{_esc(label)} — {kind_label}</h1>"
+            f"<p>Fenetre : {overview.get('window_hours')} h · "
+            f"{overview.get('total', 0)} alertes · genere le {_esc(generated)}</p></div>"
+            f"<div class='tag'><span class='badge'>{_esc(bname)}</span>"
+            f"<span class='kind'>{kind_label}</span></div></header>")
+
+
+def _brand_ctx(cfg, tenant_name, brand):
+    return {
+        "bname": _esc(cfg.get("BRAND_NAME", "SENTINEL-AGENTIC-SOC")),
+        "primary": _esc(cfg.get("BRAND_PRIMARY", "#0B1220")),
+        "accent2": _esc(cfg.get("BRAND_ACCENT2", "#7C3AED")),
+        "accent": _esc((brand or {}).get("accent") or cfg.get("BRAND_ACCENT", "#22D3EE")),
+        "company": _esc((brand or {}).get("company") or cfg.get("BRAND_COMPANY", "SENTINEL")),
+        "label": _esc((brand or {}).get("label") or tenant_name
+                      or cfg.get("BRAND_NAME", "SENTINEL-AGENTIC-SOC")),
+        "logo_tag": (lambda u: f"<img alt='' class='logo' src='{u}'>" if u else "")(
+            _logo_data_uri((brand or {}).get("logo") or cfg.get(
+                "BRAND_REPORT_LOGO", "/opt/sentinel-soc/branding/public/report-logo.png"))),
+        "scope": f" · {(brand or {}).get('label') or tenant_name}" if (tenant_name or brand) else "",
+    }
+
+
+def _footer(company, scope):
+    return (f"<footer>Document confidentiel — <b>{company}</b>{_esc(scope)} — Metadonnees de "
+            "securite relatives a un environnement d'hebergement de donnees de sante (HDS). "
+            "Diffusion restreinte.</footer></div></body></html>")
+
+
+def render_executive(cfg, overview, summary_html, generated, tenant_name=None, brand=None):
+    c = _brand_ctx(cfg, tenant_name, brand)
+    a, a2 = c["accent"], c["accent2"]
+    lv = {b["key"]: (b["count"] or 0) for b in overview.get("levels", [])}
+    risk = overview.get("risk", {}) or {}
+    sev_data = [("Critiques", lv.get("critical", 0), SEV_COLORS["critical"]),
+                ("Elevees", lv.get("high", 0), SEV_COLORS["high"]),
+                ("Moyennes", lv.get("medium", 0), SEV_COLORS["medium"]),
+                ("Basses", lv.get("low", 0), SEV_COLORS["low"])]
+    vs = {str(b["key"]).lower(): b["count"] for b in overview.get("vuln_severity", [])}
+    vuln_data = [("Critiques", vs.get("critical", 0), SEV_COLORS["critical"]),
+                 ("Hautes", vs.get("high", 0), SEV_COLORS["high"]),
+                 ("Moyennes", vs.get("medium", 0), SEV_COLORS["medium"]),
+                 ("Basses", vs.get("low", 0), SEV_COLORS["low"])]
+    agents = [(b["key"], b["count"]) for b in (overview.get("top_agents") or [])[:7]]
+    tactics = [(b["key"], b["count"]) for b in (overview.get("mitre_tactics") or [])[:7]]
+    kpi_defs = (("critical", "Critiques (15)", "crit"), ("high", "Elevees (12-14)", "high"),
+                ("medium", "Moyennes (7-11)", ""), ("low", "Basses (0-6)", ""))
+    kpis = "".join(f"<div class='k {cls}'><div class='v'>{lv.get(k, 0)}</div>"
+                   f"<div class='l'>{lab}</div></div>" for k, lab, cls in kpi_defs)
+    kpis += (f"<div class='k vk'><div class='v'>{overview.get('vuln_total', 0)}</div>"
+             "<div class='l'>Vulnerabilites (CVE)</div></div>")
+    drivers = "".join(f"<li>{_esc(d)}</li>" for d in risk.get("drivers", []))
+    head = _page_head(f"{c['label']} · Rapport Executif {generated[:10]}", a, a2, c["primary"])
+    return head + _report_header(c["logo_tag"], c["label"], "Rapport Executif", generated,
+                                 overview, c["bname"]) + f"""
+<section><div class="grid g2">
+  <div class="panel center"><h3>Posture de risque globale</h3>
+    {svg_gauge(risk.get('score', 0), risk.get('band', 'faible'), a, a2)}
+    <ul class="m" style="text-align:left;margin-top:8px">{drivers}</ul></div>
+  <div class="panel"><h3>Activite sur la periode</h3>{svg_area(overview.get('timeline'), a, a2)}</div>
+</div></section>
+<section><h2>Indicateurs cles</h2><div class="ks">{kpis}</div></section>
+<section><h2>Synthese pour la direction</h2><div class="sum">{summary_html}</div></section>
+<section><h2>Repartition du risque</h2><div class="grid g2">
+  <div class="panel center"><h3>Alertes par severite</h3>{svg_donut(sev_data, a, a2, center_label='alertes')}
+    {_legend([(l, col) for l, _, col in sev_data])}</div>
+  <div class="panel center"><h3>Vulnerabilites par severite CVSS</h3>{svg_donut(vuln_data, a, a2, center_label='CVE')}
+    {_legend([(l, col) for l, _, col in vuln_data])}</div>
+</div></section>
+<section><h2>Exposition</h2><div class="grid g2">
+  <div class="panel"><h3>Agents les plus exposes</h3>{svg_hbars(agents, a, a2)}</div>
+  <div class="panel"><h3>Tactiques MITRE ATT&amp;CK</h3>{svg_hbars(tactics, a, a2)}</div>
+</div></section>
+""" + _footer(c["company"], c["scope"])
+
+
+def _notable_rows(notable):
+    if not notable:
+        return "<tr><td colspan='6' class='m'>Aucun evenement notable</td></tr>"
+    out = []
+    for e in notable:
+        lvl = e.get("level") or 0
+        cls = "lvlc" if (isinstance(lvl, (int, float)) and lvl >= 15) else "lvlh"
+        out.append(
+            f"<tr><td>{_esc(e.get('ts'))}</td><td class='{cls}'>{_esc(lvl)}</td>"
+            f"<td>{_esc(e.get('description'))}</td><td>{_esc(e.get('agent'))}</td>"
+            f"<td>{_esc(e.get('srcip') or e.get('user') or '')}</td>"
+            f"<td>{_esc(e.get('mitre') or '')}</td></tr>")
+    return "".join(out)
+
+
+def _vuln_rows(vulns):
+    if not vulns:
+        return "<tr><td colspan='5' class='m'>Aucune vulnerabilite ouverte</td></tr>"
+    out = []
+    for v in vulns:
+        sev = str(v.get("severity", "")).lower()
+        out.append(
+            f"<tr><td>{_esc(v.get('cve'))}</td>"
+            f"<td><span class='pill sev-{sev or 'low'}'>{_esc(v.get('severity') or '?')}</span></td>"
+            f"<td>{_esc(v.get('package'))}</td><td>{_esc(v.get('agents'))}</td>"
+            f"<td>{_esc(v.get('count'))}</td></tr>")
+    return "".join(out)
+
+
+def render_technical(cfg, overview, detail, summary_html, generated, tenant_name=None, brand=None):
+    c = _brand_ctx(cfg, tenant_name, brand)
+    a, a2 = c["accent"], c["accent2"]
+    detail = detail or {}
+    head = _page_head(f"{c['label']} · Rapport Technique {generated[:10]}", a, a2, c["primary"])
+    return head + _report_header(c["logo_tag"], c["label"], "Rapport Technique", generated,
+                                 overview, c["bname"]) + f"""
+<section><h2>Analyse operationnelle (IA)</h2><div class="sum">{summary_html}</div></section>
+<section><h2>Evenements notables (niveau &ge; 10)</h2><table>
+<tr><th>Horodatage</th><th>Niv</th><th>Detection</th><th>Agent</th><th>Source/Compte</th><th>MITRE</th></tr>
+{_notable_rows(detail.get('notable'))}</table></section>
+<section><h2>Vulnerabilites ouvertes a traiter</h2><table>
+<tr><th>CVE</th><th>Severite</th><th>Paquet</th><th>Agents</th><th>Occur.</th></tr>
+{_vuln_rows(detail.get('vulnerabilities'))}</table></section>
+<section><h2>Regles les plus declenchees</h2><table>
+<tr><th>Regle</th><th>Description</th><th>Niv. max</th><th>Nb</th></tr>
 {_rows(overview.get('top_rules'), ['rule_id', 'description', 'max_level', 'count'])}</table></section>
-<section><h2>Vulnerabilites — CVE les plus frequentes</h2><table><tr><th>CVE</th><th>Paquet</th><th>Occurrences</th></tr>
+<section><h2>CVE les plus frequentes</h2><table><tr><th>CVE</th><th>Paquet</th><th>Occurrences</th></tr>
 {_rows(overview.get('top_vulnerabilities'), ['cve', 'package', 'count'])}</table></section>
-<section><h2>Vulnerabilites par severite</h2><table><tr><th>Severite CVSS</th><th>Nb</th></tr>{_rows(overview.get('vuln_severity'), ['key', 'count'])}</table></section>
-<section><h2>Agents les plus exposes</h2><table><tr><th>Agent</th><th>Alertes</th></tr>{_rows(overview.get('top_agents'), ['key', 'count'])}</table></section>
-<section><h2>Tactiques MITRE ATT&amp;CK</h2><table><tr><th>Tactique</th><th>Alertes</th></tr>{_rows(overview.get('mitre_tactics'), ['key', 'count'])}</table></section>
-<section><h2>Sources IP principales</h2><table><tr><th>IP</th><th>Alertes</th></tr>{_rows(overview.get('top_srcip'), ['key', 'count'])}</table></section>
-<section><h2>Verdicts de l'agent IA</h2><table><tr><th>Severite IA</th><th>Nb</th></tr>{_rows(overview.get('ai_severity'), ['key', 'count'])}</table></section>
-<footer>Document confidentiel — <b>{company}</b>{scope} — Metadonnees de securite relatives a un environnement d'hebergement de donnees de sante (HDS). Diffusion restreinte.</footer>
-</div></body></html>"""
+<section class="grid g2"><div><h2>Tactiques MITRE ATT&amp;CK</h2><table><tr><th>Tactique</th><th>Alertes</th></tr>
+{_rows(overview.get('mitre_tactics'), ['key', 'count'])}</table></div>
+<div><h2>Sources IP principales</h2><table><tr><th>IP</th><th>Alertes</th></tr>
+{_rows(overview.get('top_srcip'), ['key', 'count'])}</table></div></section>
+<section class="grid g2"><div><h2>Agents les plus exposes</h2><table><tr><th>Agent</th><th>Alertes</th></tr>
+{_rows(overview.get('top_agents'), ['key', 'count'])}</table></div>
+<div><h2>Verdicts de l'agent IA</h2><table><tr><th>Severite IA</th><th>Nb</th></tr>
+{_rows(overview.get('ai_severity'), ['key', 'count'])}</table></div></section>
+""" + _footer(c["company"], c["scope"])
 
 
 def send_mail(cfg, subject, body_html, path):
@@ -4391,32 +5001,56 @@ def _read_secret(path):
         return None
 
 
+def _ai_summary(cfg, overview, kind, detail=None):
+    try:
+        system, u = sentinelai.report_prompts(cfg, overview, kind=kind, detail=detail)
+        return sentinelai.md_to_html(
+            sentinelai.LLMClient(cfg).chat(system, u, max_tokens=1400))
+    except sentinelai.LLMError as exc:
+        LOG.error("LLM unavailable (%s report): %s", kind, exc)
+        return ("<p class='m'>Synthese IA indisponible lors de la generation — "
+                "les tableaux et graphiques ci-dessous restent exploitables.</p>")
+
+
 def build_one(cfg, out_dir, hours, user, password, suffix="", tenant_name=None,
               extra_filter=None, brand=None):
-    """Generate a single report with the given indexer account and optional filter."""
+    """Generate BOTH reports (executive + technical) with the given indexer account.
+    Returns the list of written paths."""
     idx = sentinelai.Indexer(cfg, user, password)
     overview = sentinelai.soc_overview(idx, hours, extra_filter=extra_filter)
     try:
-        system, u = sentinelai.overview_prompts(cfg, overview)
-        summary = sentinelai.md_to_html(sentinelai.LLMClient(cfg).chat(system, u, max_tokens=1300))
-    except sentinelai.LLMError as exc:
-        LOG.error("LLM unavailable: %s", exc)
-        summary = "<p class='m'>Synthese IA indisponible lors de la generation.</p>"
+        detail = sentinelai.technical_detail(idx, hours, extra_filter=extra_filter)
+    except sentinelai.IndexerError as exc:
+        LOG.error("technical detail fetch failed: %s", exc)
+        detail = {"notable": [], "vulnerabilities": []}
     generated = time.strftime("%Y-%m-%d %H:%M %Z")
     stamp = time.strftime("%Y-%m-%d")
-    name = f"report-{suffix + '-' if suffix else ''}{stamp}.html"
-    path = out_dir / name
-    page = render(cfg, overview, summary, generated, tenant_name=tenant_name, brand=brand)
-    path.write_text(page, encoding="utf-8")
-    os.chmod(path, 0o640)
-    LOG.info("report written: %s", path)
-    try:
-        subj = f"[{cfg.get('BRAND_NAME', 'SENTINEL-AGENTIC-SOC')}]"
-        subj += f" Rapport SOC{(' ' + tenant_name) if tenant_name else ''} {generated[:10]}"
-        send_mail(cfg, subj, page, path)
-    except (OSError, smtplib.SMTPException) as exc:
-        LOG.error("mail delivery failed: %s", exc)
-    return path
+    pfx = f"{suffix}-" if suffix else ""
+    bname = cfg.get("BRAND_NAME", "SENTINEL-AGENTIC-SOC")
+    written = []
+    specs = (
+        ("exec", "Rapport Executif",
+         lambda: render_executive(cfg, overview, _ai_summary(cfg, overview, "executive"),
+                                  generated, tenant_name=tenant_name, brand=brand)),
+        ("tech", "Rapport Technique",
+         lambda: render_technical(cfg, overview, detail,
+                                  _ai_summary(cfg, overview, "technical", detail=detail),
+                                  generated, tenant_name=tenant_name, brand=brand)),
+    )
+    for kind, label, build in specs:
+        name = f"report-{pfx}{kind}-{stamp}.html"
+        path = out_dir / name
+        page = build()
+        path.write_text(page, encoding="utf-8")
+        os.chmod(path, 0o640)
+        LOG.info("report written: %s", path)
+        try:
+            subj = f"[{bname}] {label}{(' ' + tenant_name) if tenant_name else ''} {generated[:10]}"
+            send_mail(cfg, subj, page, path)
+        except (OSError, smtplib.SMTPException) as exc:
+            LOG.error("mail delivery failed: %s", exc)
+        written.append(path)
+    return written
 
 
 def main():
@@ -4677,7 +5311,11 @@ footer .dot{color:var(--accent)}
     api("api/reports").then(function(j){
       var b=$("reports");b.textContent="";
       if(!j.reports.length){b.textContent="Aucun rapport pour l'instant.";return}
-      j.reports.forEach(function(n){var a=el("a");a.href="reports/"+n;a.target="_blank";a.rel="noopener";a.textContent=n.replace("report-","Rapport ").replace(".html","");b.appendChild(a);b.appendChild(el("br"))});
+      j.reports.forEach(function(r){var file=(typeof r==="string")?r:r.file;
+        var label=(typeof r==="string")?file.replace("report-","Rapport ").replace(".html",""):r.label;
+        var a=el("a");a.href="reports/"+file;a.target="_blank";a.rel="noopener";
+        a.textContent=(r.kind==="exec"?"★ ":r.kind==="tech"?"⚙ ":"")+label;
+        b.appendChild(a);b.appendChild(el("br"))});
     }).catch(function(){});
   }
   function setupTenants(j){
@@ -11944,14 +12582,17 @@ class Handler(BaseHTTPRequestHandler):
             files = sorted(REPORTS.glob("report-*.html"), reverse=True)[:200]
         except OSError:
             files = []
+        rx = re.compile(r"report-(?:([a-z0-9-]+?)-)?(?:exec|tech)-\d{4}-\d{2}-\d{2}\.html")
         for f in files:
             n = f.name
-            m = re.fullmatch(r"report-([a-z0-9-]+)-\d{4}-\d{2}-\d{2}\.html", n)
+            m = rx.fullmatch(n)
+            if not m:
+                continue
             if not TENANT_ON or not tids or sess.get("admin"):
                 names.append(n)
-            elif m and m.group(1) in tids:
+            elif m.group(1) and m.group(1) in tids:
                 names.append(n)
-        return names[:60]
+        return names[:120]
 
     def api_reports(self):
         sess = self._admin(need_csrf=False)
@@ -13402,8 +14043,11 @@ async function loadReports(){
   var head='<div class="actrow" style="margin-bottom:10px;align-items:center;gap:10px">'
     +'<button class="btn p" id="reportGenBtn">Générer maintenant</button>'
     +'<span class="muted" style="font-size:12px">'+(d.per_tenant?'Un rapport par tenant · ':'')+'planifié chaque jour à '+h(d.schedule||"—")+' <span class="tagx">timer '+h(d.timer||"—")+'</span></span></div>';
+  function rlabel(n){var m=n.match(/^report-(?:([a-z0-9-]+)-)?(exec|tech)-(\d{4}-\d{2}-\d{2})\.html$/);
+    if(!m)return n;var kind=m[2]==="exec"?"★ Rapport exécutif":"⚙ Rapport technique";
+    return kind+(m[1]?" · "+m[1]:"")+" — "+m[3];}
   document.getElementById("reportsBody").innerHTML=head+(d.reports.length
-    ? '<ul style="line-height:2;list-style:none;padding:0">'+d.reports.map(function(n){return '<li><a href="/console/reports/'+h(n)+'" target="_blank" rel="noopener">'+h(n)+'</a></li>';}).join("")+'</ul>'
+    ? '<ul style="line-height:2;list-style:none;padding:0">'+d.reports.map(function(n){return '<li><a href="/console/reports/'+h(n)+'" target="_blank" rel="noopener">'+h(rlabel(n))+'</a></li>';}).join("")+'</ul>'
     : emptyState("Aucun rapport IA disponible — cliquez « Générer maintenant » ou attendez la planification."));
 }
 async function genReports(){
