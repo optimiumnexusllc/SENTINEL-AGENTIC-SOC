@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Bash syntax (installer + bootstrap)
+        run: |
+          bash -n install/sentinel-agentic-soc-install.sh
+          bash -n bootstrap.sh
+
+      - name: ShellCheck (errors only)
+        run: |
+          shellcheck -S error install/sentinel-agentic-soc-install.sh
+          shellcheck -S error bootstrap.sh
+
+      - name: Heredoc balance (embedded modules)
+        run: |
+          open=$(grep -c "<<'SENTINEL_EMBED_EOF'" install/sentinel-agentic-soc-install.sh)
+          close=$(grep -cx "SENTINEL_EMBED_EOF" install/sentinel-agentic-soc-install.sh)
+          echo "SENTINEL_EMBED_EOF open=$open close=$close"
+          [ "$open" = "$close" ] || { echo "déséquilibre des heredocs"; exit 1; }
+          ak_o=$(grep -c "<<'SENTINEL_AGENTKIT_B64'" install/sentinel-agentic-soc-install.sh)
+          ak_c=$(grep -cx "SENTINEL_AGENTKIT_B64" install/sentinel-agentic-soc-install.sh)
+          [ "$ak_o" = "$ak_c" ] || { echo "déséquilibre heredoc agent-kit"; exit 1; }
+
+      - name: Embedded Python modules compile
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys, tempfile, os
+          src = open("install/sentinel-agentic-soc-install.sh", encoding="utf-8").read()
+          pat = re.compile(r'cat >"\$[^"]*?/([A-Za-z0-9_]+\.py)" <<\'SENTINEL_EMBED_EOF\'\n(.*?)\nSENTINEL_EMBED_EOF', re.S)
+          d = tempfile.mkdtemp(); fail = 0; n = 0
+          for name, body in pat.findall(src):
+              p = os.path.join(d, name); open(p, "w").write(body + "\n"); n += 1
+              r = subprocess.run([sys.executable, "-I", "-m", "py_compile", p], capture_output=True, text=True)
+              if r.returncode:
+                  print("FAIL", name, r.stderr[-400:]); fail += 1
+          print(f"{n - fail}/{n} modules Python compilent")
+          sys.exit(1 if fail else 0)
+          PY
+
+      - name: Version consistency
+        run: |
+          v_inst=$(grep -m1 'readonly SENTINEL_VERSION=' install/sentinel-agentic-soc-install.sh | sed -E 's/.*"([0-9.]+)".*/\1/')
+          v_file=$(cat VERSION)
+          echo "installer=$v_inst VERSION=$v_file"
+          [ "$v_inst" = "$v_file" ] || { echo "VERSION ($v_file) != installateur ($v_inst)"; exit 1; }

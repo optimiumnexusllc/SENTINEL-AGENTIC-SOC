@@ -1,0 +1,114 @@
+# =============================================================================
+#  SENTINEL-AGENTIC-SOC — fichier de configuration
+# -----------------------------------------------------------------------------
+#  Copiez ce fichier en /etc/sentinel-soc/sentinel-soc.conf et dé-commentez
+#  uniquement les variables que vous voulez changer. Toutes ont une valeur par
+#  défaut saine ; un fichier vide donne une installation complète fonctionnelle.
+#
+#  Usage :   sudo ./install/sentinel-agentic-soc-install.sh -c sentinel-soc.conf
+#  Les valeurs ci-dessous sont les DÉFAUTS (lignes commentées = défaut appliqué).
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+#  Marque / white-label
+# -----------------------------------------------------------------------------
+#BRAND_NAME="SENTINEL-AGENTIC-SOC"
+#BRAND_SHORT="SENTINEL"
+#BRAND_SUBTITLE="AGENTIC SOC"
+#BRAND_TAGLINE="Agentic Security Operations Platform"
+#BRAND_COMPANY="SENTINEL"
+#BRAND_PRIMARY="#0B1220"              # fond navy quasi-noir
+#BRAND_ACCENT="#22D3EE"               # cyan électrique
+#BRAND_ASSETS_DIR=""                  # dossier contenant vos logo.svg / logo-dark.svg / mark.svg / report-logo.png
+#DEEP_REBRAND="true"                  # remplace aussi les assets & libellés embarqués (Wazuh/OpenSearch)
+#UI_THEME="sentinel-futuristic"       # thème console ("none" pour désactiver)
+
+# -----------------------------------------------------------------------------
+#  Réseau / accès / TLS
+# -----------------------------------------------------------------------------
+#SIEM_FQDN="siem.mondomaine.local"    # FQDN ou IP publié (agents + console). Défaut : hostname -f
+#SET_HOSTNAME=""                      # change le hostname de la VM si renseigné
+#ADMIN_CIDR="any"                     # plage autorisée pour SSH + API 55000 (ex: 10.0.0.0/8). "any" = partout
+#USER_CIDR="any"                      # plage autorisée pour la console web 443
+#AGENT_CIDR="any"                     # plage autorisée pour les agents 1514/1515
+#ENABLE_UFW="true"                    # pare-feu géré par la plateforme
+#TLS_CERT=""                          # certificat frontal fourni (sinon auto-signé). + TLS_KEY / TLS_CA_FILE
+
+# -----------------------------------------------------------------------------
+#  Socle Wazuh
+# -----------------------------------------------------------------------------
+#WAZUH_SERIES="4.14"                  # série Wazuh installée
+#HOLD_PACKAGES="true"                 # fige les paquets (pas de maj auto qui casserait le white-label)
+#AGENT_ENROLL_PASSWORD="true"         # enrôlement des agents protégé par mot de passe
+
+# -----------------------------------------------------------------------------
+#  Moteur IA (triage / copilot / rapports)
+# -----------------------------------------------------------------------------
+#AI_PROVIDER="ollama"                 # ollama | openai (compatible Mistral/vLLM) | anthropic | none
+#AI_MODEL="qwen2.5:7b"                # modèle (si ollama : tiré automatiquement)
+#AI_BASE_URL=""                       # endpoint pour un provider compatible OpenAI
+#AI_API_KEY=""                        # clé API (openai/anthropic)
+#AI_MIN_LEVEL="10"                    # niveau d'alerte minimal envoyé au triage IA
+#AI_REDACT_PII="true"                 # masquage PII avant envoi au modèle
+#AI_LANGUAGE="fr"                     # langue des analyses et rapports
+
+# -----------------------------------------------------------------------------
+#  Détection de vulnérabilités (natif Wazuh + Trivy + scoring EPSS/KEV)
+# -----------------------------------------------------------------------------
+#VULN_NATIVE="true"                   # Vulnerability Detection natif (chaque agent)
+#VULN_TRIVY="true"                    # scanner Trivy (conteneurs + dépendances applicatives)
+#VULN_MIN_SEVERITY="High"             # sévérité CVE minimale envoyée au triage IA
+#TRIVY_AUTODISCOVER="true"            # auto-découverte des cibles (images conteneurs + TRIVY_FS_PATHS)
+#TRIVY_FS_PATHS="/opt,/srv,/var/www"  # chemins applicatifs scannés en profondeur
+#TRIVY_SCAN_TIME="03:30"              # heure du scan quotidien
+#EPSS_ENABLED="true"                  # scoring EPSS (probabilité d'exploitation, FIRST.org)
+
+# -----------------------------------------------------------------------------
+#  Multi-tenant (cloisonnement MSSP par RBAC/DLS)
+# -----------------------------------------------------------------------------
+#MULTI_TENANT="false"                 # true = active le cloisonnement par tenant
+#TENANTS=""                           # "clinique-a:Clinique A,defense:DEFENSE" provisionnés à l'install
+#TENANT_REPORTS="true"                # un rapport IA par tenant
+#TENANT_AUTOBRAND="true"              # logo + couleur auto par tenant
+
+# -----------------------------------------------------------------------------
+#  Threat Intelligence (réputation IOC)
+# -----------------------------------------------------------------------------
+#TI_ENABLED="true"                    # réputation des IP au triage
+#TI_PROVIDER=""                       # "" (offline/blocklist locale) ou "abuseipdb"
+#TI_API_KEY=""
+
+# -----------------------------------------------------------------------------
+#  Notifications
+# -----------------------------------------------------------------------------
+#NOTIFY_WEBHOOK=""                    # URL Slack / Teams / générique (vide = désactivé)
+#NOTIFY_MIN_SEVERITY="high"           # low|medium|high|critical
+
+# -----------------------------------------------------------------------------
+#  SOAR (réponse automatisée orchestrée)
+# -----------------------------------------------------------------------------
+#SOAR_ENABLED="true"
+#SOAR_MODE="semi-auto"                # human-approval | semi-auto | full-auto
+#SOAR_AUTO_ACTIONS="block_ip"         # actions auto-exécutables (liste blanche)
+#SOAR_DUAL_APPROVAL="true"            # 4-eyes : 2 approbateurs pour une action high-risk
+#SOAR_AUTO_MAX_RISK="35"              # score de risque au-delà duquel jamais d'auto-exécution
+
+# -----------------------------------------------------------------------------
+#  Pentest / BAS (validation de détection)
+# -----------------------------------------------------------------------------
+#PENTEST_ENABLED="true"
+#PENTEST_MODE="active"                # validation | active (scan réseau autorisé par fichier)
+#PENTEST_SCHEDULE="04:15"             # heure du run BAS planifié ("" = désactivé)
+
+# -----------------------------------------------------------------------------
+#  Modules SOC natifs & absorption de règles
+# -----------------------------------------------------------------------------
+#SOC_MODULES_ENABLED="true"           # incidents, IOC, playbooks, hunting (Sigma/YARA)
+#RULE_SYNC_ENABLED="false"            # absorption auto de règles externes (SigmaHQ…) — opt-in
+#CONSOLE_PRIVILEGED_ACTIONS="false"   # true = la console peut déclencher scan/pentest/lock (broker root)
+
+# -----------------------------------------------------------------------------
+#  Verrouillage automatique (inactivité)
+# -----------------------------------------------------------------------------
+#AUTOLOCK_ENABLED="true"
+#AUTOLOCK_IDLE_MINUTES="30"           # inactivité avant verrouillage de la plateforme

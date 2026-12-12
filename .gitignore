@@ -1,0 +1,32 @@
+# Secrets & état local (ne jamais committer)
+*.conf
+!config/*.conf.example
+sentinel-soc.conf
+wazuh-passwords.txt
+wazuh-install-files.tar
+*.pem
+*.key
+*.crt
+authd.pass
+agent-enroll.pass
+secrets/
+
+# Artefacts de build d'agents
+agents/dist/
+*.deb
+*.rpm
+*.msi
+*.pkg
+
+# Journaux & temporaires
+*.log
+*.tmp
+*.bak
+*.broken
+/tmp/
+
+# Divers OS/éditeur
+.DS_Store
+*~
+.idea/
+.vscode/

@@ -1,0 +1,30 @@
+SENTINEL-AGENTIC-SOC
+Copyright (c) Optimium Nexus LLC.
+
+Cette plateforme déploie et orchestre des composants logiciels tiers, installés
+depuis leurs dépôts officiels au moment de l'exécution (ils ne sont PAS
+redistribués dans ce dépôt). Chacun reste soumis à sa propre licence :
+
+  - Wazuh (manager, indexer, dashboard, agents) ....... GPLv2
+        https://github.com/wazuh/wazuh
+  - OpenSearch / OpenSearch Dashboards ................ Apache-2.0
+        https://github.com/opensearch-project
+  - Trivy (Aqua Security) ............................. Apache-2.0
+        https://github.com/aquasecurity/trivy
+  - Ollama ........................................... MIT
+        https://github.com/ollama/ollama
+  - Sigma rules (SigmaHQ, si absorption activée) ...... DRL / Apache-2.0
+        https://github.com/SigmaHQ/sigma
+  - Données EPSS (FIRST.org) et KEV (CISA) ............ usage public
+
+Les marques « Wazuh » et « OpenSearch » appartiennent à leurs détenteurs
+respectifs. Le white-label appliqué par cette plateforme ne modifie que des
+libellés et assets d'affichage locaux ; il ne retire ni ne falsifie aucune
+mention de licence ou de droit d'auteur dans le code tiers.
+
+Les scripts de déploiement, d'industrialisation et les modules d'augmentation
+(moteur IA, console, SOAR, multi-tenant, etc.) contenus dans ce dépôt sont
+l'œuvre d'Optimium Nexus LLC et sont régis par le fichier LICENSE.
+
+Avant toute redistribution commerciale, vérifiez la compatibilité des licences
+des composants ci-dessus avec votre modèle de distribution.

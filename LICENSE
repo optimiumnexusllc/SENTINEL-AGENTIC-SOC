@@ -1,0 +1,28 @@
+SENTINEL-AGENTIC-SOC — Proprietary License
+Copyright (c) 2026 Optimium Nexus LLC. All rights reserved.
+
+This repository contains the deployment, industrialization and augmentation
+scripts of the SENTINEL-AGENTIC-SOC platform ("the Software"), authored by
+Optimium Nexus LLC.
+
+The Software is proprietary and confidential. Unless a separate written
+agreement states otherwise, no license is granted to copy, modify, distribute,
+sublicense or create derivative works of the Software, in whole or in part,
+without the prior written permission of Optimium Nexus LLC.
+
+Third-party components deployed by the Software (Wazuh, OpenSearch, Trivy,
+Ollama, and others) are not part of the Software and remain governed by their
+respective licenses, as listed in the NOTICE file. Nothing in this license
+affects your rights and obligations under those third-party licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE SOFTWARE.
+
+--
+NOTE: this is a proprietary default. If you intend to open-source this project,
+replace this file with your chosen license (e.g. Apache-2.0, MIT, or GPL-2.0 to
+align with Wazuh) and update README/NOTICE accordingly.
