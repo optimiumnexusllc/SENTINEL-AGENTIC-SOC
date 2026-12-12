@@ -53,6 +53,9 @@ jobs:
           sys.exit(1 if fail else 0)
           PY
 
+      - name: Copilot pipeline — non-regression (resilience + isolation tenant)
+        run: python3 -m unittest tests/test_copilot_pipeline.py -v
+
       - name: Scale edition — modules compile & tests
         run: |
           python3 -m py_compile scale/*.py
