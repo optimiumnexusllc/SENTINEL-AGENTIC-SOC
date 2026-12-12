@@ -37,14 +37,28 @@ Monter un SOC, c'est d'habitude des semaines d'intégration : SIEM ici, SOAR là
 
 ## Voir en action
 
-Chaque tenant reçoit **deux rapports automatisés** — un rapport exécutif pour la direction et un rapport technique pour les analystes — générés par l'IA et illustrés de graphiques natifs (jauge de risque, tendances, camemberts, barres), sans dépendance externe.
+### Console unifiée
+
+Tout le SOC dans une seule interface — vue d'ensemble temps réel, SOAR, incidents, threat intel, hunting, vulnérabilités priorisées par le risque réel (CVSS × EPSS × KEV), pentest/BAS, tenants, conformité et rapports.
+
+![Console unifiée SENTINEL-AGENTIC-SOC](docs/screenshots/console.png)
+
+### Copilot SOC — investigation en langage naturel
+
+Posez vos questions en français ; le copilot génère la requête SIEM, l'exécute dans votre périmètre de droits, puis répond avec les événements à l'appui. L'enchaînement conversationnel (« et sur cet agent ? ») est géré, et le plan de requête est auditable.
+
+![Copilot SOC](docs/screenshots/copilot.png)
+
+### Rapports automatisés — deux par tenant
+
+Chaque tenant reçoit **un rapport exécutif** (pour la direction) et **un rapport technique** (pour les analystes), générés par l'IA et illustrés de graphiques natifs (jauge de risque, tendances, camemberts, barres), sans dépendance externe.
 
 | Rapport exécutif (direction) | Rapport technique (analystes) |
 |---|---|
 | ![Rapport exécutif](docs/screenshots/rapport-executif.png) | ![Rapport technique](docs/screenshots/rapport-technique.png) |
 | Jauge de posture de risque, tendance d'activité, répartition par sévérité, agents les plus exposés, tactiques MITRE — langage clair, orienté décision. | Événements notables, IOC, vulnérabilités ouvertes priorisées, règles déclenchées, MITRE ATT&CK, sources IP — dense et opérationnel. |
 
-> Les captures ci-dessus sont des rapports réels générés par la plateforme (données de démonstration).
+> Captures réelles de la plateforme, sur données de démonstration.
 
 ---
 
