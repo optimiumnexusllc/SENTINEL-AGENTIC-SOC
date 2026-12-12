@@ -112,3 +112,24 @@
 # -----------------------------------------------------------------------------
 #AUTOLOCK_ENABLED="true"
 #AUTOLOCK_IDLE_MINUTES="30"           # inactivité avant verrouillage de la plateforme
+
+# -----------------------------------------------------------------------------
+#  Édition Scale — capacités activables (Couche 0→5)  — voir docs/SCALE.md
+#  Toutes désactivées par défaut. Installer séparé : scale/install-scale.sh
+# -----------------------------------------------------------------------------
+#SCALE_ENABLED="false"                # interrupteur maître de l'édition Scale
+# Couche 0 — bus sémantique + normalisation OCSF-lite (GA, stdlib, sans Docker)
+#SCALE_BUS_ENABLED="false"            # bus durable : DLQ, replay, topics par tenant
+#SCALE_OCSF_ENABLED="false"           # normalisation OCSF-lite des alertes
+#BUS_BACKEND="file"                   # file (mono-VM, défaut) | kafka | redpanda
+#BUS_DIR="/var/lib/sentinel-soc/scale/bus"
+#BUS_SEGMENT_BYTES="8388608"          # taille de rotation des segments (8 Mo)
+#BUS_FSYNC="false"                    # true = durabilité stricte (fsync à chaque écriture)
+#BUS_RETENTION_DAYS="7"               # compaction des segments au-delà de N jours
+#ALERTS_JSON="/var/ossec/logs/alerts/alerts.json"
+#BRIDGE_TOPIC="events"                # base des topics ; routage -> events.<tenant>
+#BUS_KAFKA_BROKERS=""                 # requis si BUS_BACKEND=kafka|redpanda
+# Couches 1→4 (activation à la demande — voir docs/SCALE.md)
+#SCALE_CTI_ENABLED="false"            # threat intel (builtin | opencti | misp)
+#SCALE_MEMORY_ENABLED="false"         # mémoire vectorielle RAG (file | qdrant)
+#SCALE_NOTIFY_ENABLED="false"         # notifications multi-canal (email | slack | teams…)

@@ -15,15 +15,17 @@ jobs:
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
 
-      - name: Bash syntax (installer + bootstrap)
+      - name: Bash syntax (installer + bootstrap + scale)
         run: |
           bash -n install/sentinel-agentic-soc-install.sh
           bash -n bootstrap.sh
+          bash -n scale/install-scale.sh
 
       - name: ShellCheck (errors only)
         run: |
           shellcheck -S error install/sentinel-agentic-soc-install.sh
           shellcheck -S error bootstrap.sh
+          shellcheck -S error scale/install-scale.sh
 
       - name: Heredoc balance (embedded modules)
         run: |
@@ -50,6 +52,11 @@ jobs:
           print(f"{n - fail}/{n} modules Python compilent")
           sys.exit(1 if fail else 0)
           PY
+
+      - name: Scale edition — modules compile & tests
+        run: |
+          python3 -m py_compile scale/*.py
+          python3 -m unittest discover -s scale/tests -v
 
       - name: Version consistency
         run: |

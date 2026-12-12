@@ -1,0 +1,121 @@
+# SENTINEL-AGENTIC-SOC — Édition Scale
+
+> **Principe directeur : on n'écrit rien par-dessus la plateforme mono-VM, on ajoute des capacités activables.**
+> La plateforme tout-en-un reste le produit phare (une VM, un script Bash, sans Docker). L'édition Scale introduit l'architecture en couches (Couche 0→5) **brique par brique, dans l'ordre de ROI**, chaque capacité **désactivée par défaut** et dotée d'un backend mono-VM qui bascule vers son équivalent distribué sans changer le code applicatif.
+
+Cette approche évite le piège du *big-bang* : vous ne troquez pas votre avantage concurrentiel (déploiement MSSP trivial) contre une pile Kubernetes à exploiter. Vous activez une capacité quand un besoin — ou un client — la finance.
+
+---
+
+## La carte des couches
+
+| Couche | Capacité | Backend par défaut (mono-VM) | Scale-out optionnel | ROI | État |
+|---|---|---|---|---|---|
+| **0** | **Bus sémantique** (DLQ, replay, topics/tenant) | fichier (journaux segmentés) | Kafka / Redpanda | ⭐ 1 | **GA** |
+| **0** | **Normalisation OCSF-lite** | intégré | — | ⭐ 1 | **GA** |
+| 1 | Threat intelligence (CTI) | enrichissement local | OpenCTI / MISP | 2 | beta |
+| 1 | Mémoire vectorielle (RAG copilot) | index fichier (cosinus) | Qdrant | 2 | beta |
+| 1 | Ontologie graphe | requêtes sur index | Neo4j | 4 | planned |
+| 2 | Maillage d'agents cognitifs | moteur IA mono-process | LangGraph | 4 | planned |
+| 3 | Workflows durables (Saga) | path-units systemd + file SOAR | Temporal | 4 | planned |
+| 4 | IAM / RBAC / SSO | comptes indexeur + RBAC | Keycloak | 3 | planned |
+| 4 | Secrets / PKI | secrets fichiers + PKI interne | HashiCorp Vault | 3 | planned |
+| 5 | Reporting IA (exécutif + technique) | intégré (déjà livré) | — | ⭐ 1 | **GA** |
+| 5 | Notifications multi-canal | e-mail | Slack / Teams / Telegram | 2 | beta |
+
+`GA` = livré et testé · `beta` = utilisable, en durcissement · `planned` = cadre posé, add-on à déployer avec l'infrastructure correspondante.
+
+Visualisez l'état réel sur votre instance :
+
+```bash
+sentinel-scale status
+```
+
+---
+
+## Couche 0 — le bus sémantique (livré)
+
+Le seul **vrai manque structurel** de la plateforme était la résilience d'ingestion et le rejeu. La Couche 0 le comble, **stdlib-only**, donc active dès le mono-VM.
+
+### Ce que vous obtenez
+
+- **Journaux append-only segmentés** par topic, offsets monotones, **topics cloisonnés par tenant** (`events.<tenant>`).
+- **Groupes de consommateurs** avec offsets commités sur disque → reprise exacte après redémarrage (le copilot, un futur agent de corrélation, un exporteur… consomment chacun à leur rythme).
+- **DLQ** : toute alerte illisible ou non normalisable part dans `events.ingest.dlq` avec le motif d'erreur — jamais perdue, jamais bloquante.
+- **Replay** : rejeu par plage de temps, par offset, ou **depuis la DLQ** (on corrige le décodeur, on rejoue).
+- **Rétention** : compaction automatique par âge (timer quotidien).
+- **Normalisation OCSF-lite** : chaque alerte Wazuh devient une enveloppe inspirée d'OCSF (famille, sévérité 1–6, observables IP/user/host/hash/CVE), le document original conservé sous `raw`.
+
+### Architecture
+
+```
+alerts.json (Wazuh)
+   │  tail idempotent (inode+offset persistés)
+   ▼
+sentinel-scale-bridge  ──►  normalisation OCSF-lite  ──►  bus: events.<tenant>
+                                     │ (erreur)                     │
+                                     ▼                              ▼
+                              events.ingest.dlq            consommateurs (copilot, exporteurs, agents…)
+```
+
+### Activer
+
+Dans `/etc/sentinel-soc/scale.env` (ou votre `sentinel-soc.conf`) :
+
+```ini
+SCALE_ENABLED=true
+SCALE_BUS_ENABLED=true
+SCALE_OCSF_ENABLED=true
+BUS_BACKEND=file          # défaut mono-VM, aucune dépendance
+```
+
+Puis, depuis le dépôt :
+
+```bash
+sudo ./scale/install-scale.sh
+```
+
+L'installateur est **idempotent** : il déploie les modules dans `/opt/sentinel-soc/scale`, crée la CLI `sentinel-scale`, les répertoires de données (propriété `sentinel-ai`), et — si le bus est activé — enregistre les services `sentinel-scale-bridge` (pont d'ingestion) et `sentinel-scale-retention.timer`.
+
+### Exploiter
+
+```bash
+sentinel-scale status                     # carte des capacités
+sentinel-scale bus stats                  # topics, offsets, taille, lag, DLQ
+sentinel-scale bus tail events.defense    # derniers événements d'un tenant
+sentinel-scale bus dlq                    # messages empoisonnés + motif
+sentinel-scale bus replay events.ingest.dlq --to events.defense   # rejouer la DLQ
+sentinel-scale bus replay events.defense --since-min 60 --to events.defense.rehydrate
+sentinel-scale bridge --once              # drainer une fois (diagnostic)
+```
+
+### Monter en charge (quand c'est justifié)
+
+Le code applicatif (producteur, consommateurs, replay) ne change pas. On bascule le backend :
+
+```ini
+BUS_BACKEND=redpanda
+BUS_KAFKA_BROKERS=broker1:9092,broker2:9092
+```
+
+Tant que l'add-on `bus-kafka` n'est pas déployé, le backend Kafka **échoue proprement** avec les instructions d'activation plutôt que de dégrader silencieusement l'isolation ou la durabilité. Le mode fichier reste le défaut sûr.
+
+---
+
+## Couches 1→4 — cadre posé, activation à la demande
+
+Les capacités `beta`/`planned` sont déclarées dans le registre (`scale/capabilities.py`) avec leur flag et leur backend. Elles n'imposent **aucune** infrastructure tant qu'elles ne sont pas activées. Ordre de déploiement recommandé :
+
+1. **CTI + mémoire vectorielle (Couche 1, ROI 2)** — booster le copilot par du RAG sur vos propres alertes (le bus fournit déjà le flux normalisé à vectoriser) et de l'enrichissement IOC. Backend fichier d'abord, Qdrant/OpenCTI ensuite.
+2. **IAM / secrets (Couche 4, ROI 3)** — Keycloak (SSO) + Vault (secrets/PKI) quand vous passez à l'échelle MSSP multi-opérateurs.
+3. **Graphe, maillage d'agents, workflows durables (Couches 1/2/3, ROI 4)** — Neo4j, LangGraph, Temporal **seulement** si un grand compte finance ces briques.
+
+Chaque palier suivra la même règle : un backend mono-VM par défaut, un backend distribué optionnel, zéro régression sur le chemin existant.
+
+---
+
+## Pourquoi pas tout, tout de suite ?
+
+L'architecture Couche 0–5 complète (Kafka, Neo4j, Qdrant, OpenCTI, LangGraph, Temporal, Keycloak, Vault, K3s, ArgoCD, Prometheus, Loki, Grafana, MinIO, OPA) est juste **sur le papier** — c'est l'architecture d'un éditeur SOC en série B. Mais elle exige Kubernetes, des opérateurs Kafka/Temporal, des dizaines de Go de RAM, et elle **dissout** la promesse « une VM, un script, 20 minutes » qui fait la valeur de SENTINEL pour un MSSP.
+
+L'édition Scale capture **80 % de la valeur pour 15 % du coût** : le bus (le vrai manque) est livré ; le reste s'active par capacité, là où un client paie pour la couche.

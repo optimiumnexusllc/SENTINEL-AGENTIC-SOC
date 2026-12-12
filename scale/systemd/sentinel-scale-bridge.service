@@ -1,0 +1,27 @@
+[Unit]
+Description=SENTINEL-AGENTIC-SOC Scale — pont d'ingestion Wazuh vers le bus semantique
+After=network.target wazuh-manager.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=sentinel-ai
+Group=sentinel-ai
+EnvironmentFile=-/etc/sentinel-soc/sentinel-soc.conf
+EnvironmentFile=-/etc/sentinel-soc/scale.env
+ExecStart=/usr/bin/python3 /opt/sentinel-soc/scale/sentinel_bus_bridge.py --run
+Restart=on-failure
+RestartSec=5
+# Durcissement
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sentinel-soc/scale
+# lecture seule du journal d'alertes Wazuh
+ReadOnlyPaths=/var/ossec/logs
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

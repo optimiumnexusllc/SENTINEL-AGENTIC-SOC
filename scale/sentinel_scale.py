@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""SENTINEL-AGENTIC-SOC — Scale edition · CLI `sentinel-scale`.
+
+Point d'entree unique de l'edition Scale (capacites activables, Couche 0-5).
+stdlib only. Lit la conf depuis l'environnement (charge par le wrapper shell
+depuis /etc/sentinel-soc/scale.env + sentinel-soc.conf).
+
+Commandes :
+  status                      carte des capacites (couche, backend, etat)
+  bus stats                   topics, offsets, taille, lag, DLQ
+  bus tail <topic> [-n N]     derniers N enregistrements d'un topic
+  bus replay <topic> [...]    rejeu (par temps/offset, ou depuis une DLQ)
+  bus dlq [<topic>]           inspecte les DLQ (toutes, ou celle d'un topic)
+  bus compact <topic> [...]   retention (par age ou nb de segments)
+  bridge --once|--run         pont d'ingestion Wazuh -> bus
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, "/opt/sentinel-soc/scale")
+import capabilities  # noqa: E402
+import sentinel_bus  # noqa: E402
+
+C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
+     "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
+if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+    C = {k: "" for k in C}
+
+STATUS_TAG = {"ga": f"{C['g']}GA{C['r']}", "beta": f"{C['y']}beta{C['r']}",
+              "planned": f"{C['dim']}planned{C['r']}"}
+
+
+def _bus_cfg():
+    return {
+        "BUS_DIR": os.environ.get("BUS_DIR", "/var/lib/sentinel-soc/scale/bus"),
+        "BUS_BACKEND": os.environ.get("BUS_BACKEND", "file"),
+        "BUS_SEGMENT_BYTES": os.environ.get("BUS_SEGMENT_BYTES", 8 * 1024 * 1024),
+        "BUS_FSYNC": os.environ.get("BUS_FSYNC", "false"),
+        "BUS_KAFKA_BROKERS": os.environ.get("BUS_KAFKA_BROKERS", ""),
+    }
+
+
+def _bus():
+    return sentinel_bus.Bus(cfg=_bus_cfg())
+
+
+# ------------------------------------------------------------------- status
+def cmd_status(args):
+    rows = capabilities.summary_rows()
+    master = rows[0]["master"] if rows else False
+    state = f"{C['g']}ACTIVE{C['r']}" if master else f"{C['dim']}desactivee (SCALE_ENABLED=false){C['r']}"
+    print(f"{C['b']}SENTINEL-AGENTIC-SOC — edition Scale :{C['r']} {state}\n")
+    cur_layer = None
+    for cap in rows:
+        if cap["layer"] != cur_layer:
+            cur_layer = cap["layer"]
+            print(f"{C['c']}{capabilities.LAYER_NAMES[cur_layer]}{C['r']}")
+        mark = f"{C['g']}●{C['r']}" if cap["enabled"] else f"{C['dim']}○{C['r']}"
+        roi = f"{C['dim']}ROI{cap['roi']}{C['r']}"
+        back = f"{C['dim']}[{cap['active_backend']}]{C['r']}"
+        print(f"  {mark} {cap['name']:<52} {STATUS_TAG[cap['status']]:<16} {roi} {back}")
+    print(f"\n{C['dim']}● active  ○ inactive · activez une capacite via son flag "
+          f"dans /etc/sentinel-soc/scale.env (SCALE_ENABLED=true requis).{C['r']}")
+    if args.json:
+        print(json.dumps(rows, default=str))
+
+
+# ------------------------------------------------------------------- bus
+def cmd_bus_stats(args):
+    bus = _bus()
+    groups = [g for g in (args.groups or "").split(",") if g.strip()]
+    st = bus.stats(groups=groups)
+    if args.json:
+        print(json.dumps(st, indent=2))
+        return
+    print(f"{C['b']}Bus{C['r']} backend={st['backend']} root={st['root']}")
+    if not st["topics"]:
+        print(f"  {C['dim']}aucun topic (le pont n'a encore rien publie){C['r']}")
+        return
+    print(f"  {'TOPIC':<34}{'HEAD':>9}{'TAILLE':>12}   LAG")
+    for t in st["topics"]:
+        name = t["topic"]
+        tag = f" {C['red']}(DLQ){C['r']}" if t["is_dlq"] else ""
+        lag = " ".join(f"{g}={v}" for g, v in t["lag"].items())
+        print(f"  {name:<34}{t['head']:>9}{_h(t['bytes']):>12}   {lag}{tag}")
+
+
+def cmd_bus_tail(args):
+    bus = _bus()
+    head = bus.backend.head(args.topic)
+    start = max(0, head - args.n)
+    recs = bus.backend.read(args.topic, from_offset=start, max_records=args.n)
+    for off, rec in recs:
+        v = rec.get("v")
+        if args.json:
+            print(json.dumps(rec, ensure_ascii=False))
+        else:
+            msg = v.get("message") if isinstance(v, dict) else v
+            ten = v.get("tenant") if isinstance(v, dict) else ""
+            ts = time.strftime("%H:%M:%S", time.localtime((rec.get("t") or 0) / 1000))
+            print(f"  {C['dim']}{off:>8}{C['r']} {ts} {C['c']}{ten or '-':<10}{C['r']} {msg}")
+    if not recs:
+        print(f"  {C['dim']}topic vide{C['r']}")
+
+
+def cmd_bus_replay(args):
+    bus = _bus()
+    since = until = None
+    if args.since_min:
+        since = int((time.time() - args.since_min * 60) * 1000)
+    if args.until_min:
+        until = int((time.time() - args.until_min * 60) * 1000)
+    n = bus.replay(args.topic, dest_topic=args.to, since_ms=since, until_ms=until,
+                   from_offset=args.from_offset, limit=args.limit)
+    dest = args.to or ("(auto-DLQ)" if args.topic.endswith(".dlq") else "(aucune destination)")
+    print(f"{C['g']}{n}{C['r']} enregistrement(s) rejoue(s) de '{args.topic}' -> {dest}")
+
+
+def cmd_bus_dlq(args):
+    bus = _bus()
+    dlqs = [t for t in bus.topics() if t.endswith(".dlq")]
+    if args.topic:
+        dlqs = [args.topic if args.topic.endswith(".dlq") else args.topic + ".dlq"]
+    if not dlqs:
+        print(f"  {C['g']}aucune DLQ — aucun message empoisonne{C['r']}")
+        return
+    for dlq in dlqs:
+        head = bus.backend.head(dlq)
+        print(f"{C['red']}{dlq}{C['r']} : {head} message(s)")
+        for off, rec in bus.backend.read(dlq, from_offset=max(0, head - args.n),
+                                         max_records=args.n):
+            v = rec.get("v") or {}
+            err = v.get("error", "")
+            print(f"  {C['dim']}{off:>6}{C['r']} {err[:120]}")
+
+
+def cmd_bus_compact(args):
+    bus = _bus()
+    removed = bus.compact(args.topic, keep_segments=args.keep_segments,
+                          max_age_s=(args.max_age_days * 86400 if args.max_age_days else None))
+    print(f"{removed} segment(s) supprime(s) sur '{args.topic}'")
+
+
+def cmd_bus_compact_all(args):
+    """Retention sur tous les topics (hors DLQ, conservees plus longtemps)."""
+    bus = _bus()
+    total = 0
+    for t in bus.topics():
+        age = args.dlq_max_age_days if t.endswith(".dlq") else args.max_age_days
+        total += bus.compact(t, max_age_s=(age * 86400 if age else None))
+    print(f"{total} segment(s) supprime(s) sur {len(bus.topics())} topic(s)")
+
+
+def cmd_bridge(args):
+    # delegue au module de pont (memes variables d'env)
+    import sentinel_bus_bridge
+    bridge = sentinel_bus_bridge.Bridge()
+    if args.run:
+        bridge.run()
+    else:
+        pub, dlq = bridge.drain_once()
+        print(json.dumps({"published": pub, "dlq": dlq}))
+
+
+def _h(n):
+    for unit in ("o", "Ko", "Mo", "Go"):
+        if n < 1024:
+            return f"{n:.0f}{unit}" if unit == "o" else f"{n:.1f}{unit}"
+        n /= 1024
+    return f"{n:.1f}To"
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="sentinel-scale",
+                                description="SENTINEL-AGENTIC-SOC — edition Scale")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("status", help="carte des capacites activables")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_status)
+
+    bus = sub.add_parser("bus", help="operations sur le bus semantique")
+    bsub = bus.add_subparsers(dest="bcmd", required=True)
+
+    st = bsub.add_parser("stats", help="topics, offsets, lag, DLQ")
+    st.add_argument("--groups", default="copilot", help="groupes consommateurs (csv)")
+    st.add_argument("--json", action="store_true")
+    st.set_defaults(func=cmd_bus_stats)
+
+    ta = bsub.add_parser("tail", help="derniers enregistrements d'un topic")
+    ta.add_argument("topic")
+    ta.add_argument("-n", type=int, default=20)
+    ta.add_argument("--json", action="store_true")
+    ta.set_defaults(func=cmd_bus_tail)
+
+    rp = bsub.add_parser("replay", help="rejeu par temps/offset ou depuis une DLQ")
+    rp.add_argument("topic")
+    rp.add_argument("--to", help="topic de destination")
+    rp.add_argument("--since-min", type=float, help="depuis N minutes")
+    rp.add_argument("--until-min", type=float, help="jusqu'a N minutes avant maintenant")
+    rp.add_argument("--from-offset", type=int, default=0)
+    rp.add_argument("--limit", type=int, default=1000000)
+    rp.set_defaults(func=cmd_bus_replay)
+
+    dq = bsub.add_parser("dlq", help="inspecte les DLQ")
+    dq.add_argument("topic", nargs="?")
+    dq.add_argument("-n", type=int, default=20)
+    dq.set_defaults(func=cmd_bus_dlq)
+
+    cp = bsub.add_parser("compact", help="retention (age ou nb de segments)")
+    cp.add_argument("topic")
+    cp.add_argument("--keep-segments", type=int)
+    cp.add_argument("--max-age-days", type=float)
+    cp.set_defaults(func=cmd_bus_compact)
+
+    ca = bsub.add_parser("compact-all", help="retention sur tous les topics")
+    ca.add_argument("--max-age-days", type=float, default=7)
+    ca.add_argument("--dlq-max-age-days", type=float, default=30)
+    ca.set_defaults(func=cmd_bus_compact_all)
+
+    br = sub.add_parser("bridge", help="pont d'ingestion Wazuh -> bus")
+    g = br.add_mutually_exclusive_group()
+    g.add_argument("--once", action="store_true")
+    g.add_argument("--run", action="store_true")
+    br.set_defaults(func=cmd_bridge)
+    return p
+
+
+def main():
+    args = build_parser().parse_args()
+    try:
+        args.func(args)
+    except sentinel_bus.BusError as exc:
+        print(f"{C['red']}erreur bus:{C['r']} {exc}", file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

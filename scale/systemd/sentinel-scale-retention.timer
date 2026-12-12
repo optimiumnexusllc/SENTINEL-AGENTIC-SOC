@@ -1,0 +1,10 @@
+[Unit]
+Description=SENTINEL-AGENTIC-SOC Scale — planification de la retention du bus
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1800
+
+[Install]
+WantedBy=timers.target

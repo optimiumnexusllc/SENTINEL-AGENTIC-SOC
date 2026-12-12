@@ -1,0 +1,19 @@
+[Unit]
+Description=SENTINEL-AGENTIC-SOC Scale — retention du bus (compaction des segments)
+
+[Service]
+Type=oneshot
+User=sentinel-ai
+Group=sentinel-ai
+EnvironmentFile=-/etc/sentinel-soc/sentinel-soc.conf
+EnvironmentFile=-/etc/sentinel-soc/scale.env
+ExecStart=/usr/local/bin/sentinel-scale bus compact-all --max-age-days ${BUS_RETENTION_DAYS}
+Environment=BUS_RETENTION_DAYS=7
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sentinel-soc/scale
+
+[Install]
+WantedBy=multi-user.target

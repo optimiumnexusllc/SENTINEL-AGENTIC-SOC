@@ -147,6 +147,22 @@ Toutes les alertes d'un agent sont automatiquement taguées et isolées sur son 
 
 ---
 
+## Monter en charge — édition Scale (optionnelle)
+
+Besoin d'aller au-delà de la VM unique ? L'**édition Scale** introduit l'architecture en couches (ingestion fabric → bus sémantique → ontologie → maillage d'agents → runtime de mission → delivery) **par capacités activables, désactivées par défaut**, sans jamais casser le chemin mono-VM.
+
+La **Couche 0 est livrée** : un **bus sémantique** durable (DLQ, replay, topics par tenant) avec normalisation **OCSF-lite**, **stdlib-only** (backend fichier par défaut, bascule Kafka/Redpanda sans changement de code).
+
+```bash
+sudo ./scale/install-scale.sh        # installateur opt-in, idempotent
+sentinel-scale status                # carte des capacités (Couche 0→5)
+sentinel-scale bus stats             # topics, offsets, lag, DLQ
+```
+
+> Guide complet, ordre de déploiement par ROI, et chemin de montée en charge : [`docs/SCALE.md`](docs/SCALE.md).
+
+---
+
 ## Dépannage
 
 Les incidents fréquents (pare-feu/SSH, API Wazuh désalignée, mapping d'index, manager qui ne démarre pas) et leurs correctifs sont documentés dans [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
