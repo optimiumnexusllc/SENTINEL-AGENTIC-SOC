@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.36.0"
+readonly SENTINEL_VERSION="4.37.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -4278,8 +4278,9 @@ def audit(user, action, detail):
     try:
         with open(AUDIT, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    except OSError as exc:
+        LOG.error("AUDIT WRITE FAILED (%s): %s", exc,
+                  json.dumps(rec, ensure_ascii=False))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -6027,8 +6028,9 @@ class Soar:
         try:
             with open(self.audit, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        except OSError:
-            pass
+        except OSError as exc:
+            LOG.error("SOAR AUDIT WRITE FAILED (%s): %s", exc,
+                      json.dumps(rec, ensure_ascii=False))
         return rec
 
     # --- mapping proposal -> actions ----------------------------------------
@@ -10460,8 +10462,9 @@ def audit(user, action, detail):
     try:
         with open(AUDIT, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    except OSError as exc:
+        LOG.error("AUDIT WRITE FAILED (%s): %s", exc,
+                  json.dumps(rec, ensure_ascii=False))
 
 
 def svc_state(unit):
@@ -11918,6 +11921,7 @@ class Handler(BaseHTTPRequestHandler):
         mitre = []
         top_srcip = []
         series = []
+        overview_error = None
         tid = self._tenant_scope(sess)
         tflt = {"term": {sentinelai.tenant_field(CFG): tid}} if tid else None
         try:
@@ -11950,8 +11954,8 @@ class Handler(BaseHTTPRequestHandler):
                     series.append(b.get("doc_count", 0))
             except Exception:  # noqa: BLE001
                 series = []
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            overview_error = type(exc).__name__
         pending = 0
         try:
             pending = len(list((SOAR_STATE / "pending").glob("*.json")))
@@ -11979,6 +11983,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "series24h": series, "threat": threat, "modules": modules,
                                 "feed": _soar_feed(14), "soar": dict(_soar_metrics_lite(), pending=pending),
                                 "locked": LOCK_FLAG.exists(), "poc_locked": POC_LOCK_FLAG.exists(),
+                                "overview_error": overview_error,
                                 "privileged": PRIVILEGED, "generated": time.strftime("%Y-%m-%d %H:%M:%S")})
 
     def _count_alerts(self, sess, since, extra=None):
@@ -14742,7 +14747,6 @@ async function uploadYaraFiles(files){if(!files||!files.length)return;var parts=
 function setBadge(id,n){var b=document.getElementById(id);if(!b)return;if(n>0){b.textContent=n;b.classList.remove("hidden");}else b.classList.add("hidden");}
 
 // cablage des boutons statiques des nouveaux modules
-["caseNewBtn","iocAddBtn","iocImportBtn","sigmaBtn","caseFilter"].forEach(function(id){/* placeholders */});
 document.addEventListener("click",function(e){
   var t=e.target;if(!t.id)return;
   if(t.id==="caseNewBtn")newCase();
@@ -14831,8 +14835,9 @@ def audit(rec):
     try:
         with open(AUDIT, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    except OSError as exc:
+        LOG.error("AUDIT WRITE FAILED (%s): %s", exc,
+                  json.dumps(rec, ensure_ascii=False))
 
 
 def build_argv(spec, raw_args):

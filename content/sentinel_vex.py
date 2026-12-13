@@ -135,6 +135,8 @@ def _vuln_entry(rec, comp_ref):
             bits.append("KEV")
         if isinstance(epss, (int, float)):
             bits.append(f"EPSS {epss:.2f}")
+        if rec.get("enrichment_error"):
+            bits.append("enrichissement indisponible")
         bits.append(priority(cvss, epss, kev))
         detail = " · ".join(bits)
     analysis["detail"] = detail
@@ -220,7 +222,7 @@ def from_technical_detail(detail, subject_name="SENTINEL-AGENTIC-SOC", tenant=No
                 rec.update({k: val for k, val in (enrich(rec["cve"]) or {}).items()
                             if val is not None})
             except Exception:  # l'enrichissement ne doit jamais casser la generation
-                pass
+                rec["enrichment_error"] = True
         recs.append(rec)
     return build_vex(recs, subject_name=subject_name, tool_version=tool_version)
 
