@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.35.0"
+readonly SENTINEL_VERSION="4.36.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -4330,11 +4330,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _rate_ok(self, sess):
         now = time.time()
-        sess["hits"] = [t for t in sess.get("hits", []) if now - t < 60]
-        if len(sess["hits"]) >= ASK_PER_MIN:
-            return False
-        sess["hits"].append(now)
-        return True
+        with SLOCK:
+            sess["hits"] = [t for t in sess.get("hits", []) if now - t < 60]
+            if len(sess["hits"]) >= ASK_PER_MIN:
+                return False
+            sess["hits"].append(now)
+            return True
 
     def _forced_filters(self, sess):
         """Server-side tenant isolation for this session. Returns a list of clauses.
@@ -10654,11 +10655,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _rate_ok(self, sess):
         now = time.time()
-        sess["hits"] = [t for t in sess.get("hits", []) if now - t < 60]
-        if len(sess["hits"]) >= ASK_PER_MIN:
-            return False
-        sess["hits"].append(now)
-        return True
+        with SLOCK:
+            sess["hits"] = [t for t in sess.get("hits", []) if now - t < 60]
+            if len(sess["hits"]) >= ASK_PER_MIN:
+                return False
+            sess["hits"].append(now)
+            return True
 
     # ------------------------------------------------------------- routes GET
     def do_GET(self):
