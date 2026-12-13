@@ -230,6 +230,7 @@ Côté exécution, la plateforme applique le moindre privilège (services dédi�
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | Modèle de menace STRIDE + risques résiduels |
 | [`docs/VULN-PRIORITIZATION.md`](docs/VULN-PRIORITIZATION.md) | Priorisation CVSS×EPSS×KEV + VEX |
 | [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Experts réglementaires (ISO, CRA, NIS2…) et statut |
+| [`docs/REGULATORY-OBLIGATIONS.md`](docs/REGULATORY-OBLIGATIONS.md) | Obligations de notification CRA/NIS2 (texte officiel cité) |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
 | [`config/sentinel-soc.conf.example`](config/sentinel-soc.conf.example) | Référence de configuration commentée |
 

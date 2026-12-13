@@ -17,7 +17,7 @@ Le connecteur **Ansvar AI** est désormais **actif dans la session**. Niveau act
 - ✅ **Disponibles et utilisés** : renseignement sur les vulnérabilités **cité** — `get_cve_details`, `get_epss_score`, `check_kev_status`, avis nationaux (CERT-FR), SSVC CISA. Déjà exploités pour enrichir le VEX (`docs/examples/vex-sample.json`) et la priorisation (`docs/VULN-PRIORITIZATION.md`) avec des données réelles citées (NVD, FIRST, CISA).
 - 🔒 **Gated (tier supérieur)** : les **workflows** `regulatory-threat-model`, `gap-analysis` (ISO 27001), `tara`, etc. sont marqués `workflows: false` sur le free tier. La **recherche de texte légal** (`search`, `get_provision`, `discover_eu_legislation`) reste disponible pour citer un article précis à la demande (CRA, NIS2, RGPD, DORA).
 
-Pour obtenir les **gap analyses citées complètes** (ISO clause par clause, threat model réglementaire opposable), passer à un tier Ansvar avec `workflows: true` (voir https://ansvar.eu/gateway). En attendant, je peux citer des **provisions précises** à la demande.
+Pour obtenir les **gap analyses citées complètes** (ISO clause par clause, threat model réglementaire opposable), passer à un tier Ansvar avec `workflows: true` (voir https://ansvar.eu/gateway). En attendant, je peux citer des **provisions précises** à la demande. Premières provisions citées livrées dans [`REGULATORY-OBLIGATIONS.md`](REGULATORY-OBLIGATIONS.md) (CRA art. 14, NIS2 art. 23).
 
 ## Livré sans connecteur (auto-évaluation d'ingénierie)
 
