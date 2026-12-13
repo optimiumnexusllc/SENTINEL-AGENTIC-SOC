@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.30.0"
+readonly SENTINEL_VERSION="4.31.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -11249,10 +11249,40 @@ class Handler(BaseHTTPRequestHandler):
 
         def _b(k):
             return (qs.get(k, ["0"])[0] or "").lower() in ("1", "true", "on", "yes")
+        # Pre-remplissage depuis un incident reel : charge le cas (avec garde
+        # d'isolation tenant) et en extrait l'instant de connaissance, la severite
+        # et les preuves (IOC, mesures, nature) pour le dossier de notification.
+        case_id = (qs.get("case") or [""])[0].strip()
+        case = evidence = case_meta = None
+        if case_id:
+            try:
+                c = Cases().get(case_id)
+            except Exception:  # noqa: BLE001
+                c = None
+            if c and TENANT_ON and sess.get("tenants") and not sess.get("admin") \
+                    and c.get("tenant") not in sess["tenants"]:
+                c = None   # ne jamais divulguer un cas d'un autre tenant
+            if c:
+                case = c
+                acts = []
+                for a in (c.get("linked_actions") or []):
+                    acts.append((a.get("label") or a.get("action") or a.get("type") or "")
+                                if isinstance(a, dict) else str(a))
+                for t in (c.get("tasks") or []):
+                    if isinstance(t, dict) and t.get("done"):
+                        acts.append("tache: " + str(t.get("task", "")))
+                evidence = {"nature": c.get("title"),
+                            "iocs": list(c.get("observables") or []),
+                            "assessment": c.get("description"),
+                            "mitigations": [x for x in acts if x]}
+                case_meta = {"id": c.get("id"), "title": c.get("title"),
+                             "severity": c.get("severity"), "tenant": c.get("tenant")}
         aware = (qs.get("aware") or [""])[0].strip()
         if not aware:
-            aware = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        incident = {"aware_at": aware, "severity": (qs.get("severity") or ["high"])[0],
+            aware = (case or {}).get("created") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        severity = (qs.get("severity") or [""])[0].strip() or (case or {}).get("severity") or "high"
+        incident = {"id": case_id or None, "aware_at": aware, "severity": severity,
+                    "evidence": evidence or {},
                     "flags": {"manufacturer": _b("manufacturer"),
                               "actively_exploited_vuln": _b("exploited_vuln"),
                               "severe_incident": _b("severe_incident"),
@@ -11268,6 +11298,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError) as exc:
             return self._send(400, {"error": "entree invalide: " + str(exc)[:200]})
         result["available"] = True
+        if case_meta:
+            result["case"] = case_meta
         return self._send(200, result)
 
     def api_playbooks(self):
@@ -13252,6 +13284,7 @@ SENTINEL_EMBED_EOF
         <div id="casesTbl"></div></div>
       <div class="card" style="margin-top:14px"><h3>Minuteur réglementaire <span class="muted">— échéances de notification UE (CRA · NIS2 · RGPD · DORA), texte officiel cité</span></h3>
         <div class="actrow" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <label class="muted">Incident <select class="tin" id="rtCase" style="min-width:220px"><option value="">— aucun (saisie manuelle) —</option></select></label>
           <label class="muted">Connaissance <input class="tin" type="datetime-local" id="rtAware"></label>
           <label><input type="checkbox" id="rtManufacturer"> Fabricant (CRA)</label>
           <label><input type="checkbox" id="rtSevere"> Incident grave (CRA 14)</label>
@@ -14183,10 +14216,18 @@ async function loadCases(){
   var byst={};(d.cases||[]).forEach(function(c){byst[c.status]=(byst[c.status]||0)+1;});
   document.getElementById("casesKanban").innerHTML='<div class="kanban">'+KAN.map(function(k){return '<div class="kcol"><div class="kh">'+h(k[1])+'<b>'+(byst[k[0]]||0)+'</b></div></div>';}).join("")+'</div>';
   renderCasesTbl();
+  // alimente le sélecteur d'incident du minuteur réglementaire
+  var sel=document.getElementById("rtCase");
+  if(sel){var cur=sel.value;sel.innerHTML='<option value="">— aucun (saisie manuelle) —</option>'
+    +CASES_CACHE.filter(function(c){return c.status!=="closed";}).slice(0,100).map(function(c){
+      return '<option value="'+h(c.id)+'">'+h((c.severity||"")+" · "+(c.title||c.id))+'</option>';}).join("");
+    sel.value=cur;}
 }
 async function regtimerCalc(){
   var q=[];var aware=(document.getElementById("rtAware")||{}).value;
   if(aware){var d=new Date(aware);if(!isNaN(d))q.push("aware="+encodeURIComponent(d.toISOString()));}
+  var cid=(document.getElementById("rtCase")||{}).value;
+  if(cid)q.push("case="+encodeURIComponent(cid));
   function add(id,k){if((document.getElementById(id)||{}).checked)q.push(k+"=1");}
   add("rtManufacturer","manufacturer");add("rtSevere","severe_incident");add("rtExploited","exploited_vuln");
   add("rtEssential","essential_entity");add("rtSignificant","significant_incident");
@@ -14199,7 +14240,9 @@ async function regtimerCalc(){
   if(j.available===false){box.textContent=j.message||"Pack de contenu non installé.";return;}
   if(!j.regimes||!j.regimes.length){box.textContent="Aucun régime déclenché par les indicateurs fournis.";return;}
   var tag={overdue:["DÉPASSÉ","sev CRITICAL"],due_soon:["IMMINENT","sev HIGH"],upcoming:["à venir",""],conditional:["non horaire",""]};
-  var html='<table><tr><th>Régime</th><th>Étape</th><th>Échéance</th><th>Statut</th></tr>';
+  var html="";
+  if(j.case){html+='<p class="muted" style="margin:0 0 8px">Incident : <b>'+h(j.case.id)+'</b> — '+h(j.case.title||"")+' ('+h(j.case.severity||"")+') · preuves (IoC, mesures) pré-remplies dans le dossier.</p>';}
+  html+='<table><tr><th>Régime</th><th>Étape</th><th>Échéance</th><th>Statut</th></tr>';
   j.regimes.forEach(function(rg){rg.steps.forEach(function(s,i){
     var t=tag[s.status.state]||["",""];
     html+='<tr><td>'+(i===0?'<a href="'+h(rg.ref)+'" target="_blank" rel="noopener">'+h(rg.label)+'</a>':'')
