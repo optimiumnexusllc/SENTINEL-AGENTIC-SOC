@@ -1,0 +1,186 @@
+openapi: 3.0.3
+info:
+  title: SENTINEL-AGENTIC-SOC — Console API
+  version: 4.34.0
+  description: >
+    API de la console SOC (handler ThreadingHTTPServer embarqué). Toutes les
+    routes sont servies derrière le proxy nginx en TLS, sous le préfixe
+    `/console/` côté public. Authentification par cookie de session
+    `sentinel_console` (HttpOnly, Secure, SameSite=Strict) obtenu via
+    `/api/login` ; les mutations acceptent en plus un jeton CSRF
+    `X-SENTINEL-CSRF`. La plupart des endpoints exigent le rôle administrateur
+    SOC et sont isolés par tenant côté backend (auth pass-through vers
+    l'indexeur, qui applique le RBAC/DLS réel de l'utilisateur).
+    Spec représentative (surface principale) — à étendre endpoint par endpoint
+    pour un audit exhaustif.
+servers:
+  - url: https://{host}/console
+    variables:
+      host:
+        default: siem.hds.local
+        description: FQDN du manager SENTINEL
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sentinel_console
+      description: Cookie de session HttpOnly/Secure/SameSite=Strict émis par /api/login.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-SENTINEL-CSRF
+      description: Jeton CSRF renvoyé par /api/login, à présenter sur les mutations sensibles.
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+      required: [error]
+    LoginRequest:
+      type: object
+      properties:
+        username: { type: string, maxLength: 128 }
+        password: { type: string, maxLength: 256 }
+      required: [username, password]
+    Session:
+      type: object
+      properties:
+        user: { type: string }
+        csrf: { type: string }
+        roles: { type: array, items: { type: string } }
+        admin: { type: boolean }
+        tenants: { type: array, items: { type: string } }
+        privileged: { type: boolean }
+        multi_tenant: { type: boolean }
+    RegTimerResult:
+      type: object
+      properties:
+        aware_at: { type: string }
+        applicable_count: { type: integer }
+        regimes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              label: { type: string }
+              ref: { type: string }
+              recipients: { type: string }
+    Ok:
+      type: object
+      properties:
+        ok: { type: boolean }
+security:
+  - sessionCookie: []
+paths:
+  /api/login:
+    post:
+      summary: Authentifier (pass-through indexeur) et ouvrir une session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Session ouverte ; cookie Set-Cookie + jeton CSRF
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { description: Identifiants requis, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: Identifiants invalides (délai anti-bruteforce), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '502': { description: Indexeur injoignable, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/logout:
+    post:
+      summary: Fermer la session (expire le cookie)
+      responses: { '200': { description: Déconnecté } }
+  /api/me:
+    get:
+      summary: Identité et rôles de la session courante
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '401': { description: Auth requise, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/overview:
+    get:
+      summary: Tableau de bord de synthèse SOC
+      responses: { '200': { description: OK }, '401': { description: Auth requise } }
+  /api/soar:
+    get:
+      summary: File des actions SOAR
+      responses: { '200': { description: OK }, '401': { description: Auth requise }, '403': { description: Admin requis } }
+  /api/soar/approve:
+    post:
+      summary: Approuver une ou plusieurs actions SOAR
+      security: [ { sessionCookie: [], csrfHeader: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, items: { type: string } }
+                reason: { type: string, maxLength: 400 }
+      responses:
+        '200': { description: Traité }
+        '400': { description: Identifiant invalide, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Admin requis }
+        '502': { description: Échec backend }
+  /api/cases:
+    get:
+      summary: Lister les incidents (isolés par tenant)
+      responses: { '200': { description: OK }, '401': { description: Auth requise } }
+  /api/cases/create:
+    post:
+      summary: Créer un incident
+      security: [ { sessionCookie: [], csrfHeader: [] } ]
+      responses: { '200': { description: Créé, content: { application/json: { schema: { $ref: '#/components/schemas/Ok' } } } }, '403': { description: Admin requis } }
+  /api/intel:
+    get:
+      summary: Store de threat intel / IOC
+      responses: { '200': { description: OK }, '401': { description: Auth requise } }
+  /api/intel/add:
+    post:
+      summary: Ajouter un IOC
+      security: [ { sessionCookie: [], csrfHeader: [] } ]
+      responses: { '200': { description: Ajouté }, '403': { description: Admin requis } }
+  /api/regtimer:
+    get:
+      summary: Échéances réglementaires d'un incident (lecture seule)
+      parameters:
+        - name: case
+          in: query
+          required: true
+          schema: { type: string, pattern: '^CASE-\d{8}-[0-9a-f]+$' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RegTimerResult' } } } }
+        '401': { description: Auth requise }
+        '404': { description: Incident introuvable ou hors tenant }
+        '503': { description: Pack de contenu non installé }
+  /api/compliance:
+    get:
+      summary: État de conformité / obligations
+      responses: { '200': { description: OK }, '401': { description: Auth requise } }
+  /api/reports:
+    get:
+      summary: Lister les rapports (exec/tech) du tenant
+      responses: { '200': { description: OK }, '401': { description: Auth requise } }
+  /api/reports/generate:
+    post:
+      summary: Générer un rapport exécutif/technique
+      security: [ { sessionCookie: [], csrfHeader: [] } ]
+      responses: { '200': { description: Généré }, '403': { description: Admin requis } }
+  /reports/{file}:
+    get:
+      summary: Télécharger un rapport HTML (nom sous regex stricte, préfixe tenant vérifié)
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema: { type: string, pattern: '^report-[a-z0-9-]*-?\d{4}-\d{2}-\d{2}\.html$' }
+      responses:
+        '200': { description: HTML du rapport, content: { text/html: {} } }
+        '401': { description: Auth requise }
+        '404': { description: Introuvable ou hors tenant }
