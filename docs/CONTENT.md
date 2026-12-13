@@ -71,6 +71,14 @@ sentinel-content vex --input vulns.json --subject "Tenant Défense" --out vex.js
 
 Enrichissable en CVSS/EPSS/KEV via le connecteur Ansvar (`from_technical_detail(..., enrich=...)`). Voir `docs/VULN-PRIORITIZATION.md`.
 
+## 6. Minuteur réglementaire
+
+`sentinel_reg_timer.py` calcule les échéances de notification UE (CRA art. 14, NIS2 art. 23, RGPD art. 33) à partir de l'instant de connaissance d'un incident, signale les étapes dépassées, et pré-remplit un squelette de notification. Délais ancrés dans le texte officiel cité (EUR-Lex). Voir `docs/REGULATORY-OBLIGATIONS.md`.
+
+```bash
+sentinel-content regtimer --aware 2026-12-13T03:40:00Z --manufacturer --severe-incident --essential-entity --significant-incident --personal-data
+```
+
 ---
 
 ## Tests & CI

@@ -28,6 +28,7 @@ import sentinel_cti_feeds as cti        # noqa: E402
 import sentinel_atomic as atomic        # noqa: E402
 import sentinel_playbooks as playbooks  # noqa: E402
 import sentinel_vex as vexgen           # noqa: E402
+import sentinel_reg_timer as regtimer    # noqa: E402
 
 C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
      "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
@@ -142,6 +143,27 @@ def cmd_vex(args):
         print(out)
 
 
+def cmd_regtimer(args):
+    if args.input:
+        incident = json.loads(open(args.input, encoding="utf-8").read())
+    else:
+        incident = {"aware_at": args.aware, "severity": args.severity, "flags": {
+            "manufacturer": args.manufacturer,
+            "actively_exploited_vuln": args.exploited_vuln,
+            "severe_incident": args.severe_incident,
+            "essential_or_important_entity": args.essential_entity,
+            "significant_incident": args.significant_incident,
+            "personal_data_breach": args.personal_data,
+            "risk_to_rights": True}}
+    a = regtimer.assess(incident)
+    if args.json:
+        out = dict(a)
+        out["prefill"] = regtimer.prefill(incident, a)
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+    else:
+        print(regtimer.render_text(a))
+
+
 def cmd_pb_show(args):
     pbs = playbooks.load_all(_cfg())
     pb = pbs.get(args.id)
@@ -174,6 +196,19 @@ def build_parser():
     vx.add_argument("--tool-version", default=None)
     vx.add_argument("--out", help="fichier de sortie (sinon stdout)")
     vx.set_defaults(func=cmd_vex)
+
+    rt = sub.add_parser("regtimer", help="échéances de notification UE (CRA/NIS2/RGPD) pour un incident")
+    rt.add_argument("--input", help="incident JSON (sinon flags ci-dessous)")
+    rt.add_argument("--aware", help="instant de connaissance (ISO, ex: 2026-12-13T03:40:00Z)")
+    rt.add_argument("--severity", default="high")
+    rt.add_argument("--manufacturer", action="store_true", help="fabricant d'un produit avec éléments numériques (CRA)")
+    rt.add_argument("--exploited-vuln", action="store_true", help="vulnérabilité activement exploitée (CRA art. 14)")
+    rt.add_argument("--severe-incident", action="store_true", help="incident grave (CRA art. 14)")
+    rt.add_argument("--essential-entity", action="store_true", help="entité essentielle/importante (NIS2)")
+    rt.add_argument("--significant-incident", action="store_true", help="incident significatif (NIS2 art. 23)")
+    rt.add_argument("--personal-data", action="store_true", help="violation de données personnelles (RGPD art. 33)")
+    rt.add_argument("--json", action="store_true")
+    rt.set_defaults(func=cmd_regtimer)
 
     pb = sub.add_parser("playbooks"); ps = pb.add_subparsers(dest="x", required=True)
     ps.add_parser("list").set_defaults(func=cmd_pb_list)

@@ -14,6 +14,7 @@ import sentinel_cti_feeds as cti        # noqa: E402
 import sentinel_atomic as atomic        # noqa: E402
 import sentinel_playbooks as pb         # noqa: E402
 import sentinel_vex as vexgen           # noqa: E402
+import sentinel_reg_timer as rt          # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -209,6 +210,70 @@ class TestVEX(unittest.TestCase):
                "vulnerabilities": [{"id": "CVE-9", "analysis": {"state": "wrong"}}]}
         ok, errs = vexgen.validate(bad)
         self.assertFalse(ok)
+
+
+class TestRegTimer(unittest.TestCase):
+    INC = {"aware_at": "2026-12-13T03:40:00Z", "severity": "critical", "flags": {
+        "manufacturer": True, "severe_incident": True,
+        "essential_or_important_entity": True, "significant_incident": True,
+        "personal_data_breach": True, "risk_to_rights": True}}
+
+    def test_applicable_regimes(self):
+        a = rt.assess(self.INC, now="2026-12-13T06:00:00Z")
+        ids = {r["id"] for r in a["regimes"]}
+        self.assertEqual(ids, {"CRA_art14_incident", "NIS2_art23", "GDPR_art33"})
+
+    def test_deadlines_computed(self):
+        a = rt.assess(self.INC, now="2026-12-13T06:00:00Z")
+        nis2 = next(r for r in a["regimes"] if r["id"] == "NIS2_art23")
+        early = next(s for s in nis2["steps"] if s["step"] == "early_warning")
+        notif = next(s for s in nis2["steps"] if s["step"] == "notification")
+        self.assertEqual(early["deadline"], "2026-12-14T03:40:00Z")   # +24h
+        self.assertEqual(notif["deadline"], "2026-12-16T03:40:00Z")   # +72h
+
+    def test_overdue_detection(self):
+        a = rt.assess(self.INC, now="2026-12-17T06:00:00Z")   # 4 jours après
+        nis2 = next(r for r in a["regimes"] if r["id"] == "NIS2_art23")
+        states = {s["step"]: s["status"]["state"] for s in nis2["steps"]}
+        self.assertEqual(states["early_warning"], "overdue")
+        self.assertEqual(states["notification"], "overdue")
+        self.assertEqual(states["final_report"], "upcoming")
+
+    def test_no_regime_when_flags_absent(self):
+        a = rt.assess({"aware_at": "2026-12-13T03:40:00Z", "flags": {}},
+                      now="2026-12-13T06:00:00Z")
+        self.assertEqual(a["applicable_count"], 0)
+
+    def test_gdpr_only_when_personal_data(self):
+        inc = {"aware_at": "2026-12-13T03:40:00Z", "flags": {"personal_data_breach": True}}
+        a = rt.assess(inc, now="2026-12-13T06:00:00Z")
+        self.assertEqual([r["id"] for r in a["regimes"]], ["GDPR_art33"])
+
+    def test_cra_vuln_vs_incident_branch(self):
+        inc = {"aware_at": "2026-12-13T03:40:00Z",
+               "flags": {"manufacturer": True, "actively_exploited_vuln": True}}
+        a = rt.assess(inc, now="2026-12-13T06:00:00Z")
+        self.assertEqual([r["id"] for r in a["regimes"]], ["CRA_art14_vuln"])
+        final = next(s for s in a["regimes"][0]["steps"] if s["step"] == "final_report")
+        self.assertIsNone(final["deadline"])  # relatif à la dispo du correctif
+        self.assertEqual(final["status"]["state"], "conditional")
+
+    def test_offset_timezone_parsing(self):
+        a = rt.assess({"aware_at": "2026-12-13T04:40:00+0100",  # == 03:40Z
+                       "flags": {"personal_data_breach": True}}, now="2026-12-13T06:00:00Z")
+        self.assertEqual(a["aware_at"], "2026-12-13T03:40:00Z")
+
+    def test_prefill_has_regime_refs(self):
+        sk = rt.prefill({**self.INC, "id": "INC-1",
+                         "evidence": {"iocs": ["1.2.3.4"], "nature": "exfil"}})
+        self.assertEqual(sk["incident_ref"], "INC-1")
+        self.assertIn("1.2.3.4", sk["indicators_of_compromise"])
+        self.assertTrue(all(r.get("ref", "").startswith("https://eur-lex")
+                            for r in sk["regimes"]))
+
+    def test_render_text_runs(self):
+        self.assertIn("Minuteur réglementaire",
+                      rt.render_text(rt.assess(self.INC, now="2026-12-13T06:00:00Z")))
 
 
 if __name__ == "__main__":
