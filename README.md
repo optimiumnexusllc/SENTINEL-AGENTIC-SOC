@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.30.0-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.37.0-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -264,6 +264,12 @@ Côté exécution, la plateforme applique le moindre privilège (services dédi�
 | [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) | Audit de sécurité (findings + validation) |
 | [`docs/ACCESSIBILITY-AUDIT.md`](docs/ACCESSIBILITY-AUDIT.md) | Audit d'accessibilité WCAG 2.1 AA |
 | [`docs/TESTING.md`](docs/TESTING.md) | Stratégie de test et couverture |
+| [`docs/OWASP-AUDIT-2025.md`](docs/OWASP-AUDIT-2025.md) | Audit OWASP Top 10:2025 (console/API) |
+| [`docs/FINECOMB-AUDIT.md`](docs/FINECOMB-AUDIT.md) | Audit finecomb (concurrence, ReDoS, atomicité fichier) |
+| [`docs/DISHONEST-CODE-AUDIT.md`](docs/DISHONEST-CODE-AUDIT.md) | Audit « code malhonnête » (failles silencieuses, stubs) |
+| [`docs/COMPLIANCE-GAP-ANALYSIS.md`](docs/COMPLIANCE-GAP-ANALYSIS.md) | Gap-analysis NIS2 art.21 (score de couverture) |
+| [`docs/TECH-DEBT.md`](docs/TECH-DEBT.md) | Registre de dette technique priorisé |
+| [`docs/api/openapi.yaml`](docs/api/openapi.yaml) | Spec OpenAPI de l'API console (+ guide 42Crunch) |
 | [`docs/adr/0001-single-artifact-installer.md`](docs/adr/0001-single-artifact-installer.md) | ADR — installateur mono-artefact |
 | [`docs/REGULATORY-OBLIGATIONS.md`](docs/REGULATORY-OBLIGATIONS.md) | Obligations de notification CRA/NIS2 (texte officiel cité) |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
