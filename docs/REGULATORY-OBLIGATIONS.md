@@ -44,6 +44,15 @@ Au-delà du reporting, le CRA impose un **traitement des vulnérabilités dans l
 - §9 : conserver chaque mise à jour de sécurité disponible « for a minimum of 10 years ».
 - §24 : la Commission peut spécifier le format du **SBOM** (Annexe I, Partie II, point 1).
 
+### RGPD — Article 34 (communication aux personnes), extraits cités
+- §1 : lorsque la violation « is likely to result in a **high risk** to the rights and freedoms », le responsable la communique à la personne concernée « **without undue delay** ».
+- §2 : la communication décrit en langage clair la nature de la violation et au moins les informations des points (b), (c), (d) de l'art. 33(3).
+- §3 : communication **non requise** si mesures de protection appropriées appliquées (ex. **chiffrement**), ou mesures ultérieures écartant le risque élevé, ou effort disproportionné (→ communication publique équivalente).
+
+### DORA — Article 19 (incidents TIC majeurs), extraits cités
+Pour une **entité financière** : signalement d'un **incident TIC majeur** à l'autorité compétente (art. 46), en **trois temps** — « an **initial notification** », « an **intermediate report** … as soon as the status … has changed significantly », « a **final report, when the root cause analysis has been completed** … and when the actual impact figures are available ». §3 : informer les **clients** « without undue delay » en cas d'impact sur leurs intérêts.
+> ⚠️ **Délais précis** : DORA art. 19 renvoie les limites de temps exactes au **RTS adopté au titre de l'art. 20** (non codées ici — le minuteur marque ces étapes « non horaires » plutôt que d'inventer des heures).
+
 ## Comment SENTINEL-AGENTIC-SOC aide à tenir ces délais
 
 Les notifications exigent, sous 72 h puis en rapport final, exactement ce que la plateforme produit déjà :
@@ -75,7 +84,7 @@ Les délais sont **codés d'après le texte officiel cité** (ci-dessus), jamais
 
 ---
 
-**Sources used (4 results from 1 source)**
+**Sources used (6 results from 1 source)**
 
 | # | Reference | Jurisdiction | Match |
 |---|---|---|---|
@@ -83,5 +92,7 @@ Les délais sont **codés d'après le texte officiel cité** (ci-dessus), jamais
 | 2 | NIS2, art_23 — Dir. (EU) 2022/2555 — https://eur-lex.europa.eu/eli/dir/2022/2555/oj#art_23 | EU | strict |
 | 3 | GDPR, art_33 — Reg. (EU) 2016/679 — https://eur-lex.europa.eu/eli/reg/2016/679/oj#art_33 | EU | strict |
 | 4 | CRA, art_13 — Reg. (EU) 2024/2847 — https://eur-lex.europa.eu/eli/reg/2024/2847/oj#art_13 | EU | strict |
+| 5 | GDPR, art_34 — Reg. (EU) 2016/679 — https://eur-lex.europa.eu/eli/reg/2016/679/oj#art_34 | EU | strict |
+| 6 | DORA, art_19 — Reg. (EU) 2022/2554 — https://eur-lex.europa.eu/eli/reg/2022/2554/oj#art_19 | EU | strict |
 
 _Éditeur : Publications Office of the European Union · Licence : EUR-Lex-Decision-2011-833 · Vérifié le 2026-12-13 via le connecteur Ansvar (`get_provision`). Les extraits sont reproduits verbatim en anglais (langue du corpus) ; toute traduction est indicative._

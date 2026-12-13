@@ -275,6 +275,28 @@ class TestRegTimer(unittest.TestCase):
         self.assertIn("Minuteur réglementaire",
                       rt.render_text(rt.assess(self.INC, now="2026-12-13T06:00:00Z")))
 
+    def test_gdpr34_high_risk(self):
+        inc = {"aware_at": "2026-12-13T03:40:00Z",
+               "flags": {"personal_data_breach": True, "high_risk": True}}
+        a = rt.assess(inc, now="2026-12-13T06:00:00Z")
+        ids = {r["id"] for r in a["regimes"]}
+        self.assertEqual(ids, {"GDPR_art33", "GDPR_art34"})
+        g34 = next(r for r in a["regimes"] if r["id"] == "GDPR_art34")
+        self.assertEqual(g34["steps"][0]["status"]["state"], "conditional")
+
+    def test_dora_financial_entity(self):
+        inc = {"aware_at": "2026-12-13T03:40:00Z",
+               "flags": {"financial_entity": True, "major_ict_incident": True}}
+        a = rt.assess(inc, now="2026-12-13T06:00:00Z")
+        self.assertEqual([r["id"] for r in a["regimes"]], ["DORA_art19"])
+        # DORA : délais au RTS -> toutes les étapes conditionnelles, aucune heure inventée
+        self.assertTrue(all(s["deadline"] is None for s in a["regimes"][0]["steps"]))
+
+    def test_dora_not_triggered_without_financial_flag(self):
+        a = rt.assess({"aware_at": "2026-12-13T03:40:00Z",
+                       "flags": {"major_ict_incident": True}}, now="2026-12-13T06:00:00Z")
+        self.assertNotIn("DORA_art19", {r["id"] for r in a["regimes"]})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

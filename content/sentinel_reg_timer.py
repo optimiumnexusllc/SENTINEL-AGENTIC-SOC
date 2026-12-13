@@ -17,6 +17,8 @@ Références (Publications Office of the EU, licence EUR-Lex-Decision-2011-833) 
   - CRA art. 14  : https://eur-lex.europa.eu/eli/reg/2024/2847/oj#art_14
   - NIS2 art. 23 : https://eur-lex.europa.eu/eli/dir/2022/2555/oj#art_23
   - RGPD art. 33 : https://eur-lex.europa.eu/eli/reg/2016/679/oj#art_33
+  - RGPD art. 34 : https://eur-lex.europa.eu/eli/reg/2016/679/oj#art_34
+  - DORA art. 19 : https://eur-lex.europa.eu/eli/reg/2022/2554/oj#art_19
 """
 import datetime
 import json
@@ -81,6 +83,38 @@ REGIMES = {
                     "conséquences probables de la violation",
                     "mesures prises ou proposées, y compris pour atténuer les effets"],
     },
+    "GDPR_art34": {
+        "label": "RGPD art. 34 — communication aux personnes concernées (risque élevé)",
+        "ref": "https://eur-lex.europa.eu/eli/reg/2016/679/oj#art_34",
+        "recipients": "personnes concernées (data subjects)",
+        "applies_if": lambda f: f.get("personal_data_breach") and f.get("high_risk"),
+        "steps": [
+            ("communication", None,
+             "Communication aux personnes concernées « without undue delay » (sauf exceptions art. 34(3) : chiffrement, mesures, effort disproportionné → communication publique)"),
+        ],
+        "content": ["nature de la violation en langage clair",
+                    "coordonnées du DPO / point de contact (art. 33(3)(b))",
+                    "conséquences probables (art. 33(3)(c))",
+                    "mesures prises ou proposées (art. 33(3)(d))"],
+    },
+    "DORA_art19": {
+        "label": "DORA art. 19 — incident TIC majeur (entité financière)",
+        "ref": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj#art_19",
+        "recipients": "autorité compétente (art. 46) ; délais fixés par le RTS (art. 20)",
+        "applies_if": lambda f: f.get("financial_entity") and f.get("major_ict_incident"),
+        "steps": [
+            ("initial_notification", None,
+             "Notification initiale (modèle art. 20 ; délai fixé par le RTS sous art. 20(1)(a)(ii))"),
+            ("intermediate_report", None,
+             "Rapport intermédiaire dès que le statut change significativement"),
+            ("final_report", None,
+             "Rapport final une fois l'analyse de cause racine terminée et les impacts réels connus"),
+        ],
+        "content": ["informations permettant de déterminer la significativité et l'impact transfrontière",
+                    "analyse de cause racine (rapport final)",
+                    "chiffres d'impact réels (remplacent les estimations)",
+                    "information des clients « without undue delay » si impact sur leurs intérêts (art. 19(3))"],
+    },
 }
 
 
@@ -101,7 +135,7 @@ def _fmt(dt):
 
 def _status(deadline, now):
     if deadline is None:
-        return {"state": "conditional", "note": "échéance relative à un événement (ex: dispo du correctif)"}
+        return {"state": "conditional", "note": "échéance non horaire (voir description)"}
     remaining = deadline - now
     secs = remaining.total_seconds()
     if secs < 0:

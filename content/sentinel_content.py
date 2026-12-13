@@ -154,7 +154,9 @@ def cmd_regtimer(args):
             "essential_or_important_entity": args.essential_entity,
             "significant_incident": args.significant_incident,
             "personal_data_breach": args.personal_data,
-            "risk_to_rights": True}}
+            "risk_to_rights": True, "high_risk": args.high_risk,
+            "financial_entity": args.financial_entity,
+            "major_ict_incident": args.major_ict_incident}}
     a = regtimer.assess(incident)
     if args.json:
         out = dict(a)
@@ -207,6 +209,9 @@ def build_parser():
     rt.add_argument("--essential-entity", action="store_true", help="entité essentielle/importante (NIS2)")
     rt.add_argument("--significant-incident", action="store_true", help="incident significatif (NIS2 art. 23)")
     rt.add_argument("--personal-data", action="store_true", help="violation de données personnelles (RGPD art. 33)")
+    rt.add_argument("--high-risk", action="store_true", help="risque élevé pour les personnes (RGPD art. 34)")
+    rt.add_argument("--financial-entity", action="store_true", help="entité financière (DORA)")
+    rt.add_argument("--major-ict-incident", action="store_true", help="incident TIC majeur (DORA art. 19)")
     rt.add_argument("--json", action="store_true")
     rt.set_defaults(func=cmd_regtimer)
 
