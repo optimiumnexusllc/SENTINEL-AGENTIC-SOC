@@ -48,10 +48,18 @@ def valid_topic(name):
             and not name.startswith((".", "/")))
 
 
+# charset d'un SEGMENT de tenant : pas de point (le point separe base.tenant),
+# pas de / : garantit que topic_for produit toujours un topic valide, meme pour
+# une valeur de tenant hostile venue d'une alerte (data.sentinel_tenant).
+_TENANT_OK = set("abcdefghijklmnopqrstuvwxyz0123456789_-")
+
+
 def topic_for(base, tenant):
-    """Nom de topic cloisonne par tenant : 'events' + 'defense' -> 'events.defense'."""
+    """Nom de topic cloisonne par tenant : 'events' + 'defense' -> 'events.defense'.
+    Le segment tenant est assaini (pas de '.', pas de '/') pour que le resultat
+    soit toujours un topic valide et non traversable."""
     tenant = (tenant or "default").strip().lower() or "default"
-    tenant = "".join(c for c in tenant if c in _TOPIC_RE_OK) or "default"
+    tenant = "".join(c for c in tenant if c in _TENANT_OK) or "default"
     return f"{base}.{tenant}"
 
 

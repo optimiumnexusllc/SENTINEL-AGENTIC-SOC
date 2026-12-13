@@ -34,6 +34,7 @@ from pathlib import Path
 
 USER_AGENT = "SENTINEL-AGENTIC-SOC/content-cti"
 TIMEOUT = 30
+MAX_RESPONSE_BYTES = 64 * 1024 * 1024   # garde-fou memoire sur donnees reseau non fiables
 
 THREATFOX_URL = "https://threatfox-api.abuse.ch/api/v1/"
 URLHAUS_URL = "https://urlhaus.abuse.ch/downloads/json_recent/"
@@ -61,8 +62,11 @@ def _http(url, data=None, headers=None, timeout=TIMEOUT):
                                  method="POST" if body else "GET")
     ctx = ssl.create_default_context()
     with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
-        raw = resp.read().decode("utf-8", "replace")
-    return raw
+        # lecture bornee : une reponse reseau est une donnee non fiable
+        data = resp.read(MAX_RESPONSE_BYTES + 1)
+    if len(data) > MAX_RESPONSE_BYTES:
+        raise ValueError("reponse CTI trop volumineuse (garde-fou memoire)")
+    return data.decode("utf-8", "replace")
 
 
 # --------------------------------------------------------------------- parsers

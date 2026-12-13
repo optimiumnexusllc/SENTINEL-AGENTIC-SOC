@@ -92,6 +92,17 @@ class TestBus(unittest.TestCase):
         with self.assertRaises(B.BusError):
             B.Bus(cfg={"BUS_BACKEND": "kafka"})
 
+    def test_topic_for_sanitizes_hostile_tenant(self):
+        # une valeur de tenant hostile (points, slash) doit produire un topic
+        # TOUJOURS valide (pas de '..', pas de '/') -> pas de traversee, routage OK
+        for hostile in ["../../root", "AB/CD..", "a.b.c", "..", "/etc/passwd"]:
+            t = B.topic_for("events", hostile)
+            self.assertTrue(B.valid_topic(t), f"{hostile!r} -> {t!r} invalide")
+            self.assertNotIn("..", t)
+            self.assertNotIn("/", t)
+            # publie reellement sans lever
+            self.bus.backend.publish(t, {"ok": 1})
+
 
 class TestOCSF(unittest.TestCase):
     def test_severity_mapping(self):
