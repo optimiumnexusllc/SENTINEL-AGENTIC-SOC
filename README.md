@@ -227,6 +227,9 @@ Côté exécution, la plateforme applique le moindre privilège (services dédi�
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Composants, flux de données, choix de conception |
 | [`docs/SCALE.md`](docs/SCALE.md) | Édition Scale, couches, ordre de déploiement par ROI |
 | [`docs/CONTENT.md`](docs/CONTENT.md) | Pack de contenu enterprise (CTI, BAS, règles, playbooks) |
+| [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | Modèle de menace STRIDE + risques résiduels |
+| [`docs/VULN-PRIORITIZATION.md`](docs/VULN-PRIORITIZATION.md) | Priorisation CVSS×EPSS×KEV + VEX |
+| [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Experts réglementaires (ISO, CRA, NIS2…) et statut |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
 | [`config/sentinel-soc.conf.example`](config/sentinel-soc.conf.example) | Référence de configuration commentée |
 
