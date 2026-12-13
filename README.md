@@ -261,6 +261,10 @@ Côté exécution, la plateforme applique le moindre privilège (services dédi�
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | Modèle de menace STRIDE + risques résiduels |
 | [`docs/VULN-PRIORITIZATION.md`](docs/VULN-PRIORITIZATION.md) | Priorisation CVSS×EPSS×KEV + VEX |
 | [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Experts réglementaires (ISO, CRA, NIS2…) et statut |
+| [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) | Audit de sécurité (findings + validation) |
+| [`docs/ACCESSIBILITY-AUDIT.md`](docs/ACCESSIBILITY-AUDIT.md) | Audit d'accessibilité WCAG 2.1 AA |
+| [`docs/TESTING.md`](docs/TESTING.md) | Stratégie de test et couverture |
+| [`docs/adr/0001-single-artifact-installer.md`](docs/adr/0001-single-artifact-installer.md) | ADR — installateur mono-artefact |
 | [`docs/REGULATORY-OBLIGATIONS.md`](docs/REGULATORY-OBLIGATIONS.md) | Obligations de notification CRA/NIS2 (texte officiel cité) |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
 | [`config/sentinel-soc.conf.example`](config/sentinel-soc.conf.example) | Référence de configuration commentée |

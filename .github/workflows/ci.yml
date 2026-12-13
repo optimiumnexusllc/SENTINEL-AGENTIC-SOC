@@ -53,6 +53,22 @@ jobs:
           sys.exit(1 if fail else 0)
           PY
 
+      - name: Embedded UI JavaScript parse (console + copilot)
+        run: |
+          python3 - <<'PY'
+          import re
+          src = open("install/sentinel-agentic-soc-install.sh", encoding="utf-8").read()
+          for fn in ("console.html", "copilot.html"):
+              m = re.search(r'cat >"\$[^"]*?/' + fn.replace(".", r"\.")
+                            + r'" <<\'SENTINEL_EMBED_EOF\'\n(.*?)\nSENTINEL_EMBED_EOF', src, re.S)
+              if not m:
+                  raise SystemExit(f"{fn} introuvable")
+              js = "\n;\n".join(s for s in re.findall(r'<script\b[^>]*>(.*?)</script>', m.group(1), re.S) if s.strip())
+              open(fn + ".js", "w").write(js)
+          PY
+          node --check console.html.js
+          node --check copilot.html.js
+
       - name: Copilot pipeline — non-regression (resilience + isolation tenant)
         run: python3 -m unittest tests/test_copilot_pipeline.py -v
 
