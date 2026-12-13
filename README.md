@@ -6,8 +6,9 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.28.0-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.30.0-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
+[![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
 [![Wazuh](https://img.shields.io/badge/Wazuh-4.14-7C3AED?style=flat-square)](https://wazuh.com)
 [![Python](https://img.shields.io/badge/Python-stdlib%20only-22D3EE?style=flat-square)](#)
@@ -18,7 +19,7 @@ SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque �
 
 ---
 
-> **Sommaire** · [Pourquoi](#pourquoi-sentinel-agentic-soc) · [Voir en action](#voir-en-action) · [Architecture](#architecture) · [Fonctionnalités](#fonctionnalités) · [Déploiement](#déploiement-all-in-one) · [Exploitation](#exploitation-cli-sentinel-soc) · [Tenants & agents](#tenants--agents-mssp) · [Édition Scale](#monter-en-charge--édition-scale-optionnelle) · [Qualité & CI](#qualité-sécurité--ci) · [Documentation](#documentation) · [Licence](#licence--attribution)
+> **Sommaire** · [Pourquoi](#pourquoi-sentinel-agentic-soc) · [Voir en action](#voir-en-action) · [Architecture](#architecture) · [Fonctionnalités](#fonctionnalités) · [Déploiement](#déploiement-all-in-one) · [Exploitation](#exploitation-cli-sentinel-soc) · [Tenants & agents](#tenants--agents-mssp) · [Édition Scale](#monter-en-charge--édition-scale-optionnelle) · [Pack de contenu](#pack-de-contenu-enterprise-optionnel) · [Conformité UE](#conformité-ue--obligations-citées) · [Qualité & CI](#qualité-sécurité--ci) · [Documentation](#documentation) · [Licence](#licence--attribution)
 
 ---
 
@@ -58,6 +59,12 @@ Chaque tenant reçoit **un rapport exécutif** (pour la direction) et **un rappo
 | ![Rapport exécutif](docs/screenshots/rapport-executif.png) | ![Rapport technique](docs/screenshots/rapport-technique.png) |
 | Jauge de posture de risque, tendance d'activité, répartition par sévérité, agents les plus exposés, tactiques MITRE — langage clair, orienté décision. | Événements notables, IOC, vulnérabilités ouvertes priorisées, règles déclenchées, MITRE ATT&CK, sources IP — dense et opérationnel. |
 
+### Minuteur réglementaire — délais de notification UE, dans la console
+
+À l'ouverture d'un incident grave, l'onglet Incidents calcule les **échéances de notification** (CRA, NIS2, RGPD, DORA) à partir de l'instant de connaissance : alerte 24 h, notification 72 h, rapport final — avec statut (à venir / imminent / **dépassé**), liens EUR-Lex, et **export d'un dossier de notification** pré-rempli depuis l'incident. Les délais proviennent du **texte officiel cité**, jamais de mémoire.
+
+![Minuteur réglementaire](docs/screenshots/regtimer.png)
+
 > Captures réelles de la plateforme, sur données de démonstration.
 
 ---
@@ -82,10 +89,11 @@ Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives
 | **Vulnérabilités** | Détecteur natif Wazuh (chaque poste) **+** Trivy (conteneurs & dépendances), scan à la demande depuis la console, priorisation par risque réel. |
 | **Détection-as-code** | Règles **Sigma** et **YARA** (CRUD, import, absorption depuis sources tierces) + génération de règles de corrélation depuis des logs bruts. |
 | **Multi-tenant** | Cloisonnement RBAC/DLS, synchro avec les groupes d'agents, 2 rapports IA par tenant, isolation vérifiée automatiquement. |
-| **Conformité** | Contrôles NIST, PCI-DSS, ISO 27001/27002 évalués sur preuves réelles. |
+| **Conformité & GRC** | Contrôles NIST, PCI-DSS, ISO 27001/27002 évalués sur preuves réelles **+** minuteur réglementaire UE (CRA/NIS2/RGPD/DORA) ancré dans le texte officiel cité, avec export du dossier de notification. |
 | **Rapports** | Exécutif + technique, par tenant, planifiés ou à la demande, avec graphiques natifs. |
 | **White-label** | De la console jusqu'au boot de l'OS. |
 | **Scale (opt-in)** | Bus sémantique (DLQ, replay, topics par tenant) + normalisation OCSF-lite ; architecture en couches activable par capacités. |
+| **Contenu (opt-in)** | Feeds CTI abuse.ch, catalogue Atomic Red Team (BAS), sources Sigma/YARA curées, playbooks IR, générateur **VEX CycloneDX**. |
 
 ---
 
@@ -199,8 +207,31 @@ sentinel-content status
 - **Atomic Red Team** (MIT) → couverture BAS par technique MITRE, croisée avec le SIEM.
 - **Sources Sigma/YARA curées** (avec licences) → `rule-sync`.
 - **5 playbooks IR** (ransomware, phishing, exfiltration, brute force, malware) mappés automatiquement aux alertes.
+- **Générateur VEX CycloneDX** + minuteur réglementaire (voir ci-dessous).
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).
+
+---
+
+## Conformité UE — obligations citées
+
+La plateforme ne se contente pas de détecter : elle aide à **tenir les délais réglementaires**. Les obligations de notification sont ancrées dans le **texte officiel** récupéré depuis EUR-Lex (via le connecteur Ansvar) — **jamais de mémoire** — et outillées de bout en bout.
+
+- **6 provisions citées** : CRA art. 13/14, NIS2 art. 23, RGPD art. 33/34, DORA art. 19.
+- **Cadence commune 24 h / 72 h / rapport final** (CRA + NIS2) calculée automatiquement.
+- **Minuteur réglementaire** dans la console (onglet Incidents) : statut par échéance, liens EUR-Lex.
+- **Export du dossier de notification** pré-rempli depuis l'incident (format machine-readable, CRA art. 14(8)).
+- **Priorisation des vulnérabilités** CVSS × EPSS × KEV + **VEX CycloneDX** sur données CVE réelles citées (NVD/FIRST/CISA).
+
+```bash
+sentinel-content regtimer --aware 2026-12-13T03:40:00Z --manufacturer --severe-incident \
+  --essential-entity --significant-incident --personal-data --notify-md   # dossier de notification
+sentinel-content vex --input vulns.json --out vex.json                    # VEX CycloneDX 1.5
+```
+
+> Détails et citations : [`docs/REGULATORY-OBLIGATIONS.md`](docs/REGULATORY-OBLIGATIONS.md) · [`docs/VULN-PRIORITIZATION.md`](docs/VULN-PRIORITIZATION.md) · [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md).
+>
+> ⚠️ Calcul d'échéances et aide à la décision — **pas un avis juridique**. La qualification du rôle (fabricant, entité essentielle/importante, responsable de traitement) reste à l'appréciation de l'analyste.
 
 ---
 
