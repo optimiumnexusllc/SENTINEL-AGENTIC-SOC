@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.31.0"
+readonly SENTINEL_VERSION="4.32.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -13297,7 +13297,7 @@ SENTINEL_EMBED_EOF
           <label><input type="checkbox" id="rtMajorIct"> Incident TIC majeur (DORA 19)</label>
           <button class="btn p" id="rtCalcBtn">Calculer les échéances</button>
           <button class="btn" id="rtExportBtn" style="display:none">Exporter la notification (Markdown)</button></div>
-        <div id="rtResult" class="muted">Renseignez l'instant de connaissance et les indicateurs, puis « Calculer ». Les délais proviennent du texte officiel (EUR-Lex) ; le calcul n'est pas un avis juridique.</div></div>
+        <div id="rtResult" class="muted" aria-live="polite" role="status">Renseignez l'instant de connaissance et les indicateurs, puis « Calculer ». Les délais proviennent du texte officiel (EUR-Lex) ; le calcul n'est pas un avis juridique.</div></div>
     </section>
 
     <section id="tab-intel" class="tab hidden">
@@ -14242,7 +14242,7 @@ async function regtimerCalc(){
   var tag={overdue:["DÉPASSÉ","sev CRITICAL"],due_soon:["IMMINENT","sev HIGH"],upcoming:["à venir",""],conditional:["non horaire",""]};
   var html="";
   if(j.case){html+='<p class="muted" style="margin:0 0 8px">Incident : <b>'+h(j.case.id)+'</b> — '+h(j.case.title||"")+' ('+h(j.case.severity||"")+') · preuves (IoC, mesures) pré-remplies dans le dossier.</p>';}
-  html+='<table><tr><th>Régime</th><th>Étape</th><th>Échéance</th><th>Statut</th></tr>';
+  html+='<table><tr><th scope="col">Régime</th><th scope="col">Étape</th><th scope="col">Échéance</th><th scope="col">Statut</th></tr>';
   j.regimes.forEach(function(rg){rg.steps.forEach(function(s,i){
     var t=tag[s.status.state]||["",""];
     html+='<tr><td>'+(i===0?'<a href="'+h(rg.ref)+'" target="_blank" rel="noopener">'+h(rg.label)+'</a>':'')
