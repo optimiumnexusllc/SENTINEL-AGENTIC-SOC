@@ -1,0 +1,26 @@
+{
+  "id": "pb-data-exfiltration",
+  "name": "Réponse exfiltration de données",
+  "version": "1.0",
+  "severity": "critical",
+  "trigger": {"rule_groups": ["sentinel_ai", "firewall"], "mitre": ["T1041", "T1048", "T1567"]},
+  "references": ["NIST SP 800-61r2", "méthodologie CERT-SG IRM (inspiration)"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Qualifier le flux", "detail": "Volume, destination, protocole, compte et hôte source; distinguer transfert légitime vs exfiltration.", "owner": "analyste"},
+      {"action": "Identifier les données", "detail": "Déterminer la sensibilité (données de santé/HDS, PII) pour calibrer la réponse et les obligations.", "owner": "RSSI/DPO"}
+    ]},
+    {"phase": "Confinement", "steps": [
+      {"action": "Couper le canal", "detail": "Bloquer l'IP/domaine de destination; isoler l'hôte; suspendre le compte.", "owner": "SOC lead"}
+    ]},
+    {"phase": "Éradication", "steps": [
+      {"action": "Supprimer l'accès de l'attaquant", "detail": "Roter les secrets exposés, révoquer les clés/API, corriger la voie d'entrée.", "owner": "infra"}
+    ]},
+    {"phase": "Rétablissement", "steps": [
+      {"action": "DLP renforcé", "detail": "Règles de corrélation sur les volumes sortants; surveillance du compte concerné.", "owner": "SOC"}
+    ]},
+    {"phase": "Post-incident", "steps": [
+      {"action": "Notification réglementaire", "detail": "Fuite de données personnelles -> RGPD 72h; HDS -> obligations spécifiques; NIS2/DORA selon l'entité. Voir expert incident-reporting.", "owner": "RSSI/DPO"}
+    ]}
+  ]
+}

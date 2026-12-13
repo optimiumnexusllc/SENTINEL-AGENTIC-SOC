@@ -133,3 +133,16 @@
 #SCALE_CTI_ENABLED="false"            # threat intel (builtin | opencti | misp)
 #SCALE_MEMORY_ENABLED="false"         # mémoire vectorielle RAG (file | qdrant)
 #SCALE_NOTIFY_ENABLED="false"         # notifications multi-canal (email | slack | teams…)
+
+# -----------------------------------------------------------------------------
+#  Pack de contenu enterprise (CTI, BAS, règles, playbooks) — voir docs/CONTENT.md
+#  Désactivé par défaut. Installer séparé : content/install-content.sh
+# -----------------------------------------------------------------------------
+#CONTENT_ENABLED="false"              # interrupteur maître du pack de contenu
+#CONTENT_CTI_ENABLED="false"          # feeds abuse.ch (ThreatFox/URLhaus/Feodo)
+#CONTENT_ATOMIC_ENABLED="false"       # catalogue Atomic Red Team (BAS)
+#CONTENT_RULES_ENABLED="false"        # sources Sigma/YARA curées (rule-sync)
+#CONTENT_PLAYBOOKS_ENABLED="false"    # playbooks de réponse à incident
+#ABUSECH_AUTH_KEY=""                  # clé gratuite abuse.ch (ThreatFox/URLhaus)
+#CTI_TTL_DAYS="30"                    # rétention des IOC
+#ATOMIC_DIR="/opt/atomic-red-team/atomics"   # clone Atomic Red Team (MIT)

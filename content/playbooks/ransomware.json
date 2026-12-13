@@ -1,0 +1,31 @@
+{
+  "id": "pb-ransomware",
+  "name": "Réponse ransomware",
+  "version": "1.0",
+  "severity": "critical",
+  "trigger": {"rule_groups": ["ransomware", "sentinel_ai"], "mitre": ["T1486", "T1490"]},
+  "references": ["NIST SP 800-61r2", "méthodologie CERT-SG IRM (inspiration)"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Confirmer le chiffrement", "detail": "Vérifier extensions anormales, note de rançon, pic d'écritures fichiers (FIM/syscheck) et verdicts IA.", "owner": "analyste"},
+      {"action": "Identifier le patient zéro", "detail": "Corréler l'agent, le compte et l'IP source des premières écritures; déterminer la souche via YARA/VirusTotal.", "owner": "analyste"}
+    ]},
+    {"phase": "Confinement", "steps": [
+      {"action": "Isoler les hôtes touchés", "detail": "Isolation réseau via SOAR (4-eyes). Ne PAS éteindre (préserver la RAM pour forensic).", "owner": "SOC lead"},
+      {"action": "Révoquer les accès", "detail": "Désactiver le compte compromis, invalider les sessions, bloquer les IP de C2.", "owner": "SOC lead"},
+      {"action": "Protéger les sauvegardes", "detail": "Mettre les sauvegardes hors ligne/immuables; vérifier qu'elles ne sont pas chiffrées.", "owner": "infra"}
+    ]},
+    {"phase": "Éradication", "steps": [
+      {"action": "Supprimer la persistance", "detail": "Tâches planifiées, services, clés de registre, comptes créés par l'attaquant.", "owner": "infra"},
+      {"action": "Rechercher la propagation", "detail": "Hunting sur l'ensemble du parc (même hash/IOC) avant restauration.", "owner": "analyste"}
+    ]},
+    {"phase": "Rétablissement", "steps": [
+      {"action": "Restaurer depuis sauvegarde saine", "detail": "Reconstruire à partir d'une sauvegarde antérieure à la compromission, patchée.", "owner": "infra"},
+      {"action": "Surveillance renforcée", "detail": "Règles de corrélation dédiées + seuils abaissés pendant 14 jours.", "owner": "SOC"}
+    ]},
+    {"phase": "Post-incident", "steps": [
+      {"action": "Obligations de notification", "detail": "Évaluer les délais légaux (RGPD 72h, NIS2, DORA, CRA) selon l'impact. Voir expert incident-reporting.", "owner": "RSSI/DPO"},
+      {"action": "Retour d'expérience", "detail": "Timeline, cause racine, règles de détection ajoutées, lacunes corrigées.", "owner": "SOC lead"}
+    ]}
+  ]
+}

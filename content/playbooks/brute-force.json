@@ -1,0 +1,26 @@
+{
+  "id": "pb-brute-force",
+  "name": "Réponse brute force / credential stuffing",
+  "version": "1.0",
+  "severity": "medium",
+  "trigger": {"rule_groups": ["authentication_failed", "sshd", "win_authentication_failed"], "mitre": ["T1110"]},
+  "references": ["NIST SP 800-61r2", "méthodologie CERT-SG IRM (inspiration)"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Confirmer le motif", "detail": "Taux d'échecs, IP source(s), comptes ciblés; vérifier un éventuel succès consécutif (compromission).", "owner": "analyste"}
+    ]},
+    {"phase": "Confinement", "steps": [
+      {"action": "Bloquer la source", "detail": "Bannir l'IP au pare-feu (SOAR); si succès: suspendre le compte et invalider les sessions.", "owner": "SOC"},
+      {"action": "Durcir l'exposition", "detail": "Limiter l'exposition du service (VPN/bastion), activer le rate-limiting et le MFA.", "owner": "infra"}
+    ]},
+    {"phase": "Éradication", "steps": [
+      {"action": "Vérifier l'absence de pivot", "detail": "Si compte compromis: chercher mouvement latéral et persistance.", "owner": "analyste"}
+    ]},
+    {"phase": "Rétablissement", "steps": [
+      {"action": "Restaurer l'accès légitime", "detail": "Débannir après assainissement; surveiller les récidives.", "owner": "SOC"}
+    ]},
+    {"phase": "Post-incident", "steps": [
+      {"action": "Règle de corrélation", "detail": "Ajuster/ajouter la règle de corrélation (seuil, fenêtre, même IP).", "owner": "SOC"}
+    ]}
+  ]
+}

@@ -186,6 +186,24 @@ sentinel-scale bus replay events.ingest.dlq --to events.<tenant>   # rejeu
 
 ---
 
+## Pack de contenu enterprise (optionnel)
+
+Du moteur au **contenu prêt à l'emploi** : renseignement sur les menaces, émulation d'adversaire, sources de détection et playbooks de réponse — opt-in, idempotent, stdlib.
+
+```bash
+sudo ./content/install-content.sh
+sentinel-content status
+```
+
+- **Feeds CTI abuse.ch** (ThreatFox/URLhaus/Feodo) → store IOC dédoublonné.
+- **Atomic Red Team** (MIT) → couverture BAS par technique MITRE, croisée avec le SIEM.
+- **Sources Sigma/YARA curées** (avec licences) → `rule-sync`.
+- **5 playbooks IR** (ransomware, phishing, exfiltration, brute force, malware) mappés automatiquement aux alertes.
+
+> Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).
+
+---
+
 ## Qualité, sécurité & CI
 
 Chaque *commit* est validé automatiquement par l'intégration continue ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) :
@@ -208,6 +226,7 @@ Côté exécution, la plateforme applique le moindre privilège (services dédi�
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Exploitation quotidienne, CLI, sauvegardes |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Composants, flux de données, choix de conception |
 | [`docs/SCALE.md`](docs/SCALE.md) | Édition Scale, couches, ordre de déploiement par ROI |
+| [`docs/CONTENT.md`](docs/CONTENT.md) | Pack de contenu enterprise (CTI, BAS, règles, playbooks) |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
 | [`config/sentinel-soc.conf.example`](config/sentinel-soc.conf.example) | Référence de configuration commentée |
 

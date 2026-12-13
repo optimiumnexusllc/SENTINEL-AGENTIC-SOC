@@ -1,0 +1,28 @@
+{
+  "id": "pb-phishing",
+  "name": "Réponse phishing / compromission de messagerie",
+  "version": "1.0",
+  "severity": "high",
+  "trigger": {"rule_groups": ["phishing", "authentication_success"], "mitre": ["T1566", "T1078"]},
+  "references": ["NIST SP 800-61r2", "méthodologie CERT-SG IRM (inspiration)"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Analyser le message", "detail": "En-têtes, expéditeur usurpé, URL/pièces jointes; détonner l'URL en bac à sable; extraire les IOC.", "owner": "analyste"},
+      {"action": "Mesurer la portée", "detail": "Rechercher les autres destinataires et ceux ayant cliqué/saisi des identifiants.", "owner": "analyste"}
+    ]},
+    {"phase": "Confinement", "steps": [
+      {"action": "Purger les messages", "detail": "Retirer le message des boîtes concernées; bloquer l'expéditeur et les URL au niveau passerelle/proxy.", "owner": "messagerie"},
+      {"action": "Réinitialiser les comptes à risque", "detail": "Forcer le changement de mot de passe + MFA; invalider les jetons OAuth suspects.", "owner": "IAM"}
+    ]},
+    {"phase": "Éradication", "steps": [
+      {"action": "Chercher les règles de boîte malveillantes", "detail": "Règles de transfert/suppression auto créées par l'attaquant (persistance O365/IMAP).", "owner": "messagerie"}
+    ]},
+    {"phase": "Rétablissement", "steps": [
+      {"action": "Rétablir les accès", "detail": "Réactiver les comptes assainis; vérifier l'absence d'activité résiduelle.", "owner": "IAM"}
+    ]},
+    {"phase": "Post-incident", "steps": [
+      {"action": "Sensibilisation ciblée", "detail": "Informer les utilisateurs touchés; ajouter l'IOC aux feeds CTI.", "owner": "SOC"},
+      {"action": "Notification éventuelle", "detail": "Si fuite de données personnelles: évaluer RGPD/NIS2.", "owner": "DPO"}
+    ]}
+  ]
+}

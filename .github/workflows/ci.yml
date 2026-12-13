@@ -61,6 +61,13 @@ jobs:
           python3 -m py_compile scale/*.py
           python3 -m unittest discover -s scale/tests -v
 
+      - name: Content pack — modules compile & tests
+        run: |
+          bash -n content/install-content.sh
+          shellcheck -S error content/install-content.sh
+          python3 -m py_compile content/*.py
+          python3 -m unittest discover -s content/tests -v
+
       - name: Version consistency
         run: |
           v_inst=$(grep -m1 'readonly SENTINEL_VERSION=' install/sentinel-agentic-soc-install.sh | sed -E 's/.*"([0-9.]+)".*/\1/')

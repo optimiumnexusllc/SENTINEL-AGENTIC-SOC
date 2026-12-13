@@ -1,0 +1,65 @@
+{
+  "_comment": "SENTINEL-AGENTIC-SOC — sources de detection curees pour rule-sync. Verifiez la licence avant toute redistribution commerciale de la plateforme. 'enabled: false' par defaut: activez au cas par cas.",
+  "schema": 1,
+  "sources": [
+    {
+      "id": "sigmahq-core",
+      "type": "sigma",
+      "name": "SigmaHQ — regles de detection generiques",
+      "repo": "https://github.com/SigmaHQ/sigma",
+      "path": "rules/",
+      "license": "DRL-1.1",
+      "license_url": "https://github.com/SigmaHQ/Detection-Rule-License",
+      "license_ok_commercial": true,
+      "enabled": false,
+      "notes": "Converties en regles Wazuh via le pipeline Sigma->SIEM."
+    },
+    {
+      "id": "sigmahq-emerging-threats",
+      "type": "sigma",
+      "name": "SigmaHQ — menaces emergentes",
+      "repo": "https://github.com/SigmaHQ/sigma",
+      "path": "rules-emerging-threats/",
+      "license": "DRL-1.1",
+      "license_ok_commercial": true,
+      "enabled": false,
+      "notes": "Couverture des campagnes/CVE recentes; a rafraichir souvent."
+    },
+    {
+      "id": "yara-signature-base",
+      "type": "yara",
+      "name": "Neo23x0 signature-base (Florian Roth)",
+      "repo": "https://github.com/Neo23x0/signature-base",
+      "path": "yara/",
+      "license": "CC-BY-NC-4.0",
+      "license_url": "https://github.com/Neo23x0/signature-base/blob/master/LICENSE",
+      "license_ok_commercial": false,
+      "enabled": false,
+      "notes": "ATTENTION: CC-BY-NC = usage NON commercial. Utilisable en interne, PAS en redistribution commerciale. Laisser desactive pour une offre payante."
+    },
+    {
+      "id": "yara-rules-project",
+      "type": "yara",
+      "name": "YARA-Rules/rules — communaute",
+      "repo": "https://github.com/Yara-Rules/rules",
+      "path": "",
+      "license": "GPL-2.0 / mixte",
+      "license_url": "https://github.com/Yara-Rules/rules",
+      "license_ok_commercial": true,
+      "enabled": false,
+      "notes": "Licences mixtes selon les fichiers; verifier au cas par cas."
+    },
+    {
+      "id": "mitre-attack-stix",
+      "type": "attack",
+      "name": "MITRE ATT&CK — donnees STIX",
+      "repo": "https://github.com/mitre-attack/attack-stix-data",
+      "path": "enterprise-attack/",
+      "license": "ATT&CK Terms of Use",
+      "license_url": "https://attack.mitre.org/resources/terms-of-use/",
+      "license_ok_commercial": true,
+      "enabled": false,
+      "notes": "Pour enrichir le mapping tactiques/techniques (deja partiellement integre)."
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""SENTINEL-AGENTIC-SOC — Content pack · CLI `sentinel-content`.
+
+Point d'entree du pack de contenu enterprise (feeds CTI, Atomic Red Team BAS,
+sources de regles, playbooks IR). stdlib only. Lit la conf depuis l'environnement
+(charge par le wrapper shell depuis /etc/sentinel-soc/content.env).
+
+Commandes :
+  status                      etat du pack et des capacites
+  cti pull [feeds...]         recupere les IOC abuse.ch dans le store
+  cti stats                   compte des IOC par type/source
+  cti export <fichier.csv>    exporte le store IOC en CSV
+  atomic coverage             couverture BAS (atomics vs techniques observees)
+  rules sources               liste les sources de regles curees + licences
+  playbooks list              catalogue des playbooks IR
+  playbooks match <groupes>   playbooks pertinents pour des groupes de regle
+  playbooks show <id>         rend un playbook en Markdown
+"""
+import argparse
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, "/opt/sentinel-soc/content")
+import sentinel_cti_feeds as cti        # noqa: E402
+import sentinel_atomic as atomic        # noqa: E402
+import sentinel_playbooks as playbooks  # noqa: E402
+
+C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
+     "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
+if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+    C = {k: "" for k in C}
+
+
+def _cfg():
+    return {k: os.environ[k] for k in (
+        "CTI_DIR", "CTI_TTL_DAYS", "ABUSECH_AUTH_KEY", "ATOMIC_DIR",
+        "PLAYBOOKS_DIR", "RULE_SOURCES") if k in os.environ}
+
+
+def _truthy(v):
+    return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+
+def cmd_status(args):
+    cfg = _cfg()
+    master = _truthy(os.environ.get("CONTENT_ENABLED", "false"))
+    state = f"{C['g']}ACTIVE{C['r']}" if master else f"{C['dim']}desactive (CONTENT_ENABLED=false){C['r']}"
+    print(f"{C['b']}SENTINEL-AGENTIC-SOC — pack de contenu :{C['r']} {state}\n")
+    caps = [
+        ("Feeds CTI abuse.ch", "CONTENT_CTI_ENABLED", "ThreatFox/URLhaus/Feodo -> store IOC"),
+        ("Atomic Red Team (BAS)", "CONTENT_ATOMIC_ENABLED", "catalogue d'emulation par technique"),
+        ("Sources de regles", "CONTENT_RULES_ENABLED", "Sigma/YARA curees pour rule-sync"),
+        ("Playbooks IR", "CONTENT_PLAYBOOKS_ENABLED", "modeles de reponse a incident"),
+    ]
+    for name, flag, desc in caps:
+        on = master and _truthy(os.environ.get(flag, "false"))
+        mark = f"{C['g']}●{C['r']}" if on else f"{C['dim']}○{C['r']}"
+        print(f"  {mark} {name:<26} {C['dim']}{desc}{C['r']}")
+    # quick inventory
+    try:
+        st = cti.IOCStore(cfg).stats()
+        print(f"\n  IOC en store : {C['b']}{st['total']}{C['r']} {C['dim']}{st['by_source']}{C['r']}")
+    except OSError:
+        pass
+    print(f"  Playbooks : {C['b']}{len(playbooks.load_all(cfg))}{C['r']}")
+
+
+def cmd_cti_pull(args):
+    rep = cti.pull(_cfg(), feeds=args.feeds or None)
+    for name, r in rep.items():
+        if name == "_store":
+            continue
+        tag = {"ok": C["g"], "skipped": C["y"], "error": C["red"]}.get(r.get("status"), "")
+        extra = (f"+{r.get('added', 0)} / maj {r.get('updated', 0)}"
+                 if r.get("status") == "ok" else r.get("reason") or r.get("error") or "")
+        print(f"  {tag}{r.get('status'):<8}{C['r']} {name:<12} {extra}")
+    print(f"\n  store : {rep['_store']['total']} IOC {rep['_store']['by_type']}")
+
+
+def cmd_cti_stats(args):
+    print(json.dumps(cti.IOCStore(_cfg()).stats(), indent=2, ensure_ascii=False))
+
+
+def cmd_cti_export(args):
+    out = cti.IOCStore(_cfg()).export_csv(args.file)
+    print(f"export CSV -> {out}")
+
+
+def cmd_atomic_coverage(args):
+    cfg = _cfg()
+    adir = cfg.get("ATOMIC_DIR", os.environ.get("ATOMIC_DIR", "/opt/atomic-red-team/atomics"))
+    cat = atomic.load_catalog(adir)
+    observed = [t for t in (args.observed or "").split(",") if t.strip()]
+    cov = atomic.coverage(cat, observed)
+    print(json.dumps({"catalogue_techniques": len(cat), **cov}, indent=2, ensure_ascii=False))
+
+
+def cmd_rules_sources(args):
+    path = os.environ.get("RULE_SOURCES", os.path.join(HERE, "rule-sources.json"))
+    data = json.loads(open(path, encoding="utf-8").read())
+    for s in data.get("sources", []):
+        ok = C["g"] + "✓" if s.get("license_ok_commercial") else C["red"] + "✗"
+        en = "●" if s.get("enabled") else "○"
+        print(f"  {en} {s['id']:<26} {s['type']:<6} {ok} {s['license']:<16}{C['r']} {C['dim']}{s['name']}{C['r']}")
+    print(f"\n  {C['dim']}✓/✗ = licence compatible redistribution commerciale · "
+          f"●/○ = activee dans rule-sync{C['r']}")
+
+
+def cmd_pb_list(args):
+    for p in playbooks.catalog(_cfg()):
+        print(f"  {p['id']:<22} {C['b']}{p['name']}{C['r']} "
+              f"{C['dim']}({p['severity']}, {p['phases']} phases, {p['steps']} etapes){C['r']}")
+
+
+def cmd_pb_match(args):
+    res = playbooks.match(alert_groups=args.groups, mitre_ids=args.mitre or [], cfg=_cfg())
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+def cmd_pb_show(args):
+    pbs = playbooks.load_all(_cfg())
+    pb = pbs.get(args.id)
+    if not pb:
+        print(f"{C['red']}playbook inconnu: {args.id}{C['r']}", file=sys.stderr)
+        sys.exit(2)
+    print(playbooks.to_markdown(pb))
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="sentinel-content",
+                                description="SENTINEL-AGENTIC-SOC — pack de contenu")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status").set_defaults(func=cmd_status)
+
+    c = sub.add_parser("cti"); cs = c.add_subparsers(dest="x", required=True)
+    pu = cs.add_parser("pull"); pu.add_argument("feeds", nargs="*"); pu.set_defaults(func=cmd_cti_pull)
+    cs.add_parser("stats").set_defaults(func=cmd_cti_stats)
+    ex = cs.add_parser("export"); ex.add_argument("file"); ex.set_defaults(func=cmd_cti_export)
+
+    a = sub.add_parser("atomic"); as_ = a.add_subparsers(dest="x", required=True)
+    co = as_.add_parser("coverage"); co.add_argument("--observed", default=""); co.set_defaults(func=cmd_atomic_coverage)
+
+    r = sub.add_parser("rules"); rs = r.add_subparsers(dest="x", required=True)
+    rs.add_parser("sources").set_defaults(func=cmd_rules_sources)
+
+    pb = sub.add_parser("playbooks"); ps = pb.add_subparsers(dest="x", required=True)
+    ps.add_parser("list").set_defaults(func=cmd_pb_list)
+    pm = ps.add_parser("match"); pm.add_argument("groups", nargs="*"); pm.add_argument("--mitre", nargs="*"); pm.set_defaults(func=cmd_pb_match)
+    psh = ps.add_parser("show"); psh.add_argument("id"); psh.set_defaults(func=cmd_pb_show)
+    return p
+
+
+def main():
+    args = build_parser().parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

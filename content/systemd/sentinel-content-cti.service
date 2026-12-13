@@ -1,0 +1,21 @@
+[Unit]
+Description=SENTINEL-AGENTIC-SOC — recuperation des feeds CTI abuse.ch
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=sentinel-ai
+Group=sentinel-ai
+EnvironmentFile=-/etc/sentinel-soc/sentinel-soc.conf
+EnvironmentFile=-/etc/sentinel-soc/content.env
+ExecStart=/usr/local/bin/sentinel-content cti pull
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sentinel-soc/content
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

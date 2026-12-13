@@ -1,0 +1,72 @@
+# SENTINEL-AGENTIC-SOC — Pack de contenu enterprise
+
+> **Du moteur au contenu.** La plateforme fournit les *moteurs* (SIEM, SOAR, BAS, CTI, rapports). Ce pack fournit le *contenu* qui les rend immédiatement opérationnels : renseignement sur les menaces, émulation d'adversaire, sources de détection et playbooks de réponse. **Opt-in, idempotent, stdlib** (une seule dépendance optionnelle : PyYAML, uniquement pour Atomic).
+
+Installé à côté de la plateforme, sans y toucher :
+
+```bash
+sudo ./content/install-content.sh
+sentinel-content status
+```
+
+Toutes les capacités sont **désactivées par défaut** ; activez-les dans `/etc/sentinel-soc/content.env` (`CONTENT_ENABLED=true` + le flag voulu).
+
+---
+
+## 1. Feeds CTI abuse.ch
+
+Récupère des IOC des services gratuits d'[abuse.ch](https://abuse.ch) — **ThreatFox** (IOC malware), **URLhaus** (URL malveillantes), **Feodo Tracker** (IP de C2) — les normalise et les dédoublonne dans un store JSONL (`/var/lib/sentinel-soc/content/intel/iocs.jsonl`) avec TTL.
+
+```bash
+sentinel-content cti pull            # récupère tous les feeds
+sentinel-content cti stats           # compte par type/source
+sentinel-content cti export iocs.csv # export CSV (pour la couche Threat Intel)
+```
+
+- **Clé requise** : depuis 2024, ThreatFox/URLhaus exigent une clé gratuite abuse.ch. Renseignez `ABUSECH_AUTH_KEY` dans `content.env` ; sans elle, ces sources sont ignorées proprement (Feodo reste accessible).
+- **Réseau** : autorisez la sortie HTTPS vers `*.abuse.ch` sur la VM.
+- **Planification** : un timer systemd (`sentinel-content-cti.timer`) rafraîchit deux fois par jour quand la capacité est active.
+
+## 2. Atomic Red Team (BAS)
+
+Cartographie le catalogue [Atomic Red Team](https://github.com/redcanaryco/atomic-red-team) (licence **MIT**) : par technique MITRE, les tests d'émulation disponibles, croisés avec les techniques **déjà observées** dans votre SIEM pour répondre à « ai-je une détection pour ce que je peux émuler ? ».
+
+```bash
+git clone --depth 1 https://github.com/redcanaryco/atomic-red-team /opt/atomic-red-team
+sentinel-content atomic coverage --observed T1110,T1041,T1486
+```
+
+- **Rien n'est exécuté ici** : ce module ne fait que cataloguer/cartographier. L'exécution reste pilotée, confirmée et tracée par le module Pentest/BAS de la plateforme (actions privilégiées off par défaut).
+- PyYAML est installé automatiquement si la capacité Atomic est activée ; un parseur de secours stdlib prend le relais sinon.
+
+## 3. Sources de détection curées (rule-sync)
+
+Un manifeste (`rule-sources.json`) de sources Sigma/YARA/ATT&CK **avec leur licence** et un drapeau de compatibilité commerciale, branché dans `sentinel-soc rule-sync`.
+
+```bash
+sentinel-content rules sources       # liste + licences (✓/✗ commercial)
+```
+
+> ⚠️ **Licences** : SigmaHQ (DRL) et YARA-Rules sont permissifs ; **Neo23x0/signature-base est CC-BY-NC** (non commercial) et reste désactivé par défaut pour une offre payante. Vérifiez avant toute redistribution.
+
+## 4. Playbooks de réponse à incident
+
+Cinq playbooks **originaux** (ransomware, phishing, exfiltration, brute force, malware), structurés selon les phases NIST SP 800-61 (détection → confinement → éradication → rétablissement → post-incident) et inspirés de la méthodologie CERT-SG IRM (sans copier de texte licencié). Chaque playbook se **mappe automatiquement** à une alerte via ses groupes de règle / techniques MITRE.
+
+```bash
+sentinel-content playbooks list
+sentinel-content playbooks match sshd authentication_failed   # -> pb-brute-force
+sentinel-content playbooks show pb-ransomware                 # rendu Markdown
+```
+
+Chargeables dans le module Playbooks de la console ; les étapes post-incident renvoient vers l'expert de notification réglementaire (RGPD/NIS2/DORA/CRA).
+
+---
+
+## Tests & CI
+
+`content/tests/test_content.py` (14 tests stdlib, sans réseau) couvre les parseurs CTI, le store (dédoublonnage/TTL/export), le catalogue Atomic (+ parseur de secours), et les playbooks (validation, mapping, rendu). Exécutés en CI.
+
+```bash
+python3 -m unittest discover -s content/tests -v
+```
