@@ -79,5 +79,26 @@ Extrait produit (conforme CycloneDX 1.5) :
 2. **Enrichir** CVSS/EPSS/KEV via le paramètre `enrich` (par ex. un appel au connecteur Ansvar : `get_epss_score`, `check_kev_status`, `get_cve_details`).
 3. **Joindre/Exporter** le CycloneDX pour le rapport technique et le partage avec clients/auditeurs.
 
-## Version « experte » (via connecteur Ansvar)
+## Exemple travaillé — données réelles **citées** (via connecteur Ansvar)
+
+VEX généré (`docs/examples/vex-sample.json`) à partir de données CVE **réelles**, récupérées et citées via le connecteur Ansvar (NVD, FIRST.org, CISA KEV) le 2026-12-12 :
+
+| CVE | CVSS (NVD) | EPSS (FIRST) | CISA KEV | Priorité | Pourquoi |
+|---|---|---|---|---|---|
+| **CVE-2024-3094** (xz-utils, CWE-506) | 10.0 | **0,865** (top 1 %) | **non** | **P1** | pression d'exploitation très élevée (EPSS) malgré l'absence de KEV ; SSVC CISA : automatable=yes |
+| **CVE-2023-4863** (libwebp, CWE-787) | 8.8 | **0,999** (top 1 %) | **oui** (échéance 2023-10-04) | **P1** | exploitation connue (KEV, SSVC=active) |
+
+> **Leçon** : CVE-2024-3094 n'est **pas** dans le catalogue CISA KEV — un moteur « KEV-only » l'aurait sous-priorisé. L'EPSS (0,865) le remonte en P1. C'est tout l'intérêt de combiner les quatre signaux, et de **citer** la source plutôt que de supposer (mes données de démonstration initiales supposaient à tort KEV=true).
+
+Attributions : scores CVSS — NVD/NIST (US-Federal-Government) ; EPSS — FIRST.org (CC-BY-4.0) ; statut KEV — CISA (US-Federal-Government). Récupérés via les outils Ansvar `get_cve_details` / `get_epss_score` / `check_kev_status`.
+
+Le paramètre `enrich` de `from_technical_detail` branche exactement ces appels :
+```python
+def enrich(cve):
+    # appels réels au connecteur Ansvar (free tier : disponibles)
+    return {"cvss": ..., "epss": ..., "kev": ...}
+vex = sentinel_vex.from_technical_detail(detail, tenant="defense", enrich=enrich)
+```
+
+## Version « experte » (workflows, via connecteur Ansvar — tier supérieur)
 L'expert `vulnerability-decisions` produit en plus : scoring **contextuel contre vos seuils déclarés**, **plan d'investissement coûté** des contrôles, enregistrements de report formalisés, et un **VEX fusionné** — avec, pour la partie réglementaire, des citations opposables. Il nécessite les outils du connecteur **Ansvar AI** actifs dans la conversation.

@@ -1,0 +1,133 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:6508ec21-3500-4920-8286-c6092febef35",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-13T06:40:38Z",
+    "tools": [
+      {
+        "vendor": "Optimium Nexus",
+        "name": "SENTINEL-AGENTIC-SOC",
+        "version": "4.28.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "subject:a4f10dc766",
+      "name": "Tenant Défense (exemple, données CVE réelles citées)"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/xz-utils",
+      "name": "xz-utils",
+      "purl": "pkg:deb/xz-utils"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/libwebp",
+      "name": "libwebp",
+      "purl": "pkg:generic/libwebp"
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "bom-ref": "vuln:21155e8f6a",
+      "id": "CVE-2024-3094",
+      "source": {
+        "name": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-3094"
+      },
+      "analysis": {
+        "state": "exploitable",
+        "response": [
+          "update"
+        ],
+        "detail": "xz-utils 5.6.x porte dérobée (CWE-506). CVSS 10.0 (NVD). EPSS 0.865 — top 1% (FIRST, 2026-12-12). Pas dans CISA KEV. SSVC CISA: exploitation=none, automatable=yes. Priorité P1 par EPSS."
+      },
+      "affects": [
+        {
+          "ref": "subject:a4f10dc766"
+        }
+      ],
+      "ratings": [
+        {
+          "source": {
+            "name": "NVD"
+          },
+          "score": 10.0,
+          "severity": "critical",
+          "method": "CVSSv31"
+        }
+      ],
+      "properties": [
+        {
+          "name": "sentinel:priority",
+          "value": "P1"
+        },
+        {
+          "name": "sentinel:epss",
+          "value": "0.8646"
+        },
+        {
+          "name": "sentinel:kev",
+          "value": "false"
+        },
+        {
+          "name": "sentinel:exposed_agents",
+          "value": "4"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vuln:af62b093d3",
+      "id": "CVE-2023-4863",
+      "source": {
+        "name": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-4863"
+      },
+      "analysis": {
+        "state": "exploitable",
+        "response": [
+          "update"
+        ],
+        "detail": "libwebp heap overflow (CWE-787). CVSS 8.8 (NVD). EPSS 0.999 — top 1% (FIRST, 2026-12-12). CISA KEV: ajouté 2023-09-13, échéance 2023-10-04, SSVC exploitation=active. Priorité P1 par KEV."
+      },
+      "affects": [
+        {
+          "ref": "subject:a4f10dc766"
+        }
+      ],
+      "ratings": [
+        {
+          "source": {
+            "name": "NVD"
+          },
+          "score": 8.8,
+          "severity": "high",
+          "method": "CVSSv31"
+        }
+      ],
+      "properties": [
+        {
+          "name": "sentinel:priority",
+          "value": "P1"
+        },
+        {
+          "name": "sentinel:epss",
+          "value": "0.9991"
+        },
+        {
+          "name": "sentinel:kev",
+          "value": "true"
+        },
+        {
+          "name": "sentinel:exposed_agents",
+          "value": "3"
+        }
+      ]
+    }
+  ]
+}

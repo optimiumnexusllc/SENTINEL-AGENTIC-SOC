@@ -12,8 +12,12 @@
 | `cra-vulnerability-obligations` | Obligations CRA de traitement/reporting des vulnérabilités |
 | `vulnerability-decisions` | Décisions chiffrées contre seuils + VEX fusionné + plan coûté |
 
-### Comment activer
-Le connecteur **Ansvar AI** est connecté au niveau de votre organisation, mais ses **outils ne sont pas chargés dans cette conversation**. Activez-les dans les réglages de connecteurs de claude.ai (autoriser les outils Ansvar pour ce chat), puis redemandez : les trois experts tourneront alors **pour de vrai**, avec citations.
+### État du connecteur (mis à jour)
+Le connecteur **Ansvar AI** est désormais **actif dans la session**. Niveau actuel : **free tier**.
+- ✅ **Disponibles et utilisés** : renseignement sur les vulnérabilités **cité** — `get_cve_details`, `get_epss_score`, `check_kev_status`, avis nationaux (CERT-FR), SSVC CISA. Déjà exploités pour enrichir le VEX (`docs/examples/vex-sample.json`) et la priorisation (`docs/VULN-PRIORITIZATION.md`) avec des données réelles citées (NVD, FIRST, CISA).
+- 🔒 **Gated (tier supérieur)** : les **workflows** `regulatory-threat-model`, `gap-analysis` (ISO 27001), `tara`, etc. sont marqués `workflows: false` sur le free tier. La **recherche de texte légal** (`search`, `get_provision`, `discover_eu_legislation`) reste disponible pour citer un article précis à la demande (CRA, NIS2, RGPD, DORA).
+
+Pour obtenir les **gap analyses citées complètes** (ISO clause par clause, threat model réglementaire opposable), passer à un tier Ansvar avec `workflows: true` (voir https://ansvar.eu/gateway). En attendant, je peux citer des **provisions précises** à la demande.
 
 ## Livré sans connecteur (auto-évaluation d'ingénierie)
 
@@ -42,4 +46,4 @@ Contrôles particulièrement soutenus : **surveillance & journalisation**, **ges
 | Revue de code sécurité | ✅ **Livré** — durcissements appliqués et poussés (bus tenant, garde-fou réseau CTI). |
 | Threat model réglementaire | ◑ **Partiel** — STRIDE livré (`THREAT-MODEL.md`) ; portée réglementaire indicative ; citation en attente du connecteur. |
 | Gap ISO 27001 | ◑ **Partiel** — cartographie de thèmes livrée (ci-dessus) ; gap cité en attente du connecteur. |
-| Décisions de vulnérabilités | ◑ **Partiel** — méthode + VEX livrés (`VULN-PRIORITIZATION.md`) ; version chiffrée/coûtée en attente du connecteur. |
+| Décisions de vulnérabilités | ✅ **Livré + cité** — méthode + générateur VEX CycloneDX + exemple sur **données réelles citées** (NVD/FIRST/CISA via Ansvar). Version chiffrée contre seuils déclarés = workflow tier supérieur. |
