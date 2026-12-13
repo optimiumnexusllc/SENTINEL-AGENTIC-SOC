@@ -55,6 +55,13 @@ constats résiduels de faible sévérité sont documentés comme risques accept�
   pages autonomes) ; la CSP apporte malgré tout `connect-src 'self'`
   (anti-exfiltration), `frame-ancestors 'self'`, `base-uri 'none'`,
   `form-action 'self'` et `object-src 'none'`.
+  **Portée (corrigée après revue council) :** la CSP est posée **uniquement sur
+  les apps maison** (`location /console/` et `/copilot/`), **pas** au niveau
+  serveur. La console SIEM (OpenSearch Dashboards) servie en `/` a besoin de
+  `script-src 'unsafe-eval'` et de workers `blob:` ; une CSP serveur stricte
+  l'aurait cassée (elle aurait été héritée par `/`). Conformément à la règle
+  d'héritage `add_header` de nginx, les six en-têtes de sécurité sont re-listés
+  dans chaque bloc `location` concerné.
 - **Sévérité :** Moyenne (défense en profondeur sur une console d'administration
   sensible). **Confiance :** Élevée (en-tête confirmé absent, correctif vérifié).
 

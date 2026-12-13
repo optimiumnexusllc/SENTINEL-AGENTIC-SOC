@@ -26,6 +26,9 @@ HOSTILE = [
     {"1": None}, {"1": [None]}, {"1": [{"url": None}]}, {"1": "x"},
     [None, 1, "s", {"ip_address": None}], [{"ip_address": 123}],
     [1, 2, 3], {"weird": object()}, float("nan"), float("inf"),
+    # IOC entier (non-str truthy) -> exerce le bras de coercition str(value)
+    {"data": [{"ioc_type": "domain", "ioc": 12345}]},
+    {"data": [{"ioc_type": "ip:port", "ioc": 99999}]},
 ]
 
 
@@ -90,7 +93,13 @@ class TestRegTimerFuzz(unittest.TestCase):
 
 class TestPlaybooksFuzz(unittest.TestCase):
     def test_validate_never_crashes(self):
-        for v in HOSTILE:
+        # inclut des playbooks à liste `phases` malformée (branches de validation ciblées)
+        extra = [
+            {"id": "x", "name": "n", "severity": "s", "trigger": {}, "phases": [None]},
+            {"id": "x", "name": "n", "severity": "s", "trigger": {}, "phases": [{"phase": "X"}]},
+            {"id": "x", "name": "n", "severity": "s", "trigger": {}, "phases": [{"phase": "X", "steps": []}]},
+        ]
+        for v in HOSTILE + extra:
             try:
                 ok, errs = pb.validate(v)
             except Exception as exc:  # noqa: BLE001
