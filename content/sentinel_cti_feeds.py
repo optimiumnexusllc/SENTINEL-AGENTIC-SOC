@@ -94,12 +94,21 @@ def parse_threatfox(payload):
     """payload = dict JSON de l'API ThreatFox -> liste d'IOC normalises."""
     out = []
     data = payload.get("data") if isinstance(payload, dict) else None
-    for row in (data or []):
+    if not isinstance(data, list):
+        data = []
+    for row in data:
+        if not isinstance(row, dict):
+            continue
+        raw_type = row.get("ioc_type")
+        if not isinstance(raw_type, str):
+            raw_type = ""
         ioc_type = {
             "ip:port": "ip-dst", "domain": "domain", "url": "url",
             "md5_hash": "md5", "sha256_hash": "sha256",
-        }.get(row.get("ioc_type"), row.get("ioc_type") or "unknown")
+        }.get(raw_type, raw_type or "unknown")
         value = row.get("ioc")
+        if not isinstance(value, str):
+            value = str(value) if value not in (None, "", [], {}) else None
         if ioc_type == "ip-dst" and value and ":" in value:
             value = value.split(":")[0]
         if not value:
@@ -122,7 +131,11 @@ def parse_urlhaus(payload):
     if not isinstance(payload, dict):
         return out
     for _id, entries in payload.items():
-        for e in (entries or []):
+        if not isinstance(entries, (list, tuple)):
+            continue
+        for e in entries:
+            if not isinstance(e, dict):
+                continue
             url = e.get("url")
             if not url:
                 continue
@@ -141,7 +154,9 @@ def parse_urlhaus(payload):
 def parse_feodo(payload):
     """Feodo ipblocklist.json : liste de dicts {ip_address, ...} -> IOC ip."""
     out = []
-    for row in (payload or []):
+    if not isinstance(payload, (list, tuple)):
+        return out
+    for row in payload:
         ip = row.get("ip_address") if isinstance(row, dict) else None
         if not ip:
             continue

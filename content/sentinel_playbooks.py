@@ -68,8 +68,8 @@ def _trigger_sets(pb):
 def match(alert_groups=None, mitre_ids=None, cfg=None, playbooks=None):
     """Retourne la liste des playbooks pertinents, tries par score decroissant.
     alert_groups : groupes de regle de l'alerte ; mitre_ids : techniques MITRE."""
-    ag = set(g.lower() for g in (alert_groups or []))
-    mi = set(m.upper() for m in (mitre_ids or []))
+    ag = set(str(g).lower() for g in (alert_groups or []) if g is not None)
+    mi = set(str(m).upper() for m in (mitre_ids or []) if m is not None)
     pbs = playbooks if playbooks is not None else load_all(cfg)
     scored = []
     for pb in pbs.values():

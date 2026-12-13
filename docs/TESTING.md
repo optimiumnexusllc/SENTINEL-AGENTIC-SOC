@@ -9,7 +9,8 @@
 | **Statique** | installateur, bootstrap, installeurs Scale/Content | `bash -n`, `shellcheck -S error`, équilibre des heredocs, cohérence `VERSION` | CI |
 | **Compilation** | 11 modules Python embarqués + modules `scale/` et `content/` | `py_compile` (extraction des embarqués) | CI |
 | **Parse UI** | JS de `console.html` et `copilot.html` | `node --check` (extraction) | CI |
-| **Unitaire / non-régression** | copilot (résilience + isolation tenant), bus Scale, pack Content | `unittest` (5 + 16 + 38 tests) | CI |
+| **Unitaire / non-régression** | copilot (résilience + isolation tenant), bus Scale, pack Content | `unittest` (5 + 16 + 45 tests) | CI |
+| **Robustesse (fuzz)** | parseurs d'entrées non fiables (CTI, VEX, minuteur, playbooks) face à ~30 valeurs hostiles | `content/tests/test_fuzz.py` | CI |
 
 ## Matrice de couverture par composant
 
@@ -17,7 +18,7 @@
 |---|---|---|
 | **Copilot** (pipeline NL→SIEM) | ✅ forte | `tests/test_copilot_pipeline.py` : plan→requête→recherche→réponse, repli heuristique, auto-réparation sur mapping cassé, **filtre tenant toujours présent, aucune fuite** |
 | **Bus Scale** | ✅ forte | offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, backend Kafka échoue proprement, assainissement de topic hostile |
-| **Pack Content** | ✅ forte | parseurs CTI (+ refus de redirection anti-fuite Auth-Key), store IOC (dedupe/TTL/export), Atomic (+ parseur de secours), playbooks (validation/mapping/rendu), VEX CycloneDX (validité schéma, priorités, enrichissement), minuteur réglementaire (régimes, échéances, dépassement, fuseaux, dossier) |
+| **Pack Content** | ✅ forte | parseurs CTI (+ refus de redirection anti-fuite Auth-Key), store IOC (dedupe/TTL/export), Atomic (+ parseur de secours), playbooks (validation/mapping/rendu), VEX CycloneDX (validité schéma, priorités, enrichissement), minuteur réglementaire (régimes, échéances, dépassement, fuseaux, dossier), **fuzz anti-plantage sur entrées malformées** |
 | **Normalisation OCSF-lite** | ✅ | mapping sévérité, familles, observables |
 | **Installateur — phases** | ⚠️ partielle | syntaxe + compilation des modules ; **pas de test d'exécution des phases** |
 | **Console — endpoints** | ⚠️ partielle | logique `api_regtimer` testée hors console (mapping cas→dossier) ; **pas de test d'intégration HTTP** |
@@ -34,7 +35,7 @@
 1. **Rendre les modules importables** (voir ADR 0001, chemin de migration) pour couvrir console/copilot/soar par des tests unitaires comme `scale/` et `content/`. *(ROI élevé)*
 2. **Harnais d'endpoint console** : instancier le handler avec une session factice et un indexeur simulé (comme `test_copilot_pipeline.py`) pour tester auth, CSRF, isolation tenant et routage sans VM. *(ROI élevé)*
 3. **Smoke-deploy en conteneur** : job CI optionnel qui lance `bootstrap.sh --dry-run` puis un sous-ensemble de phases dans une image Ubuntu, vérifiant que les services démarrent. *(ROI moyen, coût CI)*
-4. **Property-based** sur les parseurs (CTI, OCSF, RuleGen) pour durcir contre des entrées malformées. *(ROI moyen)*
+4. ~~**Property-based / fuzz** sur les parseurs (CTI, VEX, minuteur, playbooks) pour durcir contre des entrées malformées.~~ ✅ **Fait** (`content/tests/test_fuzz.py`) — a révélé et corrigé 5 plantages sur entrées hostiles (itération de dict, type non-hashable, `None`/`str` au lieu de dict).
 
 ## Comment lancer les tests en local
 

@@ -210,7 +210,9 @@ def render_notification_md(incident, assessment=None):
     checklist du contenu requis (cité). Exportable (format texte lisible et
     machine-processable, cf. CRA art. 14(8))."""
     a = assessment or assess(incident)
-    ev = incident.get("evidence") or {}
+    ev = incident.get("evidence")
+    if not isinstance(ev, dict):
+        ev = {}
     ref = incident.get("id") or incident.get("ref") or "(sans référence)"
 
     def _val(x, empty="— à compléter"):
@@ -220,7 +222,9 @@ def render_notification_md(incident, assessment=None):
             return ", ".join(str(i) for i in x) or empty
         return str(x)
 
-    pd = ev.get("personal_data") or {}
+    pd = ev.get("personal_data")
+    if not isinstance(pd, dict):
+        pd = {}
     lines = [f"# Dossier de notification — {ref}", "",
              f"**Connaissance :** {a['aware_at']} · **Sévérité :** "
              f"{_val(incident.get('severity'), '—')} · **Régimes applicables :** "

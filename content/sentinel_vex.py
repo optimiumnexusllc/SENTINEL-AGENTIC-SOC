@@ -178,6 +178,8 @@ def build_vex(vulnerabilities, subject_name="SENTINEL-AGENTIC-SOC deployment",
     components, seen = [], set()
     vulns = []
     for rec in (vulnerabilities or []):
+        if not isinstance(rec, dict):
+            continue
         if not (rec.get("cve") or rec.get("id")):
             continue
         purl = _purl(rec)
