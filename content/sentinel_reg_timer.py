@@ -203,6 +203,61 @@ def prefill(incident, assessment=None):
     return skeleton
 
 
+def render_notification_md(incident, assessment=None):
+    """Produit un dossier de notification en Markdown, prêt à compléter puis à
+    transmettre. Combine les éléments de l'incident (IoC, mesures, actifs) avec,
+    par régime applicable, les destinataires, les échéances datées et une
+    checklist du contenu requis (cité). Exportable (format texte lisible et
+    machine-processable, cf. CRA art. 14(8))."""
+    a = assessment or assess(incident)
+    ev = incident.get("evidence") or {}
+    ref = incident.get("id") or incident.get("ref") or "(sans référence)"
+
+    def _val(x, empty="— à compléter"):
+        if x in (None, "", [], {}):
+            return empty
+        if isinstance(x, (list, tuple)):
+            return ", ".join(str(i) for i in x) or empty
+        return str(x)
+
+    pd = ev.get("personal_data") or {}
+    lines = [f"# Dossier de notification — {ref}", "",
+             f"**Connaissance :** {a['aware_at']} · **Sévérité :** "
+             f"{_val(incident.get('severity'), '—')} · **Régimes applicables :** "
+             f"{a['applicable_count']}",
+             "_Généré par SENTINEL-AGENTIC-SOC · calcul d'échéances, non un avis juridique._",
+             "", "## Éléments de l'incident", "",
+             f"- **Nature :** {_val(ev.get('nature'))}",
+             f"- **Actifs affectés :** {_val(ev.get('agents') or ev.get('assets'))}",
+             f"- **Indicateurs de compromission :** {_val(ev.get('iocs'))}",
+             f"- **Évaluation initiale :** {_val(ev.get('assessment'))}",
+             f"- **Cause racine :** {_val(ev.get('root_cause'))}",
+             f"- **Mesures d'atténuation :** {_val(ev.get('mitigations'))}"]
+    if pd or any(r["id"].startswith("GDPR") for r in a["regimes"]):
+        lines.append(f"- **Données personnelles :** catégories {_val(pd.get('categories'))} ; "
+                     f"personnes {_val(pd.get('approx_subjects'))} ; enregistrements "
+                     f"{_val(pd.get('approx_records'))} ; DPO {_val(pd.get('dpo_contact'))}")
+    lines.append("")
+    if not a["regimes"]:
+        lines.append("_Aucun régime déclenché par les indicateurs fournis._")
+        return "\n".join(lines)
+    for r in a["regimes"]:
+        lines.append(f"## {r['label']}")
+        lines.append(f"Référence : {r['ref']}")
+        lines.append(f"**Destinataires :** {r['recipients']}")
+        lines.append("")
+        lines.append("**Échéances :**")
+        for s in r["steps"]:
+            dl = s["deadline"] or "(non horaire)"
+            lines.append(f"- {s['description']} — **{dl}** ({s['status']['note']})")
+        lines.append("")
+        lines.append("**Contenu requis :**")
+        for c in r["required_content"]:
+            lines.append(f"- [ ] {c}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def render_text(assessment):
     lines = [f"Minuteur réglementaire — connaissance : {assessment['aware_at']} "
              f"(évalué {assessment['assessed_at']})",

@@ -297,6 +297,26 @@ class TestRegTimer(unittest.TestCase):
                        "flags": {"major_ict_incident": True}}, now="2026-12-13T06:00:00Z")
         self.assertNotIn("DORA_art19", {r["id"] for r in a["regimes"]})
 
+    def test_notification_md_fills_evidence(self):
+        inc = {**self.INC, "id": "INC-9",
+               "evidence": {"nature": "exfiltration", "iocs": ["203.0.113.9"],
+                            "mitigations": ["isolation"]}}
+        md = rt.render_notification_md(inc)
+        self.assertIn("# Dossier de notification — INC-9", md)
+        self.assertIn("203.0.113.9", md)
+        self.assertIn("isolation", md)
+        self.assertIn("- [ ] ", md)                       # checklist du contenu requis
+        self.assertIn("eur-lex.europa.eu", md)            # références citées
+        self.assertIn("non un avis juridique", md)
+
+    def test_notification_md_placeholders_when_empty(self):
+        md = rt.render_notification_md({**self.INC, "evidence": {}})
+        self.assertIn("— à compléter", md)
+
+    def test_notification_md_no_regime(self):
+        md = rt.render_notification_md({"aware_at": "2026-12-13T03:40:00Z", "flags": {}})
+        self.assertIn("Aucun régime", md)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

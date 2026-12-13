@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.29.0"
+readonly SENTINEL_VERSION="4.30.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -11264,6 +11264,7 @@ class Handler(BaseHTTPRequestHandler):
                               "major_ict_incident": _b("major_ict_incident")}}
         try:
             result = _rt.assess(incident)
+            result["notification_md"] = _rt.render_notification_md(incident, result)
         except (ValueError, KeyError, TypeError) as exc:
             return self._send(400, {"error": "entree invalide: " + str(exc)[:200]})
         result["available"] = True
@@ -13261,7 +13262,8 @@ SENTINEL_EMBED_EOF
           <label><input type="checkbox" id="rtHighRisk"> Risque élevé (RGPD 34)</label>
           <label><input type="checkbox" id="rtFinancial"> Entité financière (DORA)</label>
           <label><input type="checkbox" id="rtMajorIct"> Incident TIC majeur (DORA 19)</label>
-          <button class="btn p" id="rtCalcBtn">Calculer les échéances</button></div>
+          <button class="btn p" id="rtCalcBtn">Calculer les échéances</button>
+          <button class="btn" id="rtExportBtn" style="display:none">Exporter la notification (Markdown)</button></div>
         <div id="rtResult" class="muted">Renseignez l'instant de connaissance et les indicateurs, puis « Calculer ». Les délais proviennent du texte officiel (EUR-Lex) ; le calcul n'est pas un avis juridique.</div></div>
     </section>
 
@@ -14205,6 +14207,14 @@ async function regtimerCalc(){
       +'</td><td><span class="'+t[1]+'">'+t[0]+'</span></td></tr>';});});
   html+='</table><p class="muted" style="margin-top:8px">Connaissance : '+h(j.aware_at)+' · régimes applicables : '+j.applicable_count+' · calcul, non un avis juridique.</p>';
   box.innerHTML=html;
+  var ex=document.getElementById("rtExportBtn");
+  if(ex){ex.style.display="";ex.onclick=function(){
+    var md=j.notification_md||"";if(!md){return;}
+    var blob=new Blob([md],{type:"text/markdown;charset=utf-8"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="notification-"+(j.aware_at||"").slice(0,10)+".md";
+    document.body.appendChild(a);a.click();a.remove();
+  };}
 }
 function renderCasesTbl(){
   var q=((document.getElementById("caseSearch")||{}).value||"").toLowerCase();

@@ -158,9 +158,12 @@ def cmd_regtimer(args):
             "financial_entity": args.financial_entity,
             "major_ict_incident": args.major_ict_incident}}
     a = regtimer.assess(incident)
-    if args.json:
+    if args.notify_md:
+        print(regtimer.render_notification_md(incident, a))
+    elif args.json:
         out = dict(a)
         out["prefill"] = regtimer.prefill(incident, a)
+        out["notification_md"] = regtimer.render_notification_md(incident, a)
         print(json.dumps(out, indent=2, ensure_ascii=False))
     else:
         print(regtimer.render_text(a))
@@ -212,6 +215,7 @@ def build_parser():
     rt.add_argument("--high-risk", action="store_true", help="risque élevé pour les personnes (RGPD art. 34)")
     rt.add_argument("--financial-entity", action="store_true", help="entité financière (DORA)")
     rt.add_argument("--major-ict-incident", action="store_true", help="incident TIC majeur (DORA art. 19)")
+    rt.add_argument("--notify-md", action="store_true", help="exporte le dossier de notification (Markdown)")
     rt.add_argument("--json", action="store_true")
     rt.set_defaults(func=cmd_regtimer)
 
