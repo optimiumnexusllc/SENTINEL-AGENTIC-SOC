@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.33.0"
+readonly SENTINEL_VERSION="4.34.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -13726,7 +13726,7 @@ async function loadSoar(){
       +'<span class="aging '+agingClass(a.created)+'">'+h(agingTxt(a.created))+'</span>';
     var notes=(a.notes||[]);
     var notesHtml='<div class="notes" id="nt-'+h(a.id)+'">'+(notes.length?notes.map(function(n){return '<div class="noteit"><b>'+h(n.user||"?")+'</b> · '+h((n.text||""))+'</div>';}).join(""):'<div class="noteit">Aucune note.</div>')+'</div>';
-    return '<div class="pbcard r-'+h(a.risk)+'"><div class="ph"><input type="checkbox" class="ck soarck" value="'+h(a.id)+'">'
+    return '<div class="pbcard r-'+h(a.risk)+'"><div class="ph"><input type="checkbox" class="ck soarck" aria-label="Sélectionner cette action" value="'+h(a.id)+'">'
       +'<span class="ty">'+h(a.type)+'</span>'+badges
       +'<span class="score">'+rsBar(a.risk_score)+'</span></div>'
       +'<div class="meta">Cible : '+h(a.target||"—")+' · '+h(a.reason||"")+(c.rule_desc?' · '+h(c.rule_desc):'')+'</div>'
@@ -14174,9 +14174,9 @@ function promptDialog(opts){
     var ov=document.createElement("div");ov.className="modal-ov";
     var inner=fields.map(function(f){
       var lbl='<label style="display:block;font-size:12px;color:var(--muted);margin:10px 0 4px">'+h(f.label||f.name)+'</label>';
-      if(f.type==="select"){return lbl+'<select class="tin" data-f="'+h(f.name)+'" style="width:100%">'+(f.options||[]).map(function(o){return '<option value="'+h(o.v)+'"'+(o.v===f.value?' selected':'')+'>'+h(o.t)+'</option>';}).join("")+'</select>';}
-      if(f.type==="textarea"){return lbl+'<textarea class="tin" data-f="'+h(f.name)+'" rows="8" style="width:100%;font-family:ui-monospace,monospace" placeholder="'+h(f.placeholder||"")+'">'+h(f.value||"")+'</textarea>';}
-      return lbl+'<input class="tin" data-f="'+h(f.name)+'" style="width:100%" placeholder="'+h(f.placeholder||"")+'" value="'+h(f.value||"")+'">';
+      if(f.type==="select"){return lbl+'<select class="tin" aria-label="'+h(f.label||f.name)+'" data-f="'+h(f.name)+'" style="width:100%">'+(f.options||[]).map(function(o){return '<option value="'+h(o.v)+'"'+(o.v===f.value?' selected':'')+'>'+h(o.t)+'</option>';}).join("")+'</select>';}
+      if(f.type==="textarea"){return lbl+'<textarea class="tin" aria-label="'+h(f.label||f.name)+'" data-f="'+h(f.name)+'" rows="8" style="width:100%;font-family:ui-monospace,monospace" placeholder="'+h(f.placeholder||"")+'">'+h(f.value||"")+'</textarea>';}
+      return lbl+'<input class="tin" aria-label="'+h(f.label||f.name)+'" data-f="'+h(f.name)+'" style="width:100%" placeholder="'+h(f.placeholder||"")+'" value="'+h(f.value||"")+'">';
     }).join("");
     ov.innerHTML='<div class="modal"><div class="mico">'+ICO_Q+'</div><h3>'+h(opts.title||"Saisie")+'</h3>'
       +(opts.desc?'<p>'+h(opts.desc)+'</p>':'')+inner
@@ -14263,8 +14263,8 @@ async function regtimerCalc(){
 function renderCasesTbl(){
   var q=((document.getElementById("caseSearch")||{}).value||"").toLowerCase();
   var rows=CASES_CACHE.filter(function(c){return !q||((c.title||"")+" "+(c.id||"")+" "+(c.assignee||"")+" "+((c.tags||[]).join(" "))).toLowerCase().indexOf(q)>=0;});
-  document.getElementById("casesTbl").innerHTML=rows.length?('<table><tr><th><input type="checkbox" class="ck" id="caseAll"></th><th>ID</th><th>Titre</th><th>Sév</th><th>Prio</th><th>TLP</th><th>Statut</th><th>SLA</th><th>Assigné</th><th>Âge</th><th></th></tr>'
-    +rows.map(function(c){return '<tr><td><input type="checkbox" class="ck caseck" value="'+h(c.id)+'"></td><td class="muted">'+h(c.id.replace(/^CASE-/,""))+'</td><td><b>'+h(c.title)+'</b>'+(c.escalated?' <span class="tagx" style="color:var(--bad);border-color:var(--bad)">escaladé</span>':'')+(c.tenant?' <span class="muted">['+h(c.tenant)+']</span>':'')+(c.tags&&c.tags.length?' '+c.tags.map(function(t){return '<span class="tagx">'+h(t)+'</span>';}).join(""):'')+'</td><td>'+sevBadge(c.severity)+'</td><td>'+prioBadge(c.priority)+'</td><td>'+tlpBadge(c.tlp)+'</td><td><span class="cst '+h(c.status)+'">'+h(c.status)+'</span></td><td>'+slaChip(c.sla)+'</td><td>'+h(c.assignee||"—")+'</td><td class="muted">'+h(ageTxt(c.created))+'</td>'
+  document.getElementById("casesTbl").innerHTML=rows.length?('<table><tr><th><input type="checkbox" class="ck" id="caseAll" aria-label="Tout sélectionner"></th><th>ID</th><th>Titre</th><th>Sév</th><th>Prio</th><th>TLP</th><th>Statut</th><th>SLA</th><th>Assigné</th><th>Âge</th><th></th></tr>'
+    +rows.map(function(c){return '<tr><td><input type="checkbox" class="ck caseck" aria-label="Sélectionner cet incident" value="'+h(c.id)+'"></td><td class="muted">'+h(c.id.replace(/^CASE-/,""))+'</td><td><b>'+h(c.title)+'</b>'+(c.escalated?' <span class="tagx" style="color:var(--bad);border-color:var(--bad)">escaladé</span>':'')+(c.tenant?' <span class="muted">['+h(c.tenant)+']</span>':'')+(c.tags&&c.tags.length?' '+c.tags.map(function(t){return '<span class="tagx">'+h(t)+'</span>';}).join(""):'')+'</td><td>'+sevBadge(c.severity)+'</td><td>'+prioBadge(c.priority)+'</td><td>'+tlpBadge(c.tlp)+'</td><td><span class="cst '+h(c.status)+'">'+h(c.status)+'</span></td><td>'+slaChip(c.sla)+'</td><td>'+h(c.assignee||"—")+'</td><td class="muted">'+h(ageTxt(c.created))+'</td>'
       +'<td class="right"><button class="btn xs p" onclick="caseDrawer(\''+h(c.id)+'\')">Ouvrir →</button></td></tr>';}).join("")+'</table>'):emptyState("Aucun incident. Les cas critiques s'ouvrent aussi automatiquement (SOAR).");
   var all=document.getElementById("caseAll");if(all)all.onchange=function(){document.querySelectorAll(".caseck").forEach(function(c){c.checked=all.checked;});caseBulkBar();};
   document.querySelectorAll(".caseck").forEach(function(c){c.onchange=caseBulkBar;});caseBulkBar();
@@ -14319,8 +14319,8 @@ async function caseDrawer(id){
     +(c.description?'<div class="sec"><h4>Description</h4><div style="font-size:13px">'+h(c.description)+'</div></div>':'')
     +slaBar
     +'<div class="sec"><h4>Pilotage</h4><div class="pa" style="flex-wrap:wrap;gap:8px">'
-      +'<select class="tin" onchange="casePatch(\''+h(c.id)+'\',{status:this.value})">'+stSel+'</select>'
-      +'<select class="tin" onchange="casePatch(\''+h(c.id)+'\',{severity:this.value})">'+sevSel(c.severity)+'</select>'
+      +'<select class="tin" aria-label="Statut" onchange="casePatch(\''+h(c.id)+'\',{status:this.value})">'+stSel+'</select>'
+      +'<select class="tin" aria-label="Sévérité" onchange="casePatch(\''+h(c.id)+'\',{severity:this.value})">'+sevSel(c.severity)+'</select>'
       +'<button class="btn xs" onclick="caseAssign(\''+h(c.id)+'\')">Assigner</button>'
       +'<button class="btn xs" onclick="caseTag(\''+h(c.id)+'\')">+ Tag</button>'
       +'<button class="btn xs" onclick="caseObs(\''+h(c.id)+'\')">+ Observable</button></div></div>'

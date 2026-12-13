@@ -41,5 +41,24 @@ La zone de résultat (`#rtResult`) reçoit `aria-live="polite"` et `role="status
 - **`accent2` (#7C3AED) comme petit texte** échouerait AA (3.29:1). À éviter pour du texte normal ailleurs dans la console ; réservé aux grands titres/nombres et aux éléments non textuels. Recommandation : si un petit texte violet est requis, utiliser une teinte plus claire (ex. `#a98bff` ≈ 4.8:1).
 - Les autres tableaux de la console (incidents, intel…) gagneraient aussi `scope="col"` — amélioration cohérente à généraliser.
 
+## Passe 2 — scan console complet (v4.34.0)
+
+Scan des contrôles construits dynamiquement en JS sur l'ensemble des onglets.
+La navigation clavier est **native et correcte partout** (aucun widget custom,
+que des `button`/`input`/`select` → focalisables, aucun piège clavier).
+
+Écarts **4.1.2 Nom/rôle/valeur** (niveau A) trouvés et corrigés — contrôles sans
+nom accessible :
+
+| Contrôle | Correctif |
+|---|---|
+| Cases de sélection d'action SOAR (`soarck`) | `aria-label="Sélectionner cette action"` |
+| Cases de sélection d'incident (`caseck`) | `aria-label="Sélectionner cet incident"` |
+| Case « tout sélectionner » (`caseAll`) | `aria-label="Tout sélectionner"` |
+| Sélecteurs statut / sévérité du tiroir incident | `aria-label="Statut"` / `aria-label="Sévérité"` |
+| Champs des formulaires modaux (select/textarea/input) | `aria-label` dérivé de `f.label\|\|f.name` |
+
+Les tâches cochables disposaient déjà d'un `<label>` implicite (case + texte) — OK.
+
 ## Confiance
 Élevée sur le panneau audité. Un audit WCAG exhaustif de toute la console (tous onglets, navigation clavier bout-en-bout, test lecteur d'écran réel) dépasse ce périmètre ciblé.
