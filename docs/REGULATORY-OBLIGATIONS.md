@@ -80,7 +80,9 @@ sentinel-content regtimer --aware 2026-12-13T03:40:00Z --severity critical \
 sentinel-content regtimer --input incident.json --json   # + squelette de notification
 ```
 
-Les délais sont **codés d'après le texte officiel cité** (ci-dessus), jamais de mémoire. Le module calcule des échéances ; la qualification du rôle (fabricant, entité essentielle/importante, responsable de traitement) reste une entrée de l'analyste.
+Les délais sont **codés d'après le texte officiel cité** (ci-dessus), jamais de mémoire.
+
+**Intégré à la console** : l'onglet **Incidents** expose un panneau « Minuteur réglementaire » (endpoint lecture seule `/api/regtimer`) : saisir l'instant de connaissance et cocher les indicateurs de rôle → échéances 24 h/72 h/rapport final par régime, avec liens EUR-Lex et statut (à venir / imminent / DÉPASSÉ). Si le pack de contenu n'est pas installé, le panneau l'indique proprement. Le module calcule des échéances ; la qualification du rôle (fabricant, entité essentielle/importante, responsable de traitement) reste une entrée de l'analyste.
 
 ---
 

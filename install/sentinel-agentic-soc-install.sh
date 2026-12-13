@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.28.0"
+readonly SENTINEL_VERSION="4.29.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -10718,6 +10718,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_yara()
         if path == "/api/playbooks":
             return self.api_playbooks()
+        if path == "/api/regtimer":
+            return self.api_regtimer()
         if path == "/api/hunting":
             return self.api_hunting()
         m = re.fullmatch(r"/reports/(report-[a-z0-9-]*-?\d{4}-\d{2}-\d{2}\.html)", path)
@@ -11225,6 +11227,47 @@ class Handler(BaseHTTPRequestHandler):
                                   tenant=self._tenant_scope(sess))
         audit(sess["user"], "ioc_import", {"count": n})
         return self._send(200, {"ok": True, "imported": n})
+
+    def api_regtimer(self):
+        """Minuteur reglementaire (lecture seule) : echeances de notification UE
+        (CRA/NIS2/RGPD/DORA) pour un incident, calculees par le pack de contenu
+        s'il est installe. Delais ancres dans le texte officiel cite (EUR-Lex)."""
+        sess = self._session(need_csrf=False)
+        if not sess:
+            return self._send(401, {"error": "auth"})
+        import sys as _sys
+        cdir = "/opt/sentinel-soc/content"
+        if cdir not in _sys.path:
+            _sys.path.insert(0, cdir)
+        try:
+            import sentinel_reg_timer as _rt
+        except ImportError:
+            return self._send(200, {"available": False, "message":
+                "Pack de contenu non installe (content/install-content.sh)."})
+        import urllib.parse
+        qs = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+
+        def _b(k):
+            return (qs.get(k, ["0"])[0] or "").lower() in ("1", "true", "on", "yes")
+        aware = (qs.get("aware") or [""])[0].strip()
+        if not aware:
+            aware = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        incident = {"aware_at": aware, "severity": (qs.get("severity") or ["high"])[0],
+                    "flags": {"manufacturer": _b("manufacturer"),
+                              "actively_exploited_vuln": _b("exploited_vuln"),
+                              "severe_incident": _b("severe_incident"),
+                              "essential_or_important_entity": _b("essential_entity"),
+                              "significant_incident": _b("significant_incident"),
+                              "personal_data_breach": _b("personal_data"),
+                              "risk_to_rights": True, "high_risk": _b("high_risk"),
+                              "financial_entity": _b("financial_entity"),
+                              "major_ict_incident": _b("major_ict_incident")}}
+        try:
+            result = _rt.assess(incident)
+        except (ValueError, KeyError, TypeError) as exc:
+            return self._send(400, {"error": "entree invalide: " + str(exc)[:200]})
+        result["available"] = True
+        return self._send(200, result)
 
     def api_playbooks(self):
         sess = self._admin(need_csrf=False)
@@ -13206,6 +13249,20 @@ SENTINEL_EMBED_EOF
           <input class="tin" id="caseSearch" placeholder="Rechercher…" style="min-width:200px"></div>
         <div class="actrow" id="caseBulk" style="margin-bottom:10px;display:none"></div>
         <div id="casesTbl"></div></div>
+      <div class="card" style="margin-top:14px"><h3>Minuteur réglementaire <span class="muted">— échéances de notification UE (CRA · NIS2 · RGPD · DORA), texte officiel cité</span></h3>
+        <div class="actrow" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <label class="muted">Connaissance <input class="tin" type="datetime-local" id="rtAware"></label>
+          <label><input type="checkbox" id="rtManufacturer"> Fabricant (CRA)</label>
+          <label><input type="checkbox" id="rtSevere"> Incident grave (CRA 14)</label>
+          <label><input type="checkbox" id="rtExploited"> Vuln. exploitée (CRA 14)</label>
+          <label><input type="checkbox" id="rtEssential"> Entité ess./imp. (NIS2)</label>
+          <label><input type="checkbox" id="rtSignificant"> Incident significatif (NIS2 23)</label>
+          <label><input type="checkbox" id="rtPersonal"> Données perso. (RGPD 33)</label>
+          <label><input type="checkbox" id="rtHighRisk"> Risque élevé (RGPD 34)</label>
+          <label><input type="checkbox" id="rtFinancial"> Entité financière (DORA)</label>
+          <label><input type="checkbox" id="rtMajorIct"> Incident TIC majeur (DORA 19)</label>
+          <button class="btn p" id="rtCalcBtn">Calculer les échéances</button></div>
+        <div id="rtResult" class="muted">Renseignez l'instant de connaissance et les indicateurs, puis « Calculer ». Les délais proviennent du texte officiel (EUR-Lex) ; le calcul n'est pas un avis juridique.</div></div>
     </section>
 
     <section id="tab-intel" class="tab hidden">
@@ -13410,6 +13467,7 @@ document.getElementById("tabs").addEventListener("click",function(e){
   document.getElementById("tab-"+b.dataset.tab).classList.remove("hidden");
   ({overview:loadOverview,soar:loadSoar,cases:loadCases,intel:loadIntel,playbooks:loadPlaybooks,hunting:loadHunting,vuln:loadVuln,pentest:loadPentest,tenants:loadTenants,compliance:loadCompliance,reports:loadReports,lock:loadLock}[b.dataset.tab]||function(){})();
 });
+(function(){var b=document.getElementById("rtCalcBtn");if(b)b.addEventListener("click",regtimerCalc);})();
 
 function setSoarBadge(n){var b=document.getElementById("soarCount");if(n>0){b.textContent=n;b.classList.remove("hidden");}else b.classList.add("hidden");}
 var SEVC={critical:"#ff6b6b",high:"#ff9f6b",medium:"var(--warn)",low:"var(--ok)",info:"var(--muted)"};
@@ -14123,6 +14181,30 @@ async function loadCases(){
   var byst={};(d.cases||[]).forEach(function(c){byst[c.status]=(byst[c.status]||0)+1;});
   document.getElementById("casesKanban").innerHTML='<div class="kanban">'+KAN.map(function(k){return '<div class="kcol"><div class="kh">'+h(k[1])+'<b>'+(byst[k[0]]||0)+'</b></div></div>';}).join("")+'</div>';
   renderCasesTbl();
+}
+async function regtimerCalc(){
+  var q=[];var aware=(document.getElementById("rtAware")||{}).value;
+  if(aware){var d=new Date(aware);if(!isNaN(d))q.push("aware="+encodeURIComponent(d.toISOString()));}
+  function add(id,k){if((document.getElementById(id)||{}).checked)q.push(k+"=1");}
+  add("rtManufacturer","manufacturer");add("rtSevere","severe_incident");add("rtExploited","exploited_vuln");
+  add("rtEssential","essential_entity");add("rtSignificant","significant_incident");
+  add("rtPersonal","personal_data");add("rtHighRisk","high_risk");
+  add("rtFinancial","financial_entity");add("rtMajorIct","major_ict_incident");
+  var box=document.getElementById("rtResult");box.textContent="Calcul…";
+  var r=await api("/api/regtimer"+(q.length?"?"+q.join("&"):""));
+  if(!r.ok){box.textContent="Erreur de calcul.";return;}
+  var j=r.data;
+  if(j.available===false){box.textContent=j.message||"Pack de contenu non installé.";return;}
+  if(!j.regimes||!j.regimes.length){box.textContent="Aucun régime déclenché par les indicateurs fournis.";return;}
+  var tag={overdue:["DÉPASSÉ","sev CRITICAL"],due_soon:["IMMINENT","sev HIGH"],upcoming:["à venir",""],conditional:["non horaire",""]};
+  var html='<table><tr><th>Régime</th><th>Étape</th><th>Échéance</th><th>Statut</th></tr>';
+  j.regimes.forEach(function(rg){rg.steps.forEach(function(s,i){
+    var t=tag[s.status.state]||["",""];
+    html+='<tr><td>'+(i===0?'<a href="'+h(rg.ref)+'" target="_blank" rel="noopener">'+h(rg.label)+'</a>':'')
+      +'</td><td class="muted">'+h(s.description)+'</td><td>'+h(s.deadline||"—")
+      +'</td><td><span class="'+t[1]+'">'+t[0]+'</span></td></tr>';});});
+  html+='</table><p class="muted" style="margin-top:8px">Connaissance : '+h(j.aware_at)+' · régimes applicables : '+j.applicable_count+' · calcul, non un avis juridique.</p>';
+  box.innerHTML=html;
 }
 function renderCasesTbl(){
   var q=((document.getElementById("caseSearch")||{}).value||"").toLowerCase();
