@@ -49,8 +49,25 @@ def _auth_key(cfg):
     return (cfg or {}).get("ABUSECH_AUTH_KEY") or os.environ.get("ABUSECH_AUTH_KEY", "")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Ne suit AUCUNE redirection : urllib recopierait les en-tetes custom
+    (dont la cle Auth-Key abuse.ch) vers la cible d'un 3xx, y compris cross-host,
+    ce qui exfiltrerait la cle. Les endpoints abuse.ch sont directs ; une
+    redirection est donc anormale et traitee comme une erreur."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            req.full_url, code, "redirection refusee (fuite de credential evitee)",
+            headers, fp)
+
+
+_OPENER = urllib.request.build_opener(
+    _NoRedirect, urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+
+
 def _http(url, data=None, headers=None, timeout=TIMEOUT):
-    """GET/POST JSON via stdlib. Leve urllib.error.URLError sur echec reseau."""
+    """GET/POST JSON via stdlib, sans suivre les redirections (anti-fuite de la
+    cle Auth-Key). Leve urllib.error.URLError sur echec reseau."""
     hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     if headers:
         hdrs.update(headers)
@@ -60,13 +77,12 @@ def _http(url, data=None, headers=None, timeout=TIMEOUT):
         hdrs["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=body, headers=hdrs,
                                  method="POST" if body else "GET")
-    ctx = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+    with _OPENER.open(req, timeout=timeout) as resp:
         # lecture bornee : une reponse reseau est une donnee non fiable
-        data = resp.read(MAX_RESPONSE_BYTES + 1)
-    if len(data) > MAX_RESPONSE_BYTES:
+        out = resp.read(MAX_RESPONSE_BYTES + 1)
+    if len(out) > MAX_RESPONSE_BYTES:
         raise ValueError("reponse CTI trop volumineuse (garde-fou memoire)")
-    return data.decode("utf-8", "replace")
+    return out.decode("utf-8", "replace")
 
 
 # --------------------------------------------------------------------- parsers

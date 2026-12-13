@@ -76,6 +76,27 @@ class TestIOCStore(unittest.TestCase):
         rep = cti.pull(self.cfg, feeds=["does-not-exist"])
         self.assertEqual(rep["does-not-exist"]["status"], "unknown")
 
+    def test_http_opener_refuses_redirects(self):
+        # garde anti-fuite de la cle Auth-Key : aucune redirection suivie
+        import http.server, threading, urllib.error
+
+        class _Redir(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", "http://127.0.0.1:1/stolen")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), _Redir)
+        t = threading.Thread(target=srv.handle_request, daemon=True)
+        t.start()
+        port = srv.server_address[1]
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            cti._http(f"http://127.0.0.1:{port}/feed", headers={"Auth-Key": "secret"})
+        self.assertEqual(ctx.exception.code, 302)   # refusee, non suivie
+        srv.server_close()
+
 
 class TestAtomic(unittest.TestCase):
     def setUp(self):
