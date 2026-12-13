@@ -56,7 +56,7 @@ done
 # 1) deploie les modules + contenu
 log "installation dans $PREFIX"
 install -d -m 0755 "$PREFIX" "$PREFIX/playbooks"
-for m in sentinel_cti_feeds.py sentinel_atomic.py sentinel_playbooks.py sentinel_content.py rule-sources.json; do
+for m in sentinel_cti_feeds.py sentinel_atomic.py sentinel_playbooks.py sentinel_vex.py sentinel_content.py rule-sources.json; do
   [ -f "$SRC_DIR/$m" ] || die "fichier manquant: $SRC_DIR/$m"
   install -m 0644 "$SRC_DIR/$m" "$PREFIX/$m"
 done

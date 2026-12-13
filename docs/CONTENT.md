@@ -61,6 +61,16 @@ sentinel-content playbooks show pb-ransomware                 # rendu Markdown
 
 Chargeables dans le module Playbooks de la console ; les étapes post-incident renvoient vers l'expert de notification réglementaire (RGPD/NIS2/DORA/CRA).
 
+## 5. VEX CycloneDX
+
+`sentinel_vex.py` génère un document **VEX CycloneDX 1.5** valide à partir de l'inventaire de vulnérabilités, avec les signaux de priorisation (CVSS, EPSS, KEV, exposition) en `properties`. États et justifications conformes au schéma CycloneDX.
+
+```bash
+sentinel-content vex --input vulns.json --subject "Tenant Défense" --out vex.json
+```
+
+Enrichissable en CVSS/EPSS/KEV via le connecteur Ansvar (`from_technical_detail(..., enrich=...)`). Voir `docs/VULN-PRIORITIZATION.md`.
+
 ---
 
 ## Tests & CI

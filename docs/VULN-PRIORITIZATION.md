@@ -44,38 +44,40 @@ Toute vulnérabilité qui **reste ouverte** au-delà de son SLA doit produire un
 
 Un **VEX** déclare, pour chaque CVE, si le produit/déploiement est réellement **affecté**. Il évite de courir après des CVE non exploitables dans *votre* contexte.
 
-États VEX (CycloneDX) : `affected`, `not_affected`, `fixed`, `under_investigation`.
+États CycloneDX 1.5 (`analysis.state`) : `exploitable`, `not_affected`, `resolved`, `in_triage`, `false_positive`. La justification (requise si `not_affected`) utilise le vocabulaire CycloneDX : `code_not_present`, `code_not_reachable`, `requires_configuration`, `requires_environment`, `protected_at_runtime`, `protected_by_mitigating_control`, etc.
 
-Pour chaque CVE détectée, SENTINEL peut émettre un VEX :
+**Implémenté** : `content/sentinel_vex.py` génère un VEX CycloneDX 1.5 valide (stdlib), signaux de priorisation en `properties`.
+
+```bash
+# depuis un inventaire de vulnérabilités (liste ou {subject, vulnerabilities})
+sentinel-content vex --input vulns.json --subject "Tenant Défense" --out vex.json
+```
+
+Extrait produit (conforme CycloneDX 1.5) :
 ```json
 {
   "bomFormat": "CycloneDX", "specVersion": "1.5",
+  "serialNumber": "urn:uuid:…",
   "vulnerabilities": [{
     "id": "CVE-2024-3094",
-    "analysis": {
-      "state": "affected",
-      "justification": null,
-      "response": ["update"],
-      "detail": "xz-utils vulnérable sur 4 agents; KEV; EPSS 0.94 -> P1"
-    },
-    "affects": [{"ref": "pkg:deb/xz-utils"}]
-  }, {
-    "id": "CVE-2023-XXXX",
-    "analysis": {
-      "state": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "detail": "composant présent mais chemin non atteignable dans notre déploiement"
-    }
+    "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-3094"},
+    "ratings": [{"source": {"name": "NVD"}, "score": 10.0, "severity": "critical", "method": "CVSSv31"}],
+    "analysis": {"state": "exploitable", "response": ["update"],
+                 "detail": "xz-utils · 4 agent(s) · KEV · EPSS 0.94 · P1"},
+    "affects": [{"ref": "subject:…"}],
+    "properties": [
+      {"name": "sentinel:priority", "value": "P1"},
+      {"name": "sentinel:epss", "value": "0.9400"},
+      {"name": "sentinel:kev", "value": "true"},
+      {"name": "sentinel:exposed_agents", "value": "4"}]
   }]
 }
 ```
 
-### Intégration recommandée
-1. **Générer** un VEX par tenant depuis l'inventaire des vulnérabilités (agrégation déjà disponible via `technical_detail`).
-2. **Joindre** le VEX au rapport technique du tenant (traçabilité).
-3. **Exporter** en CycloneDX pour le partage avec clients/auditeurs.
-
-> C'est le bon prolongement du module Vulnérabilités : je peux l'implémenter comme `content/sentinel_vex.py` (génération CycloneDX stdlib à partir du store de vulnérabilités + KEV/EPSS). Dites-moi si vous le voulez.
+### Intégration
+1. **Générer** un VEX par tenant via `from_technical_detail(detail, tenant=…, enrich=…)` — l'agrégation des vulnérabilités est déjà fournie par `sentinelai.technical_detail`.
+2. **Enrichir** CVSS/EPSS/KEV via le paramètre `enrich` (par ex. un appel au connecteur Ansvar : `get_epss_score`, `check_kev_status`, `get_cve_details`).
+3. **Joindre/Exporter** le CycloneDX pour le rapport technique et le partage avec clients/auditeurs.
 
 ## Version « experte » (via connecteur Ansvar)
 L'expert `vulnerability-decisions` produit en plus : scoring **contextuel contre vos seuils déclarés**, **plan d'investissement coûté** des contrôles, enregistrements de report formalisés, et un **VEX fusionné** — avec, pour la partie réglementaire, des citations opposables. Il nécessite les outils du connecteur **Ansvar AI** actifs dans la conversation.

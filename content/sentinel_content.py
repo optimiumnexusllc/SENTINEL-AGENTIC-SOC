@@ -27,6 +27,7 @@ sys.path.insert(0, "/opt/sentinel-soc/content")
 import sentinel_cti_feeds as cti        # noqa: E402
 import sentinel_atomic as atomic        # noqa: E402
 import sentinel_playbooks as playbooks  # noqa: E402
+import sentinel_vex as vexgen           # noqa: E402
 
 C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
      "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
@@ -120,6 +121,27 @@ def cmd_pb_match(args):
     print(json.dumps(res, indent=2, ensure_ascii=False))
 
 
+def cmd_vex(args):
+    raw = json.loads(open(args.input, encoding="utf-8").read()) if args.input else json.load(sys.stdin)
+    if isinstance(raw, dict):
+        vulns = raw.get("vulnerabilities") or raw.get("vulns") or []
+        subject = raw.get("subject") or args.subject
+    else:
+        vulns, subject = raw, args.subject
+    doc = vexgen.build_vex(vulns, subject_name=subject, tool_version=args.tool_version)
+    ok, errs = vexgen.validate(doc)
+    if not ok:
+        print(f"{C['red']}VEX invalide:{C['r']} {errs}", file=sys.stderr)
+        sys.exit(2)
+    out = vexgen.to_json(doc)
+    if args.out:
+        open(args.out, "w", encoding="utf-8").write(out)
+        print(f"VEX CycloneDX {vexgen.SPEC_VERSION} -> {args.out} "
+              f"({len(doc['vulnerabilities'])} vuln, {len(doc['components'])} composant(s))")
+    else:
+        print(out)
+
+
 def cmd_pb_show(args):
     pbs = playbooks.load_all(_cfg())
     pb = pbs.get(args.id)
@@ -145,6 +167,13 @@ def build_parser():
 
     r = sub.add_parser("rules"); rs = r.add_subparsers(dest="x", required=True)
     rs.add_parser("sources").set_defaults(func=cmd_rules_sources)
+
+    vx = sub.add_parser("vex", help="genere un VEX CycloneDX 1.5 depuis un inventaire de vulns")
+    vx.add_argument("--input", help="fichier JSON (liste de vulns ou {subject,vulnerabilities})")
+    vx.add_argument("--subject", default="SENTINEL-AGENTIC-SOC deployment")
+    vx.add_argument("--tool-version", default=None)
+    vx.add_argument("--out", help="fichier de sortie (sinon stdout)")
+    vx.set_defaults(func=cmd_vex)
 
     pb = sub.add_parser("playbooks"); ps = pb.add_subparsers(dest="x", required=True)
     ps.add_parser("list").set_defaults(func=cmd_pb_list)

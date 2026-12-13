@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import sentinel_cti_feeds as cti        # noqa: E402
 import sentinel_atomic as atomic        # noqa: E402
 import sentinel_playbooks as pb         # noqa: E402
+import sentinel_vex as vexgen           # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -136,6 +137,77 @@ class TestPlaybooks(unittest.TestCase):
 
     def test_validate_rejects_bad(self):
         ok, errs = pb.validate({"id": "x"})
+        self.assertFalse(ok)
+
+
+class TestVEX(unittest.TestCase):
+    SAMPLE = [
+        {"cve": "CVE-2024-3094", "severity": "Critical", "cvss": 10.0, "epss": 0.94,
+         "kev": True, "package": "xz-utils", "ecosystem": "deb", "agents": 4},
+        {"cve": "CVE-2023-4863", "severity": "High", "cvss": 8.8, "epss": 0.71,
+         "package": "libwebp", "agents": 3},
+        {"cve": "CVE-2021-0001", "severity": "Medium", "cvss": 5.3, "epss": 0.02,
+         "package": "demo", "state": "not_affected", "justification": "code_not_reachable"},
+    ]
+
+    def test_build_valid_cyclonedx(self):
+        doc = vexgen.build_vex(self.SAMPLE, subject_name="Tenant X", tool_version="4.28.0")
+        ok, errs = vexgen.validate(doc)
+        self.assertTrue(ok, errs)
+        self.assertEqual(doc["bomFormat"], "CycloneDX")
+        self.assertEqual(doc["specVersion"], "1.5")
+        self.assertTrue(doc["serialNumber"].startswith("urn:uuid:"))
+        self.assertEqual(len(doc["vulnerabilities"]), 3)
+
+    def test_priority_bands(self):
+        self.assertEqual(vexgen.priority(10.0, 0.94, True), "P1")   # KEV
+        self.assertEqual(vexgen.priority(8.8, 0.71, False), "P1")   # EPSS>=0.7
+        self.assertEqual(vexgen.priority(9.1, 0.1, False), "P2")    # CVSS>=9
+        self.assertEqual(vexgen.priority(7.5, 0.1, False), "P3")
+        self.assertEqual(vexgen.priority(5.0, 0.01, False), "P4")
+
+    def test_state_alias_and_response(self):
+        doc = vexgen.build_vex([{"cve": "CVE-1", "status": "open", "cvss": 7}])
+        v = doc["vulnerabilities"][0]
+        self.assertEqual(v["analysis"]["state"], "exploitable")
+        self.assertIn("update", v["analysis"]["response"])
+
+    def test_not_affected_requires_justification(self):
+        # justification invalide -> remplacee par un defaut valide
+        doc = vexgen.build_vex([{"cve": "CVE-2", "state": "not_affected",
+                                 "justification": "bogus"}])
+        self.assertIn(doc["vulnerabilities"][0]["analysis"]["justification"],
+                      vexgen.JUSTIFICATION_ENUM)
+
+    def test_properties_carry_signals(self):
+        doc = vexgen.build_vex(self.SAMPLE)
+        props = {p["name"]: p["value"] for p in doc["vulnerabilities"][0]["properties"]}
+        self.assertEqual(props["sentinel:priority"], "P1")
+        self.assertEqual(props["sentinel:kev"], "true")
+        self.assertEqual(props["sentinel:exposed_agents"], "4")
+
+    def test_from_technical_detail_with_enrich(self):
+        detail = {"vulnerabilities": [{"cve": "CVE-2024-3094", "severity": "Critical",
+                                       "package": "xz-utils", "agents": 4}]}
+        doc = vexgen.from_technical_detail(
+            detail, tenant="defense",
+            enrich=lambda cve: {"cvss": 10.0, "epss": 0.94, "kev": True})
+        v = doc["vulnerabilities"][0]
+        props = {p["name"]: p["value"] for p in v["properties"]}
+        self.assertEqual(props["sentinel:priority"], "P1")
+        self.assertEqual(props["sentinel:tenant"], "defense")
+
+    def test_enrich_failure_is_non_fatal(self):
+        detail = {"vulnerabilities": [{"cve": "CVE-X", "package": "p", "agents": 1}]}
+        def boom(cve):
+            raise RuntimeError("enrich down")
+        doc = vexgen.from_technical_detail(detail, enrich=boom)
+        self.assertEqual(len(doc["vulnerabilities"]), 1)  # genere malgre l'echec
+
+    def test_validate_catches_bad_state(self):
+        bad = {"bomFormat": "CycloneDX", "specVersion": "1.5",
+               "vulnerabilities": [{"id": "CVE-9", "analysis": {"state": "wrong"}}]}
+        ok, errs = vexgen.validate(bad)
         self.assertFalse(ok)
 
 
