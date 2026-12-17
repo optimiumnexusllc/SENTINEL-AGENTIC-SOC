@@ -34,6 +34,34 @@ risk = f(CVSS, EPSS, KEV, exposition)
 | **P3 — Moyen** | CVSS 7–8.9, EPSS < 0.5 | Cycle de patch normal | 30 j |
 | **P4 — Faible** | CVSS < 7, EPSS bas, exposition nulle | Suivi, lot trimestriel | 90 j |
 
+## Modèle composite (dossier technique §7)
+
+En complément du modèle à seuils ci‑dessus, la formule pondérée du dossier
+technique est implémentée dans `content/sentinel_vex.py` comme
+`priority_score(...)` et renvoie `(score 0‑100, bande P1‑P4)` :
+
+```
+P = 100 × (0,35·E + 0,25·S + 0,20·C + 0,20·X)
+  E exploitation : 1 si KEV/exploité, sinon EPSS
+  S sévérité     : CVSS (v4 sinon v3.1) / 10
+  C criticité    : faible 0,25 · moyenne 0,5 · haute 0,75 · vitale 1,0
+  X exposition   : internet 1,0 · interne‑étendu 0,6 · segment‑isolé 0,3 · local 0,1
+```
+
+Bandes : **P1 ≥ 80**, **P2 60‑79**, **P3 40‑59**, **P4 < 40**. Délais par défaut
+(`SLA_DAYS`) : P1 48 h, P2 7 j, P3 30 j, P4 90 j. Deux **dépassements** :
+**KEV exposé à Internet → toujours P1** ; **composant inactif → descend d'une bande**.
+
+> **Dépendance de données (écart assumé).** Les termes **C** (criticité de l'actif)
+> et **X** (exposition) exigent des métadonnées par actif que SENTINEL ne trace
+> **pas encore** — cela relève du module d'inventaire/découverte (différé, cf.
+> `docs/ALIGNMENT-DOSSIER-TECHNIQUE.md`). À défaut, `priority_score` applique un
+> défaut prudent (moyenne / interne‑étendu) ; le modèle à seuils `priority()`
+> reste donc le **défaut de la console** tant que C et X ne sont pas disponibles.
+> Les deux coexistent sans rien casser : la formule exacte est disponible et
+> testée (`content/tests/test_priority_score.py`), prête à être branchée dès que
+> l'actif porte sa criticité et son exposition.
+
 > Les seuils sont des **valeurs par défaut** : à ajuster selon l'appétit au risque et le contexte (HDS = plancher plus strict sur les actifs traitant des données de santé).
 
 ## Décisions de report (deferral)

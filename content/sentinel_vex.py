@@ -86,6 +86,61 @@ def priority(cvss=None, epss=None, kev=False):
     return "P4"
 
 
+# --- Modèle de priorité composite (dossier technique §7) --------------------
+# P = 100 × (0,35·E + 0,25·S + 0,20·C + 0,20·X)
+#   E exploitation · S sévérité · C criticité de l'actif · X exposition
+_CRIT_W = {"faible": 0.25, "moyenne": 0.5, "haute": 0.75, "vitale": 1.0}
+_EXPO_W = {"internet": 1.0, "interne-etendu": 0.6, "segment-isole": 0.3, "local": 0.1}
+
+
+def _finite(v):
+    """float fini (0.0 pour None, non-numérique, NaN ou inf)."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return v if (v == v and v not in (float("inf"), float("-inf"))) else 0.0
+
+
+def priority_score(cvss=None, epss=None, kev=False, exploited=False,
+                   criticality="moyenne", exposure="interne-etendu",
+                   component_active=True):
+    """Score de priorité composite 0..100 + bande P1..P4 (dossier §7).
+
+    E=1 si KEV/exploité, sinon EPSS ; S=CVSS/10 ; C par criticité d'actif ;
+    X par exposition. Renvoie (score:int, band:str).
+
+    Dépassements : KEV exposé à Internet -> toujours P1 ; composant inactif
+    -> descend d'une bande. Bornes : P1>=80, P2 60-79, P3 40-59, P4<40.
+    Note : C et X exigent des métadonnées d'actif (criticité, exposition) que
+    la console ne trace pas encore ; à défaut elles prennent un défaut prudent
+    (moyenne / interne-étendu). Le modèle à seuils priority() reste le défaut.
+    """
+    e = 1.0 if (kev or exploited) else _finite(epss)
+    e = min(max(e, 0.0), 1.0)
+    s = min(max(_finite(cvss) / 10.0, 0.0), 1.0)
+    c = _CRIT_W.get(str(criticality).lower(), 0.5)
+    x = _EXPO_W.get(str(exposure).lower(), 0.6)
+    score = int(round(100 * (0.35 * e + 0.25 * s + 0.20 * c + 0.20 * x)))
+    if score >= 80:
+        band = "P1"
+    elif score >= 60:
+        band = "P2"
+    elif score >= 40:
+        band = "P3"
+    else:
+        band = "P4"
+    if kev and str(exposure).lower() == "internet":
+        band = "P1"                      # dépassement : KEV + Internet
+    elif not component_active:
+        band = {"P1": "P2", "P2": "P3", "P3": "P4", "P4": "P4"}[band]
+    return score, band
+
+
+# Délais de correction par défaut par bande (dossier §7)
+SLA_DAYS = {"P1": 2, "P2": 7, "P3": 30, "P4": 90}
+
+
 def _purl(rec):
     if rec.get("purl"):
         return rec["purl"]
