@@ -1,0 +1,68 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DbService } from '../db/db.service';
+import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
+import { normalize, type WazuhAlert } from './wazuh.adapter';
+
+export interface IngestResult {
+  accepted: true;
+  kind: 'vulnerability' | 'incident';
+  id: string;
+  band?: string;
+}
+
+interface AssetCx {
+  criticality: Criticality;
+  exposure: Exposure;
+  active: boolean;
+}
+
+/**
+ * Ingestion d'une alerte Wazuh. Le tenant provient de l'AGENT (identité vérifiée
+ * par l'agent-gateway puis mappée), jamais du jeton de l'appelant plateforme.
+ * Toutes les écritures passent par withTenant() -> RLS.
+ */
+@Injectable()
+export class WazuhService {
+  constructor(private readonly db: DbService) {}
+
+  async ingest(alert: WazuhAlert): Promise<IngestResult> {
+    const finding = normalize(alert);
+    if (!finding.agentId) throw new BadRequestException('agent.id requis');
+
+    const agent = await this.db.resolveAgent(finding.agentId);
+    if (!agent) throw new NotFoundException('agent inconnu'); // pas de tenant résolu
+
+    return this.db.withTenant(agent.tenant, async (c) => {
+      if (finding.kind === 'vulnerability') {
+        let cx: AssetCx = { criticality: 'moyenne', exposure: 'interne-etendu', active: true };
+        if (agent.assetId) {
+          const a = await c.query<AssetCx>(
+            'SELECT criticality, exposure, active FROM asset WHERE id = $1',
+            [agent.assetId],
+          );
+          if (a.rows.length > 0) cx = a.rows[0];
+        }
+        const { score, band } = priorityScore({
+          cvss: finding.cvss,
+          criticality: cx.criticality,
+          exposure: cx.exposure,
+          componentActive: cx.active,
+        });
+        const r = await c.query<{ id: string }>(
+          `INSERT INTO vulnerability (tenant_id, asset_id, cve, cvss, score, band, sla_due)
+           VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7))
+           RETURNING id`,
+          [agent.tenant, agent.assetId, finding.cve, finding.cvss, score, band, SLA_DAYS[band]],
+        );
+        return { accepted: true, kind: 'vulnerability', id: r.rows[0].id, band };
+      }
+
+      const r = await c.query<{ id: string }>(
+        `INSERT INTO incident (tenant_id, ref, severity, aware_at)
+         VALUES ($1, $2, $3, now()) RETURNING id`,
+        [agent.tenant, finding.ref, finding.severity],
+      );
+      return { accepted: true, kind: 'incident', id: r.rows[0].id };
+    });
+  }
+}

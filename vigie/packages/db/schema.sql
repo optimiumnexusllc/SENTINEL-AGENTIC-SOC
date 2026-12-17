@@ -108,6 +108,18 @@ CREATE TABLE audit_log (
   at          timestamptz NOT NULL DEFAULT now()
 );
 
+-- ---------------------------------------------------------------- agents
+-- Mapping agent -> tenant, renseigné à l'enrôlement. PAS de RLS : c'est la
+-- table qui DÉTERMINE le tenant d'une alerte entrante (lookup plateforme fait
+-- AVANT de connaître le tenant). Lecture accordée au rôle applicatif.
+CREATE TABLE agent (
+  agent_id    text PRIMARY KEY,
+  tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  asset_id    uuid REFERENCES asset(id) ON DELETE SET NULL,
+  enrolled_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT ON agent TO vigie_app;
+
 -- ====================================================== RLS (fail-closed)
 -- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),
 -- politique = égalité au tenant courant. app_tenant() renvoie NULL si non posé
