@@ -35,6 +35,13 @@ contrôle déterministe.
 |---|---|---|
 | **0 — Fondations** (ici) | Plan, architecture, contrats (API/DB/authz), kit Claude Code, portage métier | Les contrats compilent/valident ; le kit garde‑fou fonctionne |
 | **1 — Socle enterprise (MVP)** | K8s+GitOps+IaC, API NestJS, PostgreSQL+RLS, Keycloak (SSO/MFA), adaptateur Wazuh, observabilité OTel, CI (SAST/SCA/DAST, images signées) | Un tenant créé via SSO voit **ses** données uniquement ; déploiement GitOps reproductible |
+
+> **Progression phase 1.** ✅ **Isolation RLS prouvée** : `packages/db/schema.sql`
+> (RLS forcée, fail-closed, journal append-only) + `packages/db/test_rls.sql`
+> (5 contrôles : fail-closed, isolation lecture, WITH CHECK écriture, retour
+> tenant, append-only) exécuté en CI contre un service PostgreSQL 16
+> (`.github/workflows/ci-vigie.yml`). Reste : API NestJS depuis l'OpenAPI,
+> Keycloak (SSO/MFA) + middleware `app.tenant`, adaptateur Wazuh, images signées.
 | **2 — Cœur SOC** | Vulns (priorisation composite), SOC/SOAR (autonomie graduée), incidents + notification réglementaire, rapports, passerelle IA + **harnais d'éval** | 10 000 constats priorisés < 5 min ; 10 playbooks ; notification auto testée ; éval IA ≥ seuils |
 | **3 — Échelle & découverte** | Agent compagnon Go (découverte réseau), durabilité (Temporal/NATS), multi‑cellules, DR testé | Découverte 3 passes ; RPO/RTO rejoués |
 | **4 — Commercialisation** | Facturation (catalogue, usage, Stripe/**CinetPay**/mobile money, grand livre), self‑service tenant, portail client | Première facture émise ; onboarding client autonome |

@@ -1,0 +1,51 @@
+name: CI Vigie
+on:
+  push:
+    paths: ['vigie/**', '.github/workflows/ci-vigie.yml']
+  pull_request:
+    paths: ['vigie/**', '.github/workflows/ci-vigie.yml']
+
+jobs:
+  contracts-and-isolation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vigie
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Migration RLS + test d'isolation multi-tenant
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: vigie
+        run: bash vigie/packages/db/run-rls-test.sh
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dépendances Python
+        run: pip install --quiet pyyaml
+
+      - name: Validation du contrat OpenAPI 3.1
+        run: |
+          python3 -c "import yaml; d=yaml.safe_load(open('vigie/packages/contracts/openapi.yaml')); assert d['openapi'].startswith('3.1'), d['openapi']; print('OpenAPI 3.1 OK —', len(d['paths']), 'chemins')"
+
+      - name: Tests du métier porté
+        run: |
+          cd vigie/packages/content && python3 -m unittest discover -s tests -v
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntaxe des hooks d'automatisation
+        run: for h in vigie/.claude/hooks/*.mjs; do node --check "$h"; done
