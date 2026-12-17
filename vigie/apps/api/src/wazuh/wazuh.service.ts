@@ -58,9 +58,9 @@ export class WazuhService {
       }
 
       const r = await c.query<{ id: string }>(
-        `INSERT INTO incident (tenant_id, ref, severity, aware_at)
-         VALUES ($1, $2, $3, now()) RETURNING id`,
-        [agent.tenant, finding.ref, finding.severity],
+        `INSERT INTO incident (tenant_id, ref, severity, aware_at, personal_data)
+         VALUES ($1, $2, $3, now(), $4) RETURNING id`,
+        [agent.tenant, finding.ref, finding.severity, finding.personalData],
       );
       return { accepted: true, kind: 'incident', id: r.rows[0].id };
     });

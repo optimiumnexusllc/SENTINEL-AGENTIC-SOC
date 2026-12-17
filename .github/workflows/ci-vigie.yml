@@ -44,6 +44,10 @@ jobs:
         run: |
           cd vigie/packages/content && python3 -m unittest discover -s tests -v
 
+      - name: Tests du service regtimer (minuteur réglementaire)
+        run: |
+          cd vigie/apps/regtimer && python3 -I -m unittest discover -s tests -v
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'

@@ -65,8 +65,20 @@ contrôle déterministe.
 > 404 agent inconnu). Endpoint `GET /v1/vulnerabilities` (tenant‑scopé) ajouté.
 > **25/25 tests verts** au total.
 >
+> ✅ **Boucle de notification réglementaire** : service Python `apps/regtimer`
+> expose le métier `reg_timer` (CRA art. 14 / NIS2 art. 23 / DORA art. 19 /
+> RGPD art. 33‑34, échéances citées EUR‑Lex) — **source unique**, non dupliquée
+> dans l'API. Profil réglementaire du tenant dans `tenant_profile` (sous RLS,
+> jamais sur la table racine) ; rôles **déclarés**, jamais déduits. Endpoint
+> `GET /v1/incidents/:id/notification` (tenant‑scopé, hors tenant → 404) qui
+> calcule le dossier depuis l'incident + le profil. L'adaptateur Wazuh marque
+> `personal_data` depuis les groupes de conformité (RGPD/PCI/HIPAA). Indispo du
+> service → 503 (pas d'échec silencieux). **10 nouveaux tests** (6 service Python
+> réel + 3 e2e : régimes depuis profil, isolation 404, profil non déclaré ;
+> +1 adaptateur). Contrat OpenAPI enrichi (schéma `NotificationDossier`).
+>
 > Reste : observabilité OTel, images signées, portail Next.js, déploiement
-> Helm/GitOps, enrôlement d'agent (remplit la table `agent`).
+> Helm/GitOps, enrôlement d'agent (remplit les tables `agent`/`tenant_profile`).
 | **2 — Cœur SOC** | Vulns (priorisation composite), SOC/SOAR (autonomie graduée), incidents + notification réglementaire, rapports, passerelle IA + **harnais d'éval** | 10 000 constats priorisés < 5 min ; 10 playbooks ; notification auto testée ; éval IA ≥ seuils |
 | **3 — Échelle & découverte** | Agent compagnon Go (découverte réseau), durabilité (Temporal/NATS), multi‑cellules, DR testé | Découverte 3 passes ; RPO/RTO rejoués |
 | **4 — Commercialisation** | Facturation (catalogue, usage, Stripe/**CinetPay**/mobile money, grand livre), self‑service tenant, portail client | Première facture émise ; onboarding client autonome |

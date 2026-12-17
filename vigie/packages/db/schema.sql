@@ -34,6 +34,22 @@ CREATE TABLE tenant (
 );
 -- tenant n'est pas soumis à la RLS tenant (table racine) ; accès réservé aux rôles admin.
 
+-- ------------------------------------------------- profil réglementaire tenant
+-- Indicateurs de RÔLE réglementaire du tenant (fabricant, entité essentielle/
+-- importante NIS2, entité financière DORA). Ce sont des ENTRÉES déclarées par
+-- l'analyste/l'organisation, pas des faits déduits (cf. content/reg_timer.py :
+-- « les indicateurs de rôle sont fournis par l'analyste »). Table tenant-scopée
+-- (1 ligne par tenant) SOUS RLS : le profil se lit fail-closed, jamais depuis la
+-- table racine `tenant`. Absence de ligne => aucun rôle déclaré (sous-déclaration
+-- signalée par l'API, pas comblée par défaut).
+CREATE TABLE tenant_profile (
+  tenant_id           uuid PRIMARY KEY REFERENCES tenant(id) ON DELETE CASCADE,
+  is_manufacturer     boolean NOT NULL DEFAULT false,   -- CRA art. 14
+  is_essential_entity boolean NOT NULL DEFAULT false,   -- NIS2 art. 23
+  is_financial_entity boolean NOT NULL DEFAULT false,   -- DORA art. 19
+  updated_at          timestamptz NOT NULL DEFAULT now()
+);
+
 -- Macro : ajoute tenant_id + RLS "lecture/écriture limitées au tenant courant".
 -- (répété explicitement par table pour rester lisible et auditable)
 
@@ -93,6 +109,7 @@ CREATE TABLE incident (
   aware_at      timestamptz,
   ack_due       timestamptz,                  -- SLA prise en charge (§10)
   personal_data boolean NOT NULL DEFAULT false,
+  high_risk     boolean NOT NULL DEFAULT false, -- RGPD art. 34 (risque élevé, déclaré analyste)
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, ref)
 );
@@ -127,7 +144,7 @@ GRANT SELECT ON agent TO vigie_app;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

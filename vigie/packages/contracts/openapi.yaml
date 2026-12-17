@@ -68,6 +68,45 @@ components:
         severity: { type: string, enum: [S1, S2, S3, S4] }
         status:   { type: string, enum: [open, triage, contained, eradicated, closed] }
         ack_due:  { type: string, format: date-time }
+        personal_data: { type: boolean }
+        high_risk:     { type: boolean, description: RGPD art. 34 (risque élevé, déclaré) }
+    RegulatoryStep:
+      type: object
+      description: Étape datée d'un régime (alerte précoce 24 h, notification 72 h, rapport final).
+      properties:
+        step:        { type: string, example: notification }
+        description: { type: string }
+        deadline:    { type: [string, 'null'], format: date-time }
+        status:
+          type: object
+          properties:
+            state: { type: string, enum: [upcoming, due_soon, overdue, conditional] }
+            remaining_h: { type: number }
+            note:  { type: string }
+    RegulatoryRegime:
+      type: object
+      properties:
+        id:        { type: string, example: NIS2_art23 }
+        label:     { type: string }
+        ref:       { type: string, format: uri, description: ELI du texte officiel (EUR-Lex) }
+        recipients:{ type: string }
+        steps:     { type: array, items: { $ref: '#/components/schemas/RegulatoryStep' } }
+        required_content: { type: array, items: { type: string } }
+    NotificationDossier:
+      type: object
+      description: >
+        Dossier de notification réglementaire calculé par le service reg_timer
+        (source unique citée EUR-Lex). Calcul d'échéances, NON un avis juridique ;
+        les indicateurs de rôle proviennent du profil déclaré du tenant.
+      properties:
+        incident_ref: { type: string }
+        aware_at:     { type: string, format: date-time }
+        assessed_at:  { type: string, format: date-time }
+        severity:     { type: string, enum: [S1, S2, S3, S4] }
+        applicable_count: { type: integer }
+        regimes:      { type: array, items: { $ref: '#/components/schemas/RegulatoryRegime' } }
+        profile_declared: { type: boolean, description: false => profil réglementaire du tenant non déclaré (sous-déclaration possible) }
+        disclaimer:   { type: string }
     Page:
       type: object
       properties:
@@ -131,5 +170,8 @@ paths:
       summary: Dossier de notification réglementaire (CRA/NIS2/DORA/RGPD)
       parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses:
-        '200': { description: OK }
+        '200':
+          description: Dossier calculé (échéances + contenu requis cités)
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/NotificationDossier' } }
         '404': { $ref: '#/components/responses/Problem' }

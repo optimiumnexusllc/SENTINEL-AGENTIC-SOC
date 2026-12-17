@@ -36,5 +36,12 @@ describe('normalize (adaptateur Wazuh)', () => {
     expect(f.agentId).toBeNull();
     expect(f.kind).toBe('incident');
     expect(f.severity).toBe('S4');
+    expect(f.personalData).toBe(false);
+  });
+
+  it('marque les données personnelles depuis un groupe de conformité (RGPD)', () => {
+    const f = normalize({ agent: { id: 'a1' }, rule: { level: LEVEL_CRITICAL, groups: ['gdpr', 'authentication_failures'] } });
+    expect(f.kind).toBe('incident');
+    expect(f.personalData).toBe(true);
   });
 });

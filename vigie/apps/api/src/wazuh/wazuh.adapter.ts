@@ -18,6 +18,15 @@ export interface NormalizedFinding {
   severity: Severity;
   ref: string;
   description: string | null;
+  personalData: boolean;
+}
+
+// Groupes de conformité Wazuh signalant des données personnelles (déclenche le
+// volet RGPD du calcul de notification). Wazuh étiquette ses règles par cadre.
+const PERSONAL_DATA_GROUPS = new Set(['gdpr', 'pci_dss', 'hipaa']);
+
+function touchesPersonalData(alert: WazuhAlert): boolean {
+  return (alert.rule?.groups ?? []).some((g) => PERSONAL_DATA_GROUPS.has(g));
 }
 
 const LEVEL_S1 = 12;
@@ -49,5 +58,6 @@ export function normalize(alert: WazuhAlert): NormalizedFinding {
     severity: severityFromLevel(level),
     ref: `WZ-${agentId ?? 'na'}-${alert.rule?.id ?? 'x'}-${Date.now()}`,
     description: alert.rule?.description ?? null,
+    personalData: touchesPersonalData(alert),
   };
 }
