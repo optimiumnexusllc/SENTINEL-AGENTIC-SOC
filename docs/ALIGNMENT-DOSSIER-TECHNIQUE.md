@@ -29,7 +29,7 @@ bash ‑n, shellcheck, audits), précisément pour rester chirurgical.
 |---|---|---|---|
 | 7 | **Score de priorité composite** `P=100×(0,35E+0,25S+0,20C+0,20X)` | 🟢 | Implémenté et testé (`priority_score`, `SLA_DAYS`) ; C/X dépendent de l'inventaire d'actifs (différé) |
 | 7 | Enrichissement KEV/EPSS/CVE/ATT&CK, cycle, VEX | ✅ | Déjà présent (Trivy, EPSS FIRST, Ansvar, VEX CycloneDX) |
-| 7 | « correctif non confirmé » sans version sourcée | 🟡 | Marqueur VEX présent ; à propager dans la fiche console |
+| 7 | « correctif non confirmé » sans version sourcée | 🔴 | Dépend d'une **version corrigée sourcée** (provenance avis éditeur) que SENTINEL ne trace pas encore ; poser le marqueur sans cette donnée firerait sur tout (bruit). À brancher avec l'enrichissement d'avis éditeur (différé). |
 | 9 | SOC : détection, triage, SOAR, playbooks, chasse, YARA, CTI | ✅ | Console complète + intel abuse.ch |
 | 9 | Matrice d'autonomie (défauts par type d'action) | 🟡 | SOAR + approbation présents ; **défauts exacts du §9 à encoder** (prochaine passe) |
 | 10 | Incidents : dossier, cycle, notification RGPD/NIS2/DORA | ✅ | `reg_timer` (CRA/NIS2/RGPD/DORA) + cases |
