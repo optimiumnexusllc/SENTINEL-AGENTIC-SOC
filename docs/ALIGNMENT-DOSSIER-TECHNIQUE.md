@@ -34,7 +34,7 @@ bash ‑n, shellcheck, audits), précisément pour rester chirurgical.
 | 9 | Matrice d'autonomie (défauts par type d'action) | 🟡 | SOAR + approbation présents ; **défauts exacts du §9 à encoder** (prochaine passe) |
 | 10 | Incidents : dossier, cycle, notification RGPD/NIS2/DORA | ✅ | `reg_timer` (CRA/NIS2/RGPD/DORA) + cases |
 | 10 | Bandes SLA S1/S2/S3/S4 (15 min / 30 min / 4 h / 1 j) | 🟡 | **Défauts SLA à aligner** (prochaine passe) |
-| 16 | Politique de divulgation + `security.txt` | 🟢 | `SECURITY.md` ajouté ; `security.txt` à servir via nginx (prochaine passe) |
+| 16 | Politique de divulgation + `security.txt` | 🟢 | `SECURITY.md` ajouté ; `security.txt` (RFC 9116) servi par nginx à `/.well-known/security.txt` |
 | 16 | Posture plateforme (audits, CSP, CI) | ✅ | 5 passes d'audit indépendantes, aucun Critique/Élevé |
 | 15 | API REST `/v1`, erreurs **RFC 9457**, Idempotency‑Key | 🟡 | OpenAPI documenté ; **format `problem+json` et Idempotency‑Key à implémenter** (prochaine passe) |
 | 15 | 404‑not‑403 cross‑tenant | ✅ | Déjà le comportement (rapports, cases) |
@@ -64,7 +64,7 @@ empiler ici dénaturerait le produit ; ils relèvent d'une V2 microservices.
 Dans l'ordre de ROI, chacune vérifiée et poussée séparément :
 
 1. **Bandes SLA incidents** (§10) + **matrice d'autonomie SOAR** (§9) : encoder les défauts exacts du dossier comme configuration.
-2. **`security.txt`** servi par nginx (§16) pointant vers `SECURITY.md`.
+2. ~~**`security.txt`** servi par nginx (§16) pointant vers `SECURITY.md`.~~ ✅ **Fait** (v4.38.0).
 3. **Erreurs API `application/problem+json` (RFC 9457)** + en‑tête **Idempotency‑Key** sur les mutations (§15).
 4. **Fiche « correctif non confirmé »** propagée à la console (§7), et branchement de `priority_score` dès qu'un actif porte criticité/exposition.
 5. **Renommage « validation automatisée de l'exposition » N0‑N2** dans le module pentest (§8).

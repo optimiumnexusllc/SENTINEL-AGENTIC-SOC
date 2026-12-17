@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.37.0"
+readonly SENTINEL_VERSION="4.38.0"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -1365,6 +1365,14 @@ server {
     location ^~ /sentinel-assets/ { alias ${BRAND_DIR}/public/; expires 7d; add_header Cache-Control "public"; }
     location ^~ /ui/favicons/ { root ${BRAND_DIR}/web; try_files \$uri @osd; expires 7d; }
     location = /favicon.ico  { alias ${BRAND_DIR}/public/favicon.ico; }
+    location = /.well-known/security.txt {
+        default_type "text/plain; charset=utf-8";
+        return 200 "Contact: mailto:contact@optimiumnexus.com
+Expires: 2027-12-31T23:59:59Z
+Preferred-Languages: fr, en
+Policy: https://github.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC/blob/main/SECURITY.md
+";
+    }
 
     # --- Copilot IA
     location = /copilot { return 301 /copilot/; }

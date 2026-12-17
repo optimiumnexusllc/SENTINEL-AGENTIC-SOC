@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.37.0-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.0-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -270,6 +270,8 @@ Côté exécution, la plateforme applique le moindre privilège (services dédi�
 | [`docs/COMPLIANCE-GAP-ANALYSIS.md`](docs/COMPLIANCE-GAP-ANALYSIS.md) | Gap-analysis NIS2 art.21 (score de couverture) |
 | [`docs/TECH-DEBT.md`](docs/TECH-DEBT.md) | Registre de dette technique priorisé |
 | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) | Spec OpenAPI de l'API console (+ guide 42Crunch) |
+| [`docs/ALIGNMENT-DOSSIER-TECHNIQUE.md`](docs/ALIGNMENT-DOSSIER-TECHNIQUE.md) | Alignement sur le dossier technique « SOC as a Service » + feuille de route |
+| [`SECURITY.md`](SECURITY.md) | Politique de divulgation coordonnée |
 | [`docs/adr/0001-single-artifact-installer.md`](docs/adr/0001-single-artifact-installer.md) | ADR — installateur mono-artefact |
 | [`docs/REGULATORY-OBLIGATIONS.md`](docs/REGULATORY-OBLIGATIONS.md) | Obligations de notification CRA/NIS2 (texte officiel cité) |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
