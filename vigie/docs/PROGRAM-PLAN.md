@@ -1,0 +1,54 @@
+# Vigie — Plan de programme
+
+Objectif : **un vrai SOC‑as‑a‑Service enterprise, multi‑clients**, le plus
+complet, le plus automatisé et le mieux enterprise‑grade possible — construit
+par **phases à critères de sortie mesurables**, pas d'un bloc.
+
+## Principe directeur
+
+Évoluer par *strangler*, pas réécrire à l'aveugle : **réutiliser les actifs
+métier prouvés** de SENTINEL (`packages/content/`) et bâtir autour un **socle
+enterprise** (multi‑tenant dur, identité, résilience, observabilité, conformité
+automatisée). « L'IA propose, le code vérifie » : toute autonomie passe un
+contrôle déterministe.
+
+## Ce que « enterprise‑grade » exige (définition de fait)
+
+| Pilier | Exigence concrète | Preuve de sortie |
+|---|---|---|
+| Isolation multi‑tenant | PostgreSQL **RLS** + cellules Wazuh dédiées | Test role×route×tenant : 0 fuite inter‑tenant |
+| Identité | SSO SAML/OIDC, **MFA**, SCIM, RBAC fin, audit inviolable, bris‑de‑glace | Connexion SSO + MFA réelle ; journal signé |
+| Résilience | HA (pas de SPOF), RPO/RTO définis **et testés** | Bascule + restauration rejouées |
+| Supply‑chain | Images signées, **SBOM**, SAST/SCA/DAST en CI, secrets en coffre | Build reproductible, 0 secret en clair |
+| Observabilité | Traces/métriques/logs corrélés (OTel), SLO/SLA | Dashboard p95, alerting actif |
+| Conformité | Preuves **NIS2/DORA/CRA/RGPD** générées en continu | Rapport d'écart + `reg_timer` branchés |
+| Exploitation | Astreinte 24/7, runbooks, escalade | Ne **jamais** vendre « pleinement autonome » sans on‑call |
+
+> **Enterprise‑grade n'est pas que du logiciel (~50 %).** Il faut aussi :
+> certifications (ISO 27001 / SOC 2 ; **HDS** si données de santé), juridique
+> (DPA, résidence des données), et — marché francophone / Afrique de l'Ouest —
+> **résidence locale, mobile money (CinetPay) et résilience hors‑ligne**.
+
+## Phases et critères de sortie
+
+| Phase | Contenu | Critère de sortie |
+|---|---|---|
+| **0 — Fondations** (ici) | Plan, architecture, contrats (API/DB/authz), kit Claude Code, portage métier | Les contrats compilent/valident ; le kit garde‑fou fonctionne |
+| **1 — Socle enterprise (MVP)** | K8s+GitOps+IaC, API NestJS, PostgreSQL+RLS, Keycloak (SSO/MFA), adaptateur Wazuh, observabilité OTel, CI (SAST/SCA/DAST, images signées) | Un tenant créé via SSO voit **ses** données uniquement ; déploiement GitOps reproductible |
+| **2 — Cœur SOC** | Vulns (priorisation composite), SOC/SOAR (autonomie graduée), incidents + notification réglementaire, rapports, passerelle IA + **harnais d'éval** | 10 000 constats priorisés < 5 min ; 10 playbooks ; notification auto testée ; éval IA ≥ seuils |
+| **3 — Échelle & découverte** | Agent compagnon Go (découverte réseau), durabilité (Temporal/NATS), multi‑cellules, DR testé | Découverte 3 passes ; RPO/RTO rejoués |
+| **4 — Commercialisation** | Facturation (catalogue, usage, Stripe/**CinetPay**/mobile money, grand livre), self‑service tenant, portail client | Première facture émise ; onboarding client autonome |
+| **5 — Certification** | ISO 27001 / SOC 2, pentest externe, HDS si requis | Audit externe passé |
+
+## Rôles / organisation (hors code, mais bloquant)
+
+- **Build** : plateforme (K8s/API), détection/contenu, IA, front.
+- **Run** : SRE + analystes SOC N1‑N3 en astreinte 24/7.
+- **Gouvernance** : RSSI, DPO, juridique (DPA/résidence).
+
+## Automatisation du *build* lui‑même
+
+Le kit `.claude/` (hooks + sous‑agents + skills) garde‑foue la construction IA :
+tout changement passe `guard-write` (chemins protégés), `guard-bash` (commandes
+interdites), `verify-stop` (tests/lint/contrats avant de clore). C'est le levier
+« le plus automatisé » appliqué à la fabrique, pas seulement au produit.

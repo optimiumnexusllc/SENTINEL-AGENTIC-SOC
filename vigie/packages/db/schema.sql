@@ -1,0 +1,142 @@
+-- Vigie — schéma PostgreSQL 17, isolation multi-tenant par Row-Level Security.
+-- Contrat (phase 0). L'API pose le tenant courant par transaction :
+--     SET LOCAL app.tenant = '<uuid>';
+-- et se connecte avec un rôle NON super-utilisateur et NON BYPASSRLS.
+-- Toute table "tenant" porte tenant_id + une politique RLS. Les identifiants
+-- sont des UUID (v7 recommandé, générés applicativement ou via extension).
+
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;   -- gen_random_uuid() (fallback v4)
+-- CREATE EXTENSION IF NOT EXISTS vector;  -- pgvector (recherche sémantique, phase 2)
+
+-- Rôle applicatif soumis à la RLS (jamais le propriétaire des tables).
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vigie_app') THEN
+    CREATE ROLE vigie_app NOLOGIN;
+  END IF;
+END $$;
+
+-- Helper : tenant courant (échoue si non positionné -> fail-closed).
+CREATE OR REPLACE FUNCTION app_tenant() RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('app.tenant', true), '')::uuid
+$$;
+
+-- ---------------------------------------------------------------- tenants
+CREATE TABLE tenant (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug        text NOT NULL UNIQUE CHECK (slug ~ '^[a-z][a-z0-9-]{1,30}$'),
+  name        text NOT NULL,
+  cell_mode   text NOT NULL DEFAULT 'shared' CHECK (cell_mode IN ('shared','dedicated')),
+  status      text NOT NULL DEFAULT 'active'  CHECK (status IN ('active','suspended','closed')),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+-- tenant n'est pas soumis à la RLS tenant (table racine) ; accès réservé aux rôles admin.
+
+-- Macro : ajoute tenant_id + RLS "lecture/écriture limitées au tenant courant".
+-- (répété explicitement par table pour rester lisible et auditable)
+
+-- ---------------------------------------------------------------- users
+CREATE TABLE app_user (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  subject     text NOT NULL,                 -- sub OIDC (Keycloak)
+  email       text NOT NULL,
+  roles       text[] NOT NULL DEFAULT '{}',  -- cf. packages/authz/MODEL.md
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, subject)
+);
+
+-- ---------------------------------------------------------------- assets
+CREATE TABLE asset (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id    uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  hostname     text,
+  ip           inet,
+  -- métadonnées exigées par le score composite §7 (C et X) :
+  criticality  text NOT NULL DEFAULT 'moyenne'
+               CHECK (criticality IN ('faible','moyenne','haute','vitale')),
+  exposure     text NOT NULL DEFAULT 'interne-etendu'
+               CHECK (exposure IN ('internet','interne-etendu','segment-isole','local')),
+  active       boolean NOT NULL DEFAULT true,
+  first_seen   timestamptz NOT NULL DEFAULT now(),
+  last_seen    timestamptz
+);
+
+-- ---------------------------------------------------------------- vulnerabilities
+CREATE TABLE vulnerability (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  asset_id      uuid REFERENCES asset(id) ON DELETE SET NULL,
+  cve           text,
+  cvss          numeric(3,1),
+  epss          numeric(4,3),
+  kev           boolean NOT NULL DEFAULT false,
+  fixed_version text,                         -- NULL => "correctif non confirmé" (§7)
+  score         int,                          -- priority_score() -> 0..100
+  band          text CHECK (band IN ('P1','P2','P3','P4')),
+  sla_due       timestamptz,
+  state         text NOT NULL DEFAULT 'open'
+                CHECK (state IN ('open','in_progress','mitigated','resolved','accepted')),
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------- incidents
+CREATE TABLE incident (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  ref           text NOT NULL,
+  severity      text NOT NULL CHECK (severity IN ('S1','S2','S3','S4')),
+  status        text NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open','triage','contained','eradicated','closed')),
+  aware_at      timestamptz,
+  ack_due       timestamptz,                  -- SLA prise en charge (§10)
+  personal_data boolean NOT NULL DEFAULT false,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, ref)
+);
+
+-- ---------------------------------------------------------------- audit log (append-only)
+CREATE TABLE audit_log (
+  id          bigserial PRIMARY KEY,
+  tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  actor       text NOT NULL,
+  action      text NOT NULL,
+  target      text,
+  detail      jsonb NOT NULL DEFAULT '{}',
+  at          timestamptz NOT NULL DEFAULT now()
+);
+
+-- ====================================================== RLS (fail-closed)
+-- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),
+-- politique = égalité au tenant courant. app_tenant() renvoie NULL si non posé
+-- => aucune ligne visible (fail-closed).
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log']
+  LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format($p$CREATE POLICY tenant_isolation ON %I
+                      USING (tenant_id = app_tenant())
+                      WITH CHECK (tenant_id = app_tenant())$p$, t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO vigie_app', t);
+  END LOOP;
+END $$;
+
+-- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
+REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
+
+-- Index tenant-first (chaque requête filtre par tenant).
+CREATE INDEX ON asset (tenant_id, active);
+CREATE INDEX ON vulnerability (tenant_id, band, state);
+CREATE INDEX ON incident (tenant_id, status);
+CREATE INDEX ON audit_log (tenant_id, at DESC);
+
+COMMIT;
+
+-- Test d'isolation (à exécuter en CI, phase 1) :
+--   SET LOCAL app.tenant = '<A>';  INSERT ... ;  -- OK
+--   SET LOCAL app.tenant = '<B>';  SELECT * FROM asset;  -- 0 ligne de A

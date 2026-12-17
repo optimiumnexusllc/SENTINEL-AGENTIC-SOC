@@ -10,6 +10,8 @@ SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque �
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
+
+🏢 **Édition enterprise (en construction)** : [`vigie/`](vigie/) — SOC‑as‑a‑Service multi‑clients (microservices, PostgreSQL + RLS, SSO/Keycloak, Kubernetes), bâtie par phases et réutilisant le métier de SENTINEL. Feuille de route : [`vigie/docs/PROGRAM-PLAN.md`](vigie/docs/PROGRAM-PLAN.md).
 [![Wazuh](https://img.shields.io/badge/Wazuh-4.14-7C3AED?style=flat-square)](https://wazuh.com)
 [![Python](https://img.shields.io/badge/Python-stdlib%20only-22D3EE?style=flat-square)](#)
 [![White-label](https://img.shields.io/badge/white--label-complet-7C3AED?style=flat-square)](#)
