@@ -49,8 +49,15 @@ contrôle déterministe.
 > liste scopée, **404‑hors‑tenant (pas 403)**, identité, 401 `problem+json`.
 > Compilation TypeScript stricte + patterns enforcés.
 >
-> Reste : Keycloak (SSO/MFA, RS256+JWKS en remplacement de HS256), adaptateur
-> Wazuh, observabilité OTel, images signées, portail Next.js.
+> ✅ **Identité OIDC (Keycloak)** : la garde vérifie les jetons par **RS256 +
+> JWKS** (signature + issuer + audience + expiration), tenant issu du claim
+> vérifié. Config Keycloak livrée (`infra/keycloak/` : realm `vigie` avec
+> rôles, **MFA TOTP**, mapper `tenant`, audience `vigie-api`, compose). **6
+> tests e2e** prouvent accept/rejet (clé hors JWKS, issuer, audience, expiré,
+> absent) avec un JWKS local — sans Keycloak vivant.
+>
+> Reste : adaptateur Wazuh, observabilité OTel, images signées, portail Next.js,
+> déploiement Helm/GitOps.
 | **2 — Cœur SOC** | Vulns (priorisation composite), SOC/SOAR (autonomie graduée), incidents + notification réglementaire, rapports, passerelle IA + **harnais d'éval** | 10 000 constats priorisés < 5 min ; 10 playbooks ; notification auto testée ; éval IA ≥ seuils |
 | **3 — Échelle & découverte** | Agent compagnon Go (découverte réseau), durabilité (Temporal/NATS), multi‑cellules, DR testé | Découverte 3 passes ; RPO/RTO rejoués |
 | **4 — Commercialisation** | Facturation (catalogue, usage, Stripe/**CinetPay**/mobile money, grand livre), self‑service tenant, portail client | Première facture émise ; onboarding client autonome |
