@@ -49,3 +49,16 @@ jobs:
           node-version: '20'
       - name: Syntaxe des hooks d'automatisation
         run: for h in vigie/.claude/hooks/*.mjs; do node --check "$h"; done
+
+      - name: API — installation (lockfile)
+        run: npm --prefix vigie/apps/api ci
+
+      - name: API — compilation stricte + e2e (isolation RLS, RFC 9457)
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGDATABASE: vigie
+          PGADMINUSER: postgres
+          PGADMINPASSWORD: postgres
+          AUTH_JWT_SECRET: ci-secret
+        run: npm --prefix vigie/apps/api run verify

@@ -40,8 +40,17 @@ contrôle déterministe.
 > (RLS forcée, fail-closed, journal append-only) + `packages/db/test_rls.sql`
 > (5 contrôles : fail-closed, isolation lecture, WITH CHECK écriture, retour
 > tenant, append-only) exécuté en CI contre un service PostgreSQL 16
-> (`.github/workflows/ci-vigie.yml`). Reste : API NestJS depuis l'OpenAPI,
-> Keycloak (SSO/MFA) + middleware `app.tenant`, adaptateur Wazuh, images signées.
+> (`.github/workflows/ci-vigie.yml`).
+>
+> ✅ **API NestJS (tranche verticale)** : `apps/api` — garde JWT (tenant issu du
+> jeton vérifié, jamais du corps), DB scopée par tenant (`SET LOCAL app.tenant`
+> par transaction → RLS active), filtre d'erreurs **RFC 9457**, routes
+> `/v1/me` et `/v1/assets`. **4 tests e2e verts** contre PostgreSQL réel :
+> liste scopée, **404‑hors‑tenant (pas 403)**, identité, 401 `problem+json`.
+> Compilation TypeScript stricte + patterns enforcés.
+>
+> Reste : Keycloak (SSO/MFA, RS256+JWKS en remplacement de HS256), adaptateur
+> Wazuh, observabilité OTel, images signées, portail Next.js.
 | **2 — Cœur SOC** | Vulns (priorisation composite), SOC/SOAR (autonomie graduée), incidents + notification réglementaire, rapports, passerelle IA + **harnais d'éval** | 10 000 constats priorisés < 5 min ; 10 playbooks ; notification auto testée ; éval IA ≥ seuils |
 | **3 — Échelle & découverte** | Agent compagnon Go (découverte réseau), durabilité (Temporal/NATS), multi‑cellules, DR testé | Découverte 3 passes ; RPO/RTO rejoués |
 | **4 — Commercialisation** | Facturation (catalogue, usage, Stripe/**CinetPay**/mobile money, grand livre), self‑service tenant, portail client | Première facture émise ; onboarding client autonome |
