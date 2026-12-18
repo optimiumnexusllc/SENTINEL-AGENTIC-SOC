@@ -1,0 +1,23 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vigie-api
+  labels:
+    app.kubernetes.io/part-of: vigie
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vigie-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vigie-regtimer
+  labels:
+    app.kubernetes.io/part-of: vigie
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vigie-regtimer

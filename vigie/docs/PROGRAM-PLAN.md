@@ -99,8 +99,20 @@ contrôle déterministe.
 > 400 mal typé). **41/41 tests verts**. Contrat OpenAPI enrichi (Agent,
 > TenantProfile, routes /admin/*).
 >
-> Reste : logs OTel (bridge du logger), images signées, portail Next.js,
-> déploiement Helm/GitOps.
+> ✅ **Déploiement Kustomize + GitOps (ArgoCD)** : `vigie/deploy` — base durcie
+> (API + regtimer : non-root uid 10001, `readOnlyRootFilesystem`, `cap drop ALL`,
+> `seccomp RuntimeDefault`, requests/limits), sondes `/healthz` (liveness) et
+> `/readyz` (readiness testant la base), PDB, et **NetworkPolicy** (regtimer
+> joignable uniquement depuis l'API, refus d'entrée par défaut). Overlay `prod`
+> (namespace PSA « restricted », tags, replicas) + `Application` ArgoCD
+> (auto-sync + self-heal). **Aucun secret dans le dépôt** (OpenBao). Côté code :
+> endpoints de santé **publics** via un marqueur `@Public()` honoré par la garde
+> (le reste de l'API reste protégé). **3 nouveaux tests** (healthz/readyz publics,
+> /v1 toujours 401 sans jeton) → **44/44 verts**. Validation : contrôle
+> structurel `deploy/validate_manifests.py` (cohérences croisées) **exécuté ici**,
+> + job CI `kustomize build | kubeconform -strict`.
+>
+> Reste : logs OTel (bridge du logger), images signées (cosign), portail Next.js.
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,

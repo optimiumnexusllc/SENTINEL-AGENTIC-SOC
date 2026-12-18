@@ -66,3 +66,23 @@ jobs:
           PGADMINPASSWORD: postgres
           AUTH_JWT_SECRET: ci-secret
         run: npm --prefix vigie/apps/api run verify
+
+  deploy-manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dépendances Python
+        run: pip install --quiet pyyaml
+      - name: Contrôle structurel (cohérences croisées)
+        run: python3 -I vigie/deploy/validate_manifests.py
+      - name: Installer kustomize + kubeconform
+        run: |
+          curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz" | tar xz -C /usr/local/bin kustomize
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz" | tar xz -C /usr/local/bin kubeconform
+      - name: Rendu Kustomize + validation de schéma Kubernetes
+        run: |
+          kustomize build vigie/deploy/kustomize/overlays/prod > /tmp/vigie-prod.yaml
+          kubeconform -strict -summary -schema-location default /tmp/vigie-prod.yaml

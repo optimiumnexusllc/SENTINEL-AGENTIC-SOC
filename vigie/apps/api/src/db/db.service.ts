@@ -15,6 +15,11 @@ export class DbService implements OnModuleDestroy {
     await this.pool.end();
   }
 
+  /** Sonde de disponibilité (readiness) : la base répond-elle ? Sans tenant. */
+  async ping(): Promise<void> {
+    await this.pool.query('SELECT 1');
+  }
+
   /**
    * Résout le tenant (et l'actif) d'un agent. C'est LA requête inter-tenant,
    * faite AVANT de connaître le tenant : la table `agent` n'a pas de RLS et

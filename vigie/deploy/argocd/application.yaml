@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vigie-prod
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: vigie
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/optimiumnexusllc/sentinel-agentic-soc.git
+    targetRevision: main
+    path: vigie/deploy/kustomize/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vigie-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false   # le namespace est géré par l'overlay (PSA restricted)
+      - ServerSideApply=true

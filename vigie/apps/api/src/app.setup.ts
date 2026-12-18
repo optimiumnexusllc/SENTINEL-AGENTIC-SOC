@@ -5,7 +5,8 @@ import { TenantSpanInterceptor } from './otel/tenant-span.interceptor';
 
 /** Configuration partagée entre le bootstrap réel (main.ts) et les tests e2e. */
 export function configureApp(app: INestApplication): INestApplication {
-  app.setGlobalPrefix('v1');
+  // Les sondes de santé restent à la racine (/healthz, /readyz), hors /v1.
+  app.setGlobalPrefix('v1', { exclude: ['healthz', 'readyz'] });
   app.useGlobalGuards(new AuthGuard());
   app.useGlobalInterceptors(new TenantSpanInterceptor());
   app.useGlobalFilters(new ProblemFilter());

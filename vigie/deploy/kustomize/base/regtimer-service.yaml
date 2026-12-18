@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: vigie-regtimer
+  labels:
+    app.kubernetes.io/name: vigie-regtimer
+    app.kubernetes.io/component: regtimer
+    app.kubernetes.io/part-of: vigie
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: vigie-regtimer
+  ports:
+    - name: http
+      port: 8099
+      targetPort: http

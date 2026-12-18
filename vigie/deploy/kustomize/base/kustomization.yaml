@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Base commune : API + service regtimer, durcis (non-root, RO rootfs, caps
+# drop), sondes, PDB et isolation réseau. Les overlays fixent le namespace, les
+# replicas et les tags d'image. Aucun Secret ici (OpenBao, hors dépôt).
+resources:
+  - serviceaccount.yaml
+  - config.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - regtimer-deployment.yaml
+  - regtimer-service.yaml
+  - networkpolicy.yaml
+  - pdb.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false

@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vigie-config
+  labels:
+    app.kubernetes.io/part-of: vigie
+# Configuration NON secrète uniquement. Les secrets (PGPASSWORD…) proviennent du
+# Secret `vigie-api-secrets`, provisionné hors dépôt par OpenBao (CLAUDE.md §6).
+data:
+  PORT: "3000"
+  NODE_ENV: "production"
+  # Service interne regtimer (ClusterIP) — jamais exposé publiquement.
+  REGTIMER_URL: "http://vigie-regtimer:8099"
+  # Collecteur OTel (Tempo/Prometheus derrière) — à adapter par overlay.
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability:4318"
+  OTEL_SERVICE_NAME: "vigie-api"
+  # Connexion PostgreSQL : hôte/port/base/rôle non secrets ; le rôle est NON
+  # superutilisateur (la RLS serait sinon contournée).
+  PGHOST: "vigie-db.vigie-data"
+  PGPORT: "5432"
+  PGDATABASE: "vigie"
+  PGUSER: "vigie_app"
+  # Identité OIDC (émetteur/audience/JWKS) — public, non secret.
+  OIDC_ISSUER: "https://sso.example.com/realms/vigie"
+  OIDC_AUDIENCE: "vigie-api"
+  OIDC_TENANT_CLAIM: "tenant"

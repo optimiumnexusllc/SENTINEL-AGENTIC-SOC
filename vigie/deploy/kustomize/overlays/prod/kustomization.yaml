@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: vigie-prod
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+# Tags d'image épinglés pour la prod (idéalement un digest @sha256 une fois
+# l'image signée/attestée — voir la brique « images signées »).
+images:
+  - name: ghcr.io/optimiumnexusllc/vigie-api
+    newTag: 0.1.0
+  - name: ghcr.io/optimiumnexusllc/vigie-regtimer
+    newTag: 0.1.0
+
+replicas:
+  - name: vigie-api
+    count: 3
+  - name: vigie-regtimer
+    count: 2

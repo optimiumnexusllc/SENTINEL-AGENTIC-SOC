@@ -8,6 +8,7 @@ import { IncidentsController } from './incidents/incidents.controller';
 import { IncidentsService } from './incidents/incidents.service';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
+import { HealthController } from './health/health.controller';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -19,6 +20,7 @@ import { DbService } from './db/db.service';
     WazuhController,
     IncidentsController,
     AdminController,
+    HealthController,
   ],
   providers: [DbService, WazuhService, IncidentsService, RegTimerClient, AdminService],
 })
