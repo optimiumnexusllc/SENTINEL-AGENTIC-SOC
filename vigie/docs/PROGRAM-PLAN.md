@@ -87,8 +87,20 @@ contrôle déterministe.
 > mémoire : attributs posés, non-divulgation, robustesse sans span/sans auth,
 > construction du SDK). **34/34 tests verts** au total.
 >
+> ✅ **API d'administration (self-service)** : `apps/api/src/admin` — remplit
+> les tables jusque-là « seedables » en SQL seulement. `POST /v1/admin/agents`
+> enrôle un agent (idempotent sur agent_id ; **409** si l'agent_id est détenu
+> par un autre tenant — pas de revendication inter-tenant, imposée par le code
+> car `agent` est hors RLS) ; l'actif lié est **validé sous RLS**. `PUT
+> /v1/admin/profile` déclare le rôle réglementaire (`tenant_id = app_tenant()`,
+> jamais depuis le corps). Tout gardé par le rôle `admin` (403 sinon), tenant
+> depuis l'identité. **7 nouveaux tests** (enrôlement+liste, idempotence, 409
+> inter-tenant, 400 actif d'un autre tenant, 403 hors-rôle, profil + isolation,
+> 400 mal typé). **41/41 tests verts**. Contrat OpenAPI enrichi (Agent,
+> TenantProfile, routes /admin/*).
+>
 > Reste : logs OTel (bridge du logger), images signées, portail Next.js,
-> déploiement Helm/GitOps, enrôlement d'agent (remplit `agent`/`tenant_profile`).
+> déploiement Helm/GitOps.
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,

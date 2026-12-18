@@ -135,7 +135,10 @@ CREATE TABLE agent (
   asset_id    uuid REFERENCES asset(id) ON DELETE SET NULL,
   enrolled_at timestamptz NOT NULL DEFAULT now()
 );
-GRANT SELECT ON agent TO vigie_app;
+-- Lecture (résolution de tenant) + écriture (enrôlement). Table HORS RLS :
+-- l'isolation tenant à l'écriture est imposée PAR LE CODE (on n'enrôle jamais un
+-- agent_id déjà détenu par un autre tenant -> 409), jamais par une politique.
+GRANT SELECT, INSERT, UPDATE ON agent TO vigie_app;
 
 -- ====================================================== RLS (fail-closed)
 -- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),

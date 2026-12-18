@@ -107,6 +107,21 @@ components:
         regimes:      { type: array, items: { $ref: '#/components/schemas/RegulatoryRegime' } }
         profile_declared: { type: boolean, description: false => profil réglementaire du tenant non déclaré (sous-déclaration possible) }
         disclaimer:   { type: string }
+    Agent:
+      type: object
+      properties:
+        agent_id:    { type: string }
+        asset_id:    { type: [string, 'null'], format: uuid }
+        enrolled_at: { type: string, format: date-time }
+        status:      { type: string, enum: [created, updated], description: présent sur enrôlement }
+    TenantProfile:
+      type: object
+      description: Rôle réglementaire DÉCLARÉ du tenant (entrée analyste, non déduite).
+      properties:
+        is_manufacturer:     { type: boolean, description: CRA art. 14 }
+        is_essential_entity: { type: boolean, description: NIS2 art. 23 }
+        is_financial_entity: { type: boolean, description: DORA art. 19 }
+        declared:            { type: boolean, description: false => aucun profil enregistré (valeurs par défaut) }
     Page:
       type: object
       properties:
@@ -175,3 +190,54 @@ paths:
           content:
             application/json: { schema: { $ref: '#/components/schemas/NotificationDossier' } }
         '404': { $ref: '#/components/responses/Problem' }
+  /admin/agents:
+    get:
+      summary: Lister les agents enrôlés du tenant (rôle admin)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Agent' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      summary: Enrôler un agent pour le tenant (rôle admin ; tenant depuis l'identité)
+      description: >
+        Idempotent sur agent_id : ré-enrôler le même agent met à jour son actif.
+        Un agent_id déjà détenu par un autre tenant renvoie 409 (pas de
+        revendication inter-tenant).
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent_id]
+              properties:
+                agent_id: { type: string }
+                asset_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '201': { description: Enrôlé, content: { application/json: { schema: { $ref: '#/components/schemas/Agent' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/profile:
+    get:
+      summary: Lire le profil réglementaire déclaré du tenant (rôle admin)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TenantProfile' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+    put:
+      summary: Déclarer/mettre à jour le profil réglementaire (rôle admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_manufacturer, is_essential_entity, is_financial_entity]
+              properties:
+                is_manufacturer: { type: boolean }
+                is_essential_entity: { type: boolean }
+                is_financial_entity: { type: boolean }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TenantProfile' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }

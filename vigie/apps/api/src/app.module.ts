@@ -6,6 +6,8 @@ import { WazuhController } from './wazuh/wazuh.controller';
 import { WazuhService } from './wazuh/wazuh.service';
 import { IncidentsController } from './incidents/incidents.controller';
 import { IncidentsService } from './incidents/incidents.service';
+import { AdminController } from './admin/admin.controller';
+import { AdminService } from './admin/admin.service';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -16,7 +18,8 @@ import { DbService } from './db/db.service';
     VulnerabilitiesController,
     WazuhController,
     IncidentsController,
+    AdminController,
   ],
-  providers: [DbService, WazuhService, IncidentsService, RegTimerClient],
+  providers: [DbService, WazuhService, IncidentsService, RegTimerClient, AdminService],
 })
 export class AppModule {}

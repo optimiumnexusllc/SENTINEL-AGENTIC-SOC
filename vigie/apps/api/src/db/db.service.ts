@@ -30,6 +30,38 @@ export class DbService implements OnModuleDestroy {
     return { tenant: r.rows[0].tenant_id, assetId: r.rows[0].asset_id };
   }
 
+  /**
+   * Enrôle (ou ré-enrôle) un agent pour UN tenant donné. `agent` étant hors RLS,
+   * l'isolation est imposée ici : l'upsert ne met à jour la ligne QUE si elle
+   * appartient déjà au même tenant (`WHERE agent.tenant_id = EXCLUDED.tenant_id`).
+   * Un agent_id déjà détenu par un autre tenant => 0 ligne => 'conflict' (409) :
+   * un tenant ne peut pas revendiquer l'agent d'un autre.
+   * `(xmax = 0)` distingue l'insertion (created) de la mise à jour (updated).
+   */
+  async enrollAgent(
+    tenantId: string,
+    agentId: string,
+    assetId: string | null,
+  ): Promise<{ status: 'created' | 'updated' | 'conflict'; assetId: string | null }> {
+    const r = await this.pool.query<{ inserted: boolean; asset_id: string | null }>(
+      `INSERT INTO agent (agent_id, tenant_id, asset_id) VALUES ($1, $2, $3)
+       ON CONFLICT (agent_id) DO UPDATE SET asset_id = EXCLUDED.asset_id
+         WHERE agent.tenant_id = EXCLUDED.tenant_id
+       RETURNING (xmax = 0) AS inserted, asset_id`,
+      [agentId, tenantId, assetId],
+    );
+    if (r.rows.length === 0) return { status: 'conflict', assetId: null };
+    return { status: r.rows[0].inserted ? 'created' : 'updated', assetId: r.rows[0].asset_id };
+  }
+
+  async listAgents(tenantId: string): Promise<{ agent_id: string; asset_id: string | null; enrolled_at: Date }[]> {
+    const r = await this.pool.query<{ agent_id: string; asset_id: string | null; enrolled_at: Date }>(
+      'SELECT agent_id, asset_id, enrolled_at FROM agent WHERE tenant_id = $1 ORDER BY enrolled_at DESC',
+      [tenantId],
+    );
+    return r.rows;
+  }
+
   async withTenant<T>(tenantId: string, fn: (c: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
