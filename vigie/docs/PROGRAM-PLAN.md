@@ -176,7 +176,17 @@ contrôle déterministe.
 >
 > **Portail feature-complet** pour les écrans prévus : vulnérabilités, incidents
 > + dossier de notification, administration — le tout sous session OIDC.
-> Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
+>
+> ✅ **Politique d'admission Sigstore (Kyverno)** : `deploy/policy/kyverno`
+> `ClusterPolicy` `verifyImages` en mode **Enforce** — un pod de `vigie-prod` ne
+> démarre que si ses images `ghcr.io/optimiumnexusllc/vigie-*` sont **signées**
+> (cosign keyless, issuer GitHub Actions, identité = workflow de release, Rekor) ;
+> `mutateDigest` réécrit le tag en digest, `required` refuse l'absence de
+> signature. `Application` ArgoCD dédiée. Validation : `validate_policy.py`
+> (structurel) exécuté ici + CI `kubeconform` contre le schéma CRD Kyverno.
+>
+> **Socle phase 1 complet** : la chaîne est contrainte de bout en bout — seules
+> des images signées par le pipeline s'exécutent en production.
 > Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via

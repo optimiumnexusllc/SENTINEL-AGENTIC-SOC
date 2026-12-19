@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Politiques d'admission (cluster-scoped), synchronisées séparément de l'app.
+resources:
+  - verify-images.yaml

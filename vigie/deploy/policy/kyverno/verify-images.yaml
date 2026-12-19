@@ -1,0 +1,41 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: vigie-verify-images
+  annotations:
+    policies.kyverno.io/title: Vérifier la signature des images Vigie
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/description: >-
+      Refuse l'admission des pods du namespace vigie-prod dont les images Vigie
+      ne sont pas signées (cosign keyless) par le workflow de release de ce
+      dépôt. Rend contraignants cosign + l'épinglage par digest (exigence CRA :
+      intégrité de la chaîne d'approvisionnement).
+spec:
+  validationFailureAction: Enforce
+  background: false
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: images-vigie-signees-keyless
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - vigie-prod
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/optimiumnexusllc/vigie-*"
+          # Réécrit le tag en digest immuable après vérification.
+          mutateDigest: true
+          required: true
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    # Identité OIDC du workflow de release (signature keyless).
+                    subject: "https://github.com/optimiumnexusllc/sentinel-agentic-soc/.github/workflows/release-vigie.yml@refs/tags/vigie-v*"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
