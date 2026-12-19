@@ -9,3 +9,49 @@ export interface Vulnerability {
   sla_due: string | null;
   status: string;
 }
+
+export interface Incident {
+  id: string;
+  ref: string;
+  severity: string;
+  status: string;
+  aware_at: string | null;
+  created_at: string;
+  personal_data: boolean;
+  high_risk: boolean;
+}
+
+export type DeadlineState = 'upcoming' | 'due_soon' | 'overdue' | 'conditional';
+
+export interface RegulatoryStepStatus {
+  state: DeadlineState;
+  remaining_h?: number;
+  note: string;
+}
+
+export interface RegulatoryStep {
+  step: string;
+  description: string;
+  deadline: string | null;
+  status: RegulatoryStepStatus;
+}
+
+export interface RegulatoryRegime {
+  id: string;
+  label: string;
+  ref: string;
+  recipients: string;
+  steps: RegulatoryStep[];
+  required_content: string[];
+}
+
+export interface NotificationDossier {
+  incident_ref: string;
+  aware_at: string;
+  assessed_at: string;
+  severity: string | null;
+  applicable_count: number;
+  regimes: RegulatoryRegime[];
+  profile_declared: boolean;
+  disclaimer: string;
+}

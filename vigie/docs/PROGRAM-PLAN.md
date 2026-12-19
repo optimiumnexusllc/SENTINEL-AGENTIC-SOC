@@ -154,8 +154,19 @@ contrôle déterministe.
 > portail **22**), `tsc` strict + `next build` OK. Variables câblées côté k8s
 > (config + `AUTH_SECRET` via OpenBao).
 >
-> Reste (portail) : écrans incidents + dossier de notification, administration
-> agents/profil.
+> ✅ **Portail — incidents + dossier de notification** : `/incidents` (table
+> accessible, lien vers le dossier) et `/incidents/[id]/notification` (vue
+> conformité réutilisant `/v1/incidents/:id/notification`). `NotificationDossierView`
+> rend chaque régime (CRA/NIS2/DORA/RGPD) avec ses étapes datées, l'état
+> d'échéance (badge : en retard/imminent/à venir/conditionnel, sens porté par le
+> texte), le contenu requis et le disclaimer ; avertissement `role=alert` si le
+> profil n'est pas déclaré. 404 (hors tenant/absent) → `notFound()`. Client API
+> étendu (`listIncidents`, `getNotification` → null sur 404). **11 nouveaux
+> tests** (total portail **33**), `tsc` strict + `next build` OK (routes
+> `/incidents`, `/incidents/[id]/notification`).
+>
+> Reste (portail) : administration agents/profil (écrans d'enrôlement et
+> déclaration du profil réglementaire).
 > Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via

@@ -87,6 +87,39 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
+.muted {
+  color: var(--muted);
+}
+
+.banner {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+}
+.banner-warn {
+  border-color: var(--tone-warning);
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1rem;
+}
+.meta dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+.meta dd {
+  margin: 0;
+}
+
+.regime {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  margin-top: 1rem;
+}
+
 .badge {
   display: inline-block;
   padding: 0.125rem 0.5rem;

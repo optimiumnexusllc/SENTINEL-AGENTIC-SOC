@@ -1,8 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { authHeaders, isOk, listVulnerabilities, vulnerabilitiesPath } from '@/lib/api';
+import {
+  authHeaders,
+  getNotification,
+  isOk,
+  listIncidents,
+  listVulnerabilities,
+  notificationPath,
+  vulnerabilitiesPath,
+} from '@/lib/api';
 
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
 const SAMPLE_SCORE = 90;
 
 describe('client API', () => {
@@ -40,5 +49,28 @@ describe('client API', () => {
   it('lève sur réponse non 2xx (pas d’échec silencieux)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_FORBIDDEN, json: async () => ({}) }));
     await expect(listVulnerabilities('jeton')).rejects.toThrow('403');
+  });
+
+  it('construit le chemin de notification (id encodé)', () => {
+    expect(notificationPath('abc 1')).toBe('/v1/incidents/abc%201/notification');
+  });
+
+  it('liste les incidents avec le jeton', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => [{ id: 'i1' }] });
+    vi.stubGlobal('fetch', fetchMock);
+    const items = await listIncidents('jeton');
+    expect(items).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/incidents');
+  });
+
+  it('renvoie null quand la notification est 404 (hors tenant ou absente)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_NOT_FOUND, json: async () => ({}) }));
+    expect(await getNotification('jeton', 'i1')).toBeNull();
+  });
+
+  it('renvoie le dossier quand présent', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => ({ incident_ref: 'WZ-1', regimes: [] }) }));
+    const d = await getNotification('jeton', 'i1');
+    expect(d?.incident_ref).toBe('WZ-1');
   });
 });
