@@ -187,6 +187,18 @@ contrôle déterministe.
 >
 > **Socle phase 1 complet** : la chaîne est contrainte de bout en bout — seules
 > des images signées par le pipeline s'exécutent en production.
+
+## Phase 2 — en cours
+
+> ✅ **Intégration end-to-end** : test de **parcours analyste complet**
+> (`apps/api/test/journey.e2e-spec.ts`) à travers l'API + PostgreSQL + regtimer
+> RÉELS — l'admin déclare le profil et enrôle un agent, une alerte Wazuh est
+> ingérée, puis l'incident, le **dossier de notification** (CRA+NIS2+RGPD) et la
+> vulnérabilité **priorisée** sont relus. Prouve que toutes les briques
+> fonctionnent ensemble ; exécuté en CI (service Postgres + python3). Stack
+> **docker-compose** « entreprise-en-boîte » (`deploy/compose` : Postgres+RLS+seed,
+> Keycloak realm importé, regtimer, API, portail) pour dev/démo, validée
+> structurellement (`validate_compose.py`).
 > Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via

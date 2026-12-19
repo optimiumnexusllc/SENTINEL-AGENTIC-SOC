@@ -1,0 +1,95 @@
+# Vigie « entreprise-en-boîte » : toute la plateforme en local (dev/démo).
+# Depuis ce dossier :  docker compose up --build
+# Puis : portail http://localhost:3000 · API http://localhost:8080 · Keycloak :8081
+name: vigie
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: vigie
+    volumes:
+      # Rôle -> schéma (+ RLS) -> seed, exécutés par ordre alphabétique.
+      - ./init/00-role.sql:/docker-entrypoint-initdb.d/00-role.sql:ro
+      - ../../packages/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./init/02-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vigie"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    volumes:
+      - ../../infra/keycloak/realm-vigie.json:/opt/keycloak/data/import/realm-vigie.json:ro
+    ports:
+      - "8081:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  regtimer:
+    build:
+      context: ../..
+      dockerfile: apps/regtimer/Dockerfile
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8099/healthz').status==200 else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: vigie_app
+      PGPASSWORD: vigie
+      PGDATABASE: vigie
+      OIDC_ISSUER: http://keycloak:8080/realms/vigie
+      OIDC_AUDIENCE: vigie-api
+      OIDC_TENANT_CLAIM: tenant
+      REGTIMER_URL: http://regtimer:8099
+      OTEL_SDK_DISABLED: "true"
+      PORT: "3000"
+    ports:
+      - "8080:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/healthz',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      regtimer:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  portal:
+    build:
+      context: ../..
+      dockerfile: apps/portal/Dockerfile
+    environment:
+      VIGIE_API_URL: http://api:3000
+      AUTH_KEYCLOAK_ISSUER: http://localhost:8081/realms/vigie
+      AUTH_KEYCLOAK_ID: vigie-portal
+      AUTH_TRUST_HOST: "true"
+      AUTH_SECRET: dev-only-change-me
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
