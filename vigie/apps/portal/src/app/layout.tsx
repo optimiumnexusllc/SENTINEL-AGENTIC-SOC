@@ -18,7 +18,8 @@ export default function RootLayout({ children }: { children: ReactNode }): React
         <header className="app-header">
           <strong>Vigie</strong>
           <nav aria-label="Navigation principale">
-            <a href="/vulnerabilities">Vulnérabilités</a> <a href="/incidents">Incidents</a>
+            <a href="/vulnerabilities">Vulnérabilités</a> <a href="/incidents">Incidents</a>{' '}
+            <a href="/admin">Administration</a>
           </nav>
           <span className="header-spacer" />
           <AuthStatus />

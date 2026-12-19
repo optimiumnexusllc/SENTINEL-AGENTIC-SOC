@@ -45,6 +45,19 @@ export interface RegulatoryRegime {
   required_content: string[];
 }
 
+export interface TenantProfile {
+  is_manufacturer: boolean;
+  is_essential_entity: boolean;
+  is_financial_entity: boolean;
+  declared: boolean;
+}
+
+export interface Agent {
+  agent_id: string;
+  asset_id: string | null;
+  enrolled_at: string;
+}
+
 export interface NotificationDossier {
   incident_ref: string;
   aware_at: string;

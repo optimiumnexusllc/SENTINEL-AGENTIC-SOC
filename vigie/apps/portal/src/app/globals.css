@@ -120,6 +120,34 @@ body {
   margin-top: 1rem;
 }
 
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0 0 1.5rem;
+}
+.stack label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.stack input[type='text'],
+.stack input:not([type]) {
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--bg);
+  color: var(--fg);
+  min-width: 18rem;
+}
+.stack button {
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
 .badge {
   display: inline-block;
   padding: 0.125rem 0.5rem;

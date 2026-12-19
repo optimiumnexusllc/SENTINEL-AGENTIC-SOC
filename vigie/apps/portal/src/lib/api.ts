@@ -1,5 +1,5 @@
 import type { Band } from './priority';
-import type { Incident, NotificationDossier, Vulnerability } from './types';
+import type { Agent, Incident, NotificationDossier, TenantProfile, Vulnerability } from './types';
 
 // Client de l'API Vigie (appels côté SERVEUR uniquement). Le tenant n'apparaît
 // JAMAIS dans l'URL ni les en-têtes : il est porté par le jeton d'accès. Toute
@@ -8,7 +8,25 @@ import type { Incident, NotificationDossier, Vulnerability } from './types';
 const DEFAULT_API_URL = 'http://vigie-api';
 const HTTP_OK_MIN = 200;
 const HTTP_OK_MAX = 300;
+const HTTP_BAD_REQUEST = 400;
+const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
+const HTTP_CONFLICT = 409;
+
+// Résultat des mutations admin : les erreurs ATTENDUES (droit, conflit, saisie)
+// sont renvoyées comme données pour affichage, pas levées (seul l'inattendu lève).
+export type MutationReason = 'forbidden' | 'conflict' | 'bad_request' | 'error';
+export type EnrollResult =
+  | { ok: true; status: string; agent_id: string; asset_id: string | null }
+  | { ok: false; reason: MutationReason };
+export type ProfileResult = { ok: true; profile: TenantProfile } | { ok: false; reason: MutationReason };
+
+function reasonForStatus(status: number): MutationReason {
+  if (status === HTTP_FORBIDDEN) return 'forbidden';
+  if (status === HTTP_CONFLICT) return 'conflict';
+  if (status === HTTP_BAD_REQUEST) return 'bad_request';
+  return 'error';
+}
 
 export function apiBase(): string {
   return process.env.VIGIE_API_URL ?? DEFAULT_API_URL;
@@ -55,4 +73,51 @@ export async function getNotification(token: string, incidentId: string): Promis
   if (res.status === HTTP_NOT_FOUND) return null; // incident absent ou hors tenant
   if (!isOk(res.status)) throw new Error(`API notification a répondu ${res.status}`);
   return (await res.json()) as NotificationDossier;
+}
+
+// ---- Administration (rôle admin) ----
+
+export async function getProfile(token: string): Promise<TenantProfile> {
+  const res = await fetch(`${apiBase()}/v1/admin/profile`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API profil a répondu ${res.status}`);
+  return (await res.json()) as TenantProfile;
+}
+
+export async function listAgents(token: string): Promise<Agent[]> {
+  const res = await fetch(`${apiBase()}/v1/admin/agents`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API agents a répondu ${res.status}`);
+  return (await res.json()) as Agent[];
+}
+
+export async function setProfile(
+  token: string,
+  flags: { is_manufacturer: boolean; is_essential_entity: boolean; is_financial_entity: boolean },
+): Promise<ProfileResult> {
+  const res = await fetch(`${apiBase()}/v1/admin/profile`, {
+    method: 'PUT',
+    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify(flags),
+    cache: 'no-store',
+  });
+  if (res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX) {
+    return { ok: true, profile: (await res.json()) as TenantProfile };
+  }
+  return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+export async function enrollAgent(
+  token: string,
+  input: { agentId: string; assetId: string | null },
+): Promise<EnrollResult> {
+  const res = await fetch(`${apiBase()}/v1/admin/agents`, {
+    method: 'POST',
+    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agent_id: input.agentId, asset_id: input.assetId }),
+    cache: 'no-store',
+  });
+  if (res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX) {
+    const body = (await res.json()) as { status: string; agent_id: string; asset_id: string | null };
+    return { ok: true, status: body.status, agent_id: body.agent_id, asset_id: body.asset_id };
+  }
+  return { ok: false, reason: reasonForStatus(res.status) };
 }

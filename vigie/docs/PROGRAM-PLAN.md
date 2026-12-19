@@ -165,8 +165,18 @@ contrôle déterministe.
 > tests** (total portail **33**), `tsc` strict + `next build` OK (routes
 > `/incidents`, `/incidents/[id]/notification`).
 >
-> Reste (portail) : administration agents/profil (écrans d'enrôlement et
-> déclaration du profil réglementaire).
+> ✅ **Portail — administration** : `/admin` (server actions, 100 % serveur).
+> Déclaration du **profil réglementaire** (fabricant/entité essentielle/entité
+> financière) — **ferme la boucle** « profil non déclaré » du dossier de
+> notification — et **enrôlement d'agents** (identifiant + actif optionnel).
+> Erreurs attendues mappées et affichées (403 rôle, 409 agent d'un autre tenant,
+> 400 saisie/actif inconnu) ; non-admin signalé (`role=alert`), jamais masqué.
+> Parsing des formulaires en fonctions pures testées. **9 nouveaux tests** (total
+> portail **42**), `tsc` strict + `next build` OK (route `/admin`).
+>
+> **Portail feature-complet** pour les écrans prévus : vulnérabilités, incidents
+> + dossier de notification, administration — le tout sous session OIDC.
+> Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 > Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
