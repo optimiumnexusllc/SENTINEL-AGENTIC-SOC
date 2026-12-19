@@ -21,3 +21,15 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: vigie-regtimer
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vigie-portal
+  labels:
+    app.kubernetes.io/part-of: vigie
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vigie-portal

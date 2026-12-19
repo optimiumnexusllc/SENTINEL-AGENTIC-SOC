@@ -87,11 +87,25 @@ jobs:
           kustomize build vigie/deploy/kustomize/overlays/prod > /tmp/vigie-prod.yaml
           kubeconform -strict -summary -schema-location default /tmp/vigie-prod.yaml
 
+  portal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Portail — installation (lockfile)
+        run: npm --prefix vigie/apps/portal ci
+      - name: Portail — typecheck strict + tests (vitest)
+        run: npm --prefix vigie/apps/portal run verify
+      - name: Portail — build Next.js
+        run: npm --prefix vigie/apps/portal run build
+
   images-build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        component: [api, regtimer]
+        component: [api, regtimer, portal]
     steps:
       - uses: actions/checkout@v4
       - name: Build de l'image (sans push) — valide le Dockerfile

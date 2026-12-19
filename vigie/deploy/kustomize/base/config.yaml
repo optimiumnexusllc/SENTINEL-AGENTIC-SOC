@@ -9,6 +9,8 @@ metadata:
 data:
   PORT: "3000"
   NODE_ENV: "production"
+  # URL interne de l'API, consommée par le portail (SSR, côté serveur).
+  VIGIE_API_URL: "http://vigie-api"
   # Service interne regtimer (ClusterIP) — jamais exposé publiquement.
   REGTIMER_URL: "http://vigie-regtimer:8099"
   # Collecteur OTel (Tempo/Prometheus derrière) — à adapter par overlay.

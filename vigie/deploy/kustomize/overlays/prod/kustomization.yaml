@@ -14,9 +14,13 @@ images:
     newTag: 0.1.0
   - name: ghcr.io/optimiumnexusllc/vigie-regtimer
     newTag: 0.1.0
+  - name: ghcr.io/optimiumnexusllc/vigie-portal
+    newTag: 0.1.0
 
 replicas:
   - name: vigie-api
     count: 3
   - name: vigie-regtimer
+    count: 2
+  - name: vigie-portal
     count: 2

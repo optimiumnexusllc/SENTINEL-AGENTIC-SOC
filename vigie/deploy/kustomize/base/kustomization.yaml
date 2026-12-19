@@ -11,6 +11,8 @@ resources:
   - api-service.yaml
   - regtimer-deployment.yaml
   - regtimer-service.yaml
+  - portal-deployment.yaml
+  - portal-service.yaml
   - networkpolicy.yaml
   - pdb.yaml
 

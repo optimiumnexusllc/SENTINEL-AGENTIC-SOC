@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        component: [api, regtimer]
+        component: [api, regtimer, portal]
     steps:
       - uses: actions/checkout@v4
 

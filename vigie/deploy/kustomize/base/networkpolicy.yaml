@@ -46,6 +46,30 @@ spec:
   policyTypes: ["Ingress"]
   ingress:
     - from:
+        # Le portail (SSR) appelle l'API ; et l'ingress pour un accès direct.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vigie-portal
+        - namespaceSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vigie-portal-ingress
+  labels:
+    app.kubernetes.io/part-of: vigie
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: vigie-portal
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
         - namespaceSelector:
             matchLabels:
               app.kubernetes.io/name: ingress-nginx

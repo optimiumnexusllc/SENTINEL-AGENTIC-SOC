@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vigie-portal
+  labels:
+    app.kubernetes.io/name: vigie-portal
+    app.kubernetes.io/component: portal
+    app.kubernetes.io/part-of: vigie
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vigie-portal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vigie-portal
+        app.kubernetes.io/component: portal
+        app.kubernetes.io/part-of: vigie
+    spec:
+      serviceAccountName: vigie
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: portal
+          image: ghcr.io/optimiumnexusllc/vigie-portal:0.1.0
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: VIGIE_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: vigie-config
+                  key: VIGIE_API_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3

@@ -131,8 +131,21 @@ contrôle déterministe.
 > trace). **48/48 tests verts**. Observabilité traces+métriques+logs désormais
 > complète (exigence CLAUDE.md).
 >
-> Reste : portail Next.js (WCAG 2.1 AA), politique d'admission Sigstore
-> (Kyverno/policy-controller).
+> 🚧 **Portail Next.js — socle + verticale vulnérabilités** : `apps/portal`
+> (Next.js 15 App Router, TS strict, sortie `standalone`). Logique de priorité
+> pure (miroir des bandes §7), client API **côté serveur** (tenant jamais dans
+> l'URL, erreur non 2xx → exception), composants accessibles (table sémantique,
+> lien d'évitement, focus visible, sens porté par le texte, contrastes AA
+> clair/sombre). Page `/vulnerabilities` dynamique ; état « connexion requise »
+> honnête tant que l'OIDC n'est pas branché (aucune donnée factice). Image
+> conteneur non-root + Deployment/Service durcis, sondes, PDB, NetworkPolicy
+> (portail ↔ API). **15 tests vitest** (priorité, client API, formatage,
+> composants + a11y), `tsc` strict et `next build` vérifiés localement ; CI :
+> job `portal` (verify + build) et image dans `images-build`/release signé.
+>
+> Reste (portail) : authentification OIDC (next-auth/Keycloak), écrans incidents
+> + dossier de notification, administration agents/profil.
+> Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
