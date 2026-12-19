@@ -112,7 +112,18 @@ contrôle déterministe.
 > structurel `deploy/validate_manifests.py` (cohérences croisées) **exécuté ici**,
 > + job CI `kustomize build | kubeconform -strict`.
 >
-> Reste : logs OTel (bridge du logger), images signées (cosign), portail Next.js.
+> ✅ **Images conteneur + chaîne d'approvisionnement** : `Dockerfile` API
+> multi-étapes **non-root** (uid 10001, sans dépendances de dev au runtime),
+> `tsconfig.build.json` propre (sortie `dist/main.js`, tests exclus) — l'entrée
+> `node dist/main.js` **démarre et sert /healthz** (prouvé en smoke-run, sans
+> base). Pipeline `release-vigie.yml` : build+push GHCR, **signature keyless
+> cosign**, **provenance SLSA** et **SBOM CycloneDX** attestés par digest.
+> `docs/SUPPLY-CHAIN.md` (vérification cosign + épinglage par digest + politique
+> d'admission). CI : job `images-build` construit les deux images à chaque push
+> (valide les Dockerfiles). **44/44 tests verts**, build de prod vérifié.
+>
+> Reste : logs OTel (bridge du logger), portail Next.js (WCAG 2.1 AA), politique
+> d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,

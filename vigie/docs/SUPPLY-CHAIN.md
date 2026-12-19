@@ -1,0 +1,47 @@
+# Chaîne d'approvisionnement des images Vigie
+
+Les images `vigie-api` et `vigie-regtimer` sont construites, **signées** et
+**attestées** par le workflow `.github/workflows/release-vigie.yml` (déclenché
+par un tag `vigie-vX.Y.Z`). Objectif : une image déployée est vérifiable de bout
+en bout — qui l'a produite, à partir de quelle source, avec quel contenu.
+
+## Ce qui est produit par release
+
+- **Signature keyless** (cosign + Sigstore/Fulcio, OIDC GitHub) : aucune clé
+  privée à stocker ; l'identité du workflow est scellée dans la transparence.
+- **Provenance SLSA** (`actions/attest-build-provenance`) : lien vérifiable
+  entre l'image (par digest) et le commit/workflow qui l'a bâtie.
+- **SBOM CycloneDX** attesté et rattaché au digest : inventaire des composants
+  (utile au suivi de vulnérabilités et aux obligations CRA, annexe I).
+
+## Vérifier avant de déployer
+
+```bash
+IMAGE=ghcr.io/optimiumnexusllc/vigie-api
+DIGEST=sha256:...   # digest publié par le release
+
+# Signature émise par le workflow de CE dépôt (identité OIDC) :
+cosign verify "${IMAGE}@${DIGEST}" \
+  --certificate-identity-regexp '^https://github.com/optimiumnexusllc/sentinel-agentic-soc/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+# Provenance SLSA et SBOM :
+cosign verify-attestation --type slsaprovenance "${IMAGE}@${DIGEST}" --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/optimiumnexusllc/'
+cosign download sbom "${IMAGE}@${DIGEST}"
+```
+
+## Épinglage par digest (GitOps)
+
+Un tag est mutable ; un **digest** ne l'est pas. En production, l'overlay doit
+épingler chaque image par digest (et idéalement une politique d'admission —
+Kyverno/Sigstore policy-controller — qui **refuse** toute image non signée) :
+
+```yaml
+# vigie/deploy/kustomize/overlays/prod/kustomization.yaml
+images:
+  - name: ghcr.io/optimiumnexusllc/vigie-api
+    digest: sha256:<rempli par le release / un image-updater>
+```
+
+Tant qu'un digest signé n'est pas disponible, l'overlay épingle par tag `0.1.0`
+(voir le `kustomization.yaml`), et le job CI `deploy-manifests` valide le rendu.

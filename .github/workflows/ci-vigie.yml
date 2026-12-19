@@ -86,3 +86,17 @@ jobs:
         run: |
           kustomize build vigie/deploy/kustomize/overlays/prod > /tmp/vigie-prod.yaml
           kubeconform -strict -summary -schema-location default /tmp/vigie-prod.yaml
+
+  images-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        component: [api, regtimer]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build de l'image (sans push) — valide le Dockerfile
+        uses: docker/build-push-action@v6
+        with:
+          context: vigie
+          file: vigie/apps/${{ matrix.component }}/Dockerfile
+          push: false

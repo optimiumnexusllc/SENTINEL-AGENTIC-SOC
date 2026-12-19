@@ -1,0 +1,88 @@
+name: Release Vigie (images signées)
+
+# Construit, pousse et SIGNE les images (API + regtimer), avec SBOM et
+# provenance SLSA. Signature keyless (OIDC Sigstore/Fulcio) : aucune clé à gérer.
+# Déclenché par un tag vigie-vX.Y.Z (ou manuellement).
+on:
+  push:
+    tags: ['vigie-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (ex. 0.1.0)'
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write        # cosign keyless + attestations
+  attestations: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        component: [api, regtimer]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Métadonnées d'image (tags/labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/vigie-${{ matrix.component }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=ref,event=tag
+            type=sha
+
+      - name: Build + push (contexte vigie/)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: vigie
+          file: vigie/apps/${{ matrix.component }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
+
+      - name: Installer cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Signer l'image (keyless) par digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/vigie-${{ matrix.component }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Attestation de provenance SLSA (par digest)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/vigie-${{ matrix.component }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Générer le SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/vigie-${{ matrix.component }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.component }}.cdx.json
+
+      - name: Attester le SBOM (rattaché au digest)
+        uses: actions/attest-sbom@v2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/vigie-${{ matrix.component }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: sbom-${{ matrix.component }}.cdx.json
+          push-to-registry: true

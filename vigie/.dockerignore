@@ -1,0 +1,9 @@
+# Contexte de build minimal : jamais les dépendances installées, la sortie de
+# build, les tests, ni l'historique git.
+**/node_modules
+**/dist
+**/test
+**/*.spec.ts
+**/*.e2e-spec.ts
+.git
+**/.env*

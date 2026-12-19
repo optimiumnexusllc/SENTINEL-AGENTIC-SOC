@@ -4,7 +4,7 @@
   "private": true,
   "description": "Vigie — API SOC-as-a-Service (NestJS, tenant-isolated via PostgreSQL RLS)",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "test": "jest --runInBand",
     "verify": "tsc -p tsconfig.json --noEmit && jest --runInBand"
