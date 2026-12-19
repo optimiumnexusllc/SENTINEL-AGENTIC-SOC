@@ -58,6 +58,10 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
+.header-spacer {
+  flex: 1;
+}
+
 #contenu {
   padding: 1.5rem;
 }

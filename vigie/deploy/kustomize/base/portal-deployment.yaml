@@ -33,12 +33,19 @@ spec:
           ports:
             - name: http
               containerPort: 3000
+          envFrom:
+            # AUTH_SECRET (chiffrement de session Auth.js), fourni par OpenBao.
+            - secretRef:
+                name: vigie-portal-secrets
           env:
             - name: VIGIE_API_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: vigie-config
-                  key: VIGIE_API_URL
+              valueFrom: { configMapKeyRef: { name: vigie-config, key: VIGIE_API_URL } }
+            - name: AUTH_KEYCLOAK_ISSUER
+              valueFrom: { configMapKeyRef: { name: vigie-config, key: AUTH_KEYCLOAK_ISSUER } }
+            - name: AUTH_KEYCLOAK_ID
+              valueFrom: { configMapKeyRef: { name: vigie-config, key: AUTH_KEYCLOAK_ID } }
+            - name: AUTH_TRUST_HOST
+              valueFrom: { configMapKeyRef: { name: vigie-config, key: AUTH_TRUST_HOST } }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

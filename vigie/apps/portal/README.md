@@ -23,8 +23,22 @@ npm run verify    # tsc --noEmit + vitest (tests de composants et logique)
 npm run build     # build de production (standalone)
 ```
 
+## Authentification
+
+Auth.js (next-auth v5) + Keycloak, client **public (PKCE)** `vigie-portal` du
+realm `vigie`. Variables d'environnement :
+
+```
+AUTH_SECRET=...                 # chiffrement de session (SECRET — OpenBao)
+AUTH_KEYCLOAK_ID=vigie-portal
+AUTH_KEYCLOAK_ISSUER=https://sso.example.com/realms/vigie
+AUTH_TRUST_HOST=true            # derrière un ingress/reverse-proxy
+```
+
+Le jeton d'accès émis porte l'audience `vigie-api` et le claim `tenant` : il est
+transmis tel quel à l'API, qui le vérifie. Aucun secret client (PKCE).
+
 ## État
 
-Tranche livrée : socle + verticale **vulnérabilités** (logique de priorité,
-client API, table accessible), 15 tests. À suivre : authentification OIDC
-(next-auth/Keycloak), écrans incidents + dossier de notification, administration.
+Livré : socle + verticale **vulnérabilités** + **authentification OIDC**
+(22 tests). À suivre : écrans incidents + dossier de notification, administration.

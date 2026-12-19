@@ -11,6 +11,11 @@ data:
   NODE_ENV: "production"
   # URL interne de l'API, consommée par le portail (SSR, côté serveur).
   VIGIE_API_URL: "http://vigie-api"
+  # Auth.js / Keycloak pour le portail. Client PUBLIC (PKCE) : pas de secret
+  # client ; seul AUTH_SECRET (chiffrement de session) est un secret (OpenBao).
+  AUTH_KEYCLOAK_ISSUER: "https://sso.example.com/realms/vigie"
+  AUTH_KEYCLOAK_ID: "vigie-portal"
+  AUTH_TRUST_HOST: "true"
   # Service interne regtimer (ClusterIP) — jamais exposé publiquement.
   REGTIMER_URL: "http://vigie-regtimer:8099"
   # Collecteur OTel (Tempo/Prometheus derrière) — à adapter par overlay.

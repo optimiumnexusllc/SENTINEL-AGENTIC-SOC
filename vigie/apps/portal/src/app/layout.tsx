@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
+import { AuthStatus } from '@/components/AuthStatus';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -19,6 +20,8 @@ export default function RootLayout({ children }: { children: ReactNode }): React
           <nav aria-label="Navigation principale">
             <a href="/vulnerabilities">Vulnérabilités</a>
           </nav>
+          <span className="header-spacer" />
+          <AuthStatus />
         </header>
         <main id="contenu">{children}</main>
       </body>

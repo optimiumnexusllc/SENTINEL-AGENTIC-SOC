@@ -1,12 +1,8 @@
-import { cookies } from 'next/headers';
+import { auth } from '@/auth';
 
-// Lecture du jeton d'accès depuis la session (côté serveur). L'échange OIDC
-// complet (next-auth/Keycloak) est la BRIQUE SUIVANTE ; tant qu'il n'est pas
-// branché, aucun jeton n'est présent et les pages rendent un état « connexion
-// requise » — jamais de donnée factice (CLAUDE.md §3).
-const SESSION_TOKEN_COOKIE = 'vigie_access_token';
-
+// Jeton d'accès de la session Auth.js (côté serveur). Null si non connecté :
+// les pages rendent alors un état « connexion requise » (pas de donnée factice).
 export async function getAccessToken(): Promise<string | null> {
-  const store = await cookies();
-  return store.get(SESSION_TOKEN_COOKIE)?.value ?? null;
+  const session = await auth();
+  return session?.accessToken ?? null;
 }

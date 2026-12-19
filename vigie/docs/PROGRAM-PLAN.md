@@ -143,8 +143,19 @@ contrôle déterministe.
 > composants + a11y), `tsc` strict et `next build` vérifiés localement ; CI :
 > job `portal` (verify + build) et image dans `images-build`/release signé.
 >
-> Reste (portail) : authentification OIDC (next-auth/Keycloak), écrans incidents
-> + dossier de notification, administration agents/profil.
+> ✅ **Portail — authentification OIDC** : Auth.js (next-auth v5) + Keycloak,
+> client **public PKCE** (`vigie-portal`, aucun secret client à gérer ; seul
+> `AUTH_SECRET` est un secret). Logique en fonctions pures testées : fusion du
+> compte (jeton/échéance/tenant/rôles), détection d'expiration, **rafraîchissement
+> de jeton** (erreur jamais silencieuse) et exposition sur la session. Route
+> `/api/auth/[...nextauth]`, contrôle connexion/déconnexion (server actions),
+> `getAccessToken()` lit la session. Le jeton porte l'audience `vigie-api` et le
+> claim `tenant` → accepté tel quel par l'API. **7 nouveaux tests** (total
+> portail **22**), `tsc` strict + `next build` OK. Variables câblées côté k8s
+> (config + `AUTH_SECRET` via OpenBao).
+>
+> Reste (portail) : écrans incidents + dossier de notification, administration
+> agents/profil.
 > Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via

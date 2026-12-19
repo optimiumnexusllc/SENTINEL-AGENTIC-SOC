@@ -32,7 +32,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["https://*.vigie.example/*", "http://localhost:3001/*"],
+      "redirectUris": ["https://*.vigie.example/*", "http://localhost:3000/*", "http://localhost:3001/*"],
       "webOrigins": ["+"],
       "attributes": { "pkce.code.challenge.method": "S256" },
       "protocolMappers": [

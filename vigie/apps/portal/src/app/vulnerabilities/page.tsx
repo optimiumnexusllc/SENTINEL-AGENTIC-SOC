@@ -13,6 +13,9 @@ export default async function VulnerabilitiesPage(): Promise<ReactElement> {
       <section>
         <h1>Vulnérabilités</h1>
         <p role="status">Connexion requise pour afficher les vulnérabilités de votre organisation.</p>
+        <p>
+          <a href="/api/auth/signin?callbackUrl=/vulnerabilities">Se connecter</a>
+        </p>
       </section>
     );
   }
