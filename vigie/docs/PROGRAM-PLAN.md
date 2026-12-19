@@ -122,8 +122,17 @@ contrôle déterministe.
 > d'admission). CI : job `images-build` construit les deux images à chaque push
 > (valide les Dockerfiles). **44/44 tests verts**, build de prod vérifié.
 >
-> Reste : logs OTel (bridge du logger), portail Next.js (WCAG 2.1 AA), politique
-> d'admission Sigstore (Kyverno/policy-controller).
+> ✅ **Logs OTel (triade complète)** : `otel/otel-logger.ts` ponte le logger
+> NestJS vers les logs OpenTelemetry (exportés OTLP, **corrélés à la trace**
+> courante — trace_id attaché automatiquement) tout en gardant la sortie console.
+> Branché dans `main.ts` (`useLogger` + `bufferLogs`), bootstrap OTel étendu
+> (`logRecordProcessors`). **4 nouveaux tests** (exporteur de logs en mémoire :
+> corps + contexte Nest, mapping des sévérités, sérialisation, corrélation de
+> trace). **48/48 tests verts**. Observabilité traces+métriques+logs désormais
+> complète (exigence CLAUDE.md).
+>
+> Reste : portail Next.js (WCAG 2.1 AA), politique d'admission Sigstore
+> (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,

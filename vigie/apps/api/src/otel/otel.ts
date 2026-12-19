@@ -3,7 +3,9 @@ import { Resource } from '@opentelemetry/resources';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core';
@@ -35,6 +37,9 @@ export function buildOtelSdk(): NodeSDK {
       exporter: new OTLPMetricExporter(),
       exportIntervalMillis: METRIC_EXPORT_INTERVAL_MS,
     }),
+    // Logs applicatifs émis en OTLP, corrélés aux traces (le contexte de span
+    // actif est attaché automatiquement). Pont NestJS -> OTel : otel-logger.ts.
+    logRecordProcessors: [new BatchLogRecordProcessor(new OTLPLogExporter())],
     instrumentations: [
       new HttpInstrumentation(),
       new ExpressInstrumentation(),
