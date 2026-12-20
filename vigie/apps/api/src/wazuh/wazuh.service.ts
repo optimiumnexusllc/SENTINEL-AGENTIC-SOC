@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
+import { SoarService } from '../soar/soar.service';
 import { normalize, type WazuhAlert } from './wazuh.adapter';
 
 export interface IngestResult {
@@ -23,7 +24,10 @@ interface AssetCx {
  */
 @Injectable()
 export class WazuhService {
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly soar: SoarService,
+  ) {}
 
   async ingest(alert: WazuhAlert): Promise<IngestResult> {
     const finding = normalize(alert);
@@ -54,6 +58,19 @@ export class WazuhService {
            RETURNING id`,
           [agent.tenant, agent.assetId, finding.cve, finding.cvss, score, band, SLA_DAYS[band]],
         );
+        await this.soar.persistOnClient(c, agent.tenant, {
+          kind: 'vulnerability',
+          ref: finding.ref,
+          incidentId: null,
+          ctx: {
+            kind: 'vulnerability',
+            severity: finding.severity,
+            band,
+            personalData: finding.personalData,
+            ruleGroups: finding.ruleGroups,
+            agentId: finding.agentId,
+          },
+        });
         return { accepted: true, kind: 'vulnerability', id: r.rows[0].id, band };
       }
 
@@ -62,6 +79,18 @@ export class WazuhService {
          VALUES ($1, $2, $3, now(), $4) RETURNING id`,
         [agent.tenant, finding.ref, finding.severity, finding.personalData],
       );
+      await this.soar.persistOnClient(c, agent.tenant, {
+        kind: 'incident',
+        ref: finding.ref,
+        incidentId: r.rows[0].id,
+        ctx: {
+          kind: 'incident',
+          severity: finding.severity,
+          personalData: finding.personalData,
+          ruleGroups: finding.ruleGroups,
+          agentId: finding.agentId,
+        },
+      });
       return { accepted: true, kind: 'incident', id: r.rows[0].id };
     });
   }

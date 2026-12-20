@@ -19,6 +19,7 @@ export interface NormalizedFinding {
   ref: string;
   description: string | null;
   personalData: boolean;
+  ruleGroups: string[];
 }
 
 // Groupes de conformité Wazuh signalant des données personnelles (déclenche le
@@ -59,5 +60,6 @@ export function normalize(alert: WazuhAlert): NormalizedFinding {
     ref: `WZ-${agentId ?? 'na'}-${alert.rule?.id ?? 'x'}-${Date.now()}`,
     description: alert.rule?.description ?? null,
     personalData: touchesPersonalData(alert),
+    ruleGroups: alert.rule?.groups ?? [],
   };
 }

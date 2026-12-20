@@ -125,6 +125,38 @@ CREATE TABLE audit_log (
   at          timestamptz NOT NULL DEFAULT now()
 );
 
+-- ---------------------------------------------------------------- SOAR / playbooks
+-- Exécution gouvernée des playbooks de réponse : « l'IA propose, le code
+-- vérifie ». Un run est créé pour un constat ; chaque action porte une DÉCISION
+-- déterministe (auto / needs_approval / blocked) et un état (proposed ->
+-- approved|rejected). Rien ne s'exécute sans contrôle en amont ; les actions à
+-- effet exigent une approbation humaine (4-eyes). Tables tenant-scopées (RLS).
+CREATE TABLE playbook_run (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id    uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  playbook_id  text NOT NULL,
+  title        text NOT NULL,
+  finding_kind text NOT NULL CHECK (finding_kind IN ('incident','vulnerability')),
+  finding_ref  text NOT NULL,
+  incident_id  uuid REFERENCES incident(id) ON DELETE SET NULL,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE playbook_action (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  run_id        uuid NOT NULL REFERENCES playbook_run(id) ON DELETE CASCADE,
+  action_kind   text NOT NULL,
+  description   text NOT NULL,
+  risk          text NOT NULL CHECK (risk IN ('low','high')),
+  decision      text NOT NULL CHECK (decision IN ('auto','needs_approval','blocked')),
+  guard_reason  text,
+  state         text NOT NULL CHECK (state IN ('proposed','approved','rejected')),
+  decided_by    text,
+  decided_at    timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
 -- ---------------------------------------------------------------- agents
 -- Mapping agent -> tenant, renseigné à l'enrôlement. PAS de RLS : c'est la
 -- table qui DÉTERMINE le tenant d'une alerte entrante (lookup plateforme fait
@@ -147,7 +179,7 @@ GRANT SELECT, INSERT, UPDATE ON agent TO vigie_app;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
@@ -160,6 +192,8 @@ END $$;
 
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
+-- audit_log.id est un bigserial : le rôle applicatif doit pouvoir avancer la séquence.
+GRANT USAGE ON SEQUENCE audit_log_id_seq TO vigie_app;
 
 -- Index tenant-first (chaque requête filtre par tenant).
 CREATE INDEX ON asset (tenant_id, active);

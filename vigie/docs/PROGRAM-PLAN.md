@@ -199,6 +199,21 @@ contrôle déterministe.
 > **docker-compose** « entreprise-en-boîte » (`deploy/compose` : Postgres+RLS+seed,
 > Keycloak realm importé, regtimer, API, portail) pour dev/démo, validée
 > structurellement (`validate_compose.py`).
+
+> ✅ **Moteur SOAR / playbooks** : `apps/api/src/soar` — « l'IA propose, le code
+> vérifie ». À l'ingestion d'un constat, les playbooks applicables sont évalués
+> (moteur **pur** : rançongiciel, violation de données, vulnérabilité critique)
+> et chaque action reçoit une **décision déterministe** : `auto` (sans effet),
+> `needs_approval` (action à effet → **4-eyes**), ou `blocked` (garde échouée —
+> ex. confinement sans agent, action grave sur constat non grave). Runs + actions
+> persistés **sous RLS**, journal **audit append-only**. Endpoints `/v1/playbook-runs`
+> (+ approve/reject, rôle `responder`) : une action **bloquée ne peut jamais être
+> approuvée**, une action déjà décidée renvoie 409, hors tenant 404. **10 tests**
+> (5 moteur + 5 e2e : déclenchement à l'ingestion, 4-eyes, action bloquée, rôle,
+> isolation). Bug de concurrence pg (requêtes parallèles sur un client) **détecté
+> et corrigé** (sérialisation). **59 tests API verts.**
+>
+> La plateforme passe d'« observer » à « agir » — de façon gouvernée et auditée.
 > Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via

@@ -9,6 +9,8 @@ import { IncidentsService } from './incidents/incidents.service';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { HealthController } from './health/health.controller';
+import { SoarController } from './soar/soar.controller';
+import { SoarService } from './soar/soar.service';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -21,7 +23,8 @@ import { DbService } from './db/db.service';
     IncidentsController,
     AdminController,
     HealthController,
+    SoarController,
   ],
-  providers: [DbService, WazuhService, IncidentsService, RegTimerClient, AdminService],
+  providers: [DbService, WazuhService, IncidentsService, RegTimerClient, AdminService, SoarService],
 })
 export class AppModule {}

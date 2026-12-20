@@ -1,0 +1,117 @@
+// Moteur SOAR : évalue les playbooks applicables à un constat et attribue à
+// chaque action une DÉCISION déterministe. Principe du dossier « l'IA propose,
+// le code vérifie » : rien ne s'exécute sans contrôle en amont (guard). Toute
+// action à effet (risk 'high') exige une approbation humaine (4-eyes) ; une
+// action dont la garde échoue est BLOQUÉE (jamais exécutable). Pur et testable.
+
+export type FindingKind = 'incident' | 'vulnerability';
+export type Risk = 'low' | 'high';
+export type Decision = 'auto' | 'needs_approval' | 'blocked';
+
+export interface FindingContext {
+  kind: FindingKind;
+  severity: string; // S1..S4
+  band?: string; // P1..P4 (vulnérabilité)
+  personalData: boolean;
+  ruleGroups: string[];
+  agentId: string | null;
+}
+
+export interface GuardResult {
+  ok: boolean;
+  reason?: string;
+}
+
+interface ActionSpec {
+  kind: string;
+  description: string;
+  risk: Risk;
+  guard?: (ctx: FindingContext) => GuardResult;
+}
+
+interface PlaybookSpec {
+  id: string;
+  title: string;
+  trigger: (ctx: FindingContext) => boolean;
+  actions: ActionSpec[];
+}
+
+export interface EvaluatedAction {
+  kind: string;
+  description: string;
+  risk: Risk;
+  decision: Decision;
+  guardReason?: string;
+}
+
+export interface EvaluatedPlaybook {
+  id: string;
+  title: string;
+  actions: EvaluatedAction[];
+}
+
+const SEVERE = new Set(['S1', 'S2']);
+
+// Garde : le confinement exige un agent enrôlé (sinon l'action n'a pas de cible).
+function requireAgent(ctx: FindingContext): GuardResult {
+  return ctx.agentId
+    ? { ok: true }
+    : { ok: false, reason: 'agent non enrôlé : confinement impossible' };
+}
+
+// Garde : escalade/confinement réservés aux constats graves.
+function requireSevere(ctx: FindingContext): GuardResult {
+  return SEVERE.has(ctx.severity)
+    ? { ok: true }
+    : { ok: false, reason: 'constat non grave : action non justifiée' };
+}
+
+const CATALOG: PlaybookSpec[] = [
+  {
+    id: 'pb-ransomware',
+    title: 'Réponse rançongiciel / compromission grave',
+    trigger: (c) => c.kind === 'incident' && (c.ruleGroups.includes('ransomware') || c.severity === 'S1'),
+    actions: [
+      { kind: 'isolate_host', description: 'Isoler l’hôte du réseau', risk: 'high', guard: requireAgent },
+      { kind: 'disable_account', description: 'Désactiver le compte compromis', risk: 'high', guard: requireSevere },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
+    id: 'pb-data-breach',
+    title: 'Violation de données personnelles',
+    trigger: (c) => c.kind === 'incident' && c.personalData,
+    actions: [
+      { kind: 'open_ticket', description: 'Ouvrir un ticket de violation', risk: 'low' },
+      { kind: 'notify_dpo', description: 'Alerter le DPO', risk: 'low' },
+      { kind: 'start_regulatory_timer', description: 'Armer le minuteur de notification réglementaire', risk: 'low' },
+    ],
+  },
+  {
+    id: 'pb-critical-vuln',
+    title: 'Vulnérabilité critique',
+    trigger: (c) => c.kind === 'vulnerability' && c.band === 'P1',
+    actions: [
+      { kind: 'open_ticket', description: 'Ouvrir un ticket de remédiation', risk: 'low' },
+      { kind: 'schedule_patch', description: 'Planifier le correctif (SLA P1)', risk: 'low' },
+      { kind: 'escalate', description: 'Escalader au responsable sécurité', risk: 'high', guard: requireSevere },
+    ],
+  },
+];
+
+function decide(action: ActionSpec, ctx: FindingContext): EvaluatedAction {
+  const guard = action.guard ? action.guard(ctx) : { ok: true };
+  const base = { kind: action.kind, description: action.description, risk: action.risk };
+  if (!guard.ok) return { ...base, decision: 'blocked', guardReason: guard.reason };
+  return { ...base, decision: action.risk === 'high' ? 'needs_approval' : 'auto' };
+}
+
+/** Playbooks applicables au constat, chaque action portant sa décision. */
+export function evaluate(ctx: FindingContext): EvaluatedPlaybook[] {
+  return CATALOG.filter((pb) => pb.trigger(ctx)).map((pb) => ({
+    id: pb.id,
+    title: pb.title,
+    actions: pb.actions.map((a) => decide(a, ctx)),
+  }));
+}
