@@ -60,6 +60,23 @@ export interface Agent {
   enrolled_at: string;
 }
 
+export interface TenantSummary {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface TenantProvisioning {
+  idp: string;
+  realm: string;
+  tenant_claim: string;
+  note: string;
+}
+
+export interface CreatedTenant extends TenantSummary {
+  provisioning: TenantProvisioning;
+}
+
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
   vulnerabilities: { total: number; by_band: Record<string, number> };

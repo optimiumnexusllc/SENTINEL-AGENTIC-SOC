@@ -288,6 +288,18 @@ contrôle déterministe.
 > 400 slug invalide, 403 hors‑plateforme, liste) → **75 tests API**. Contrat
 > OpenAPI + RLS SQL (5 contrôles) verts. Dernier maillon multi‑clients du dossier.
 
+> ✅ **Onboarding tenant — écran portail** : route `/onboarding` (Next 15, App
+> Router, server action) pour les opérateurs **plateforme**. Formulaire (slug
+> validé en miroir du `CHECK` SQL, nom, profil réglementaire initial optionnel
+> via « déclarer maintenant »), bannière de succès affichant le **descripteur de
+> provisioning Keycloak** (realm `vigie`, attribut `tenant=<claim>`, rôle
+> `admin`), table des tenants provisionnés. Dégradation honnête : un 403
+> (rôle non‑plateforme) est signalé, jamais masqué — l'API reste la seule
+> autorité. Client API `createTenant`/`listTenants` (erreurs attendues renvoyées,
+> jamais levées ; `listTenants` lève sur non‑2xx). **+10 tests portail** (parseur
+> pur, client API, table) → **69 tests portail**. tsc strict + `next build` OK.
+> La boucle self‑service est désormais visible de bout en bout.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -1,6 +1,8 @@
 import type { Band } from './priority';
+import type { ProfileFlags } from './admin-form';
 import type {
   Agent,
+  CreatedTenant,
   DashboardSummary,
   Incident,
   NotificationDossier,
@@ -8,6 +10,7 @@ import type {
   PlaybookRun,
   PlaybookRunDetail,
   TenantProfile,
+  TenantSummary,
   Vulnerability,
 } from './types';
 
@@ -129,6 +132,32 @@ export async function setProfile(
   if (res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX) {
     return { ok: true, profile: (await res.json()) as TenantProfile };
   }
+  return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+// ---- Onboarding tenant (rôle plateforme) ----
+
+export type CreateTenantResult = { ok: true; tenant: CreatedTenant } | { ok: false; reason: MutationReason };
+
+export async function listTenants(token: string): Promise<TenantSummary[]> {
+  const res = await fetch(`${apiBase()}/v1/tenants`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API tenants a répondu ${res.status}`);
+  return (await res.json()) as TenantSummary[];
+}
+
+export async function createTenant(
+  token: string,
+  input: { slug: string; name: string; profile: ProfileFlags | null },
+): Promise<CreateTenantResult> {
+  const body: Record<string, unknown> = { slug: input.slug, name: input.name };
+  if (input.profile) body.profile = input.profile;
+  const res = await fetch(`${apiBase()}/v1/tenants`, {
+    method: 'POST',
+    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  });
+  if (isOk(res.status)) return { ok: true, tenant: (await res.json()) as CreatedTenant };
   return { ok: false, reason: reasonForStatus(res.status) };
 }
 
