@@ -4,15 +4,16 @@ import { auth } from '@/auth';
 import { getPlaybookRun } from '@/lib/api';
 import { canDecide, stateLabel } from '@/lib/soar';
 import { DecisionBadge } from '@/components/DecisionBadge';
+import { DecisionProvenance } from '@/components/DecisionProvenance';
 import { approveAction, rejectAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
 const RESPONDER = 'responder';
 const ACTION_MSG: Record<string, string> = {
-  ok: 'Décision enregistrée.',
+  ok: 'Décision enregistrée (idempotente : rejouer la même décision ne la réapplique pas).',
   forbidden: "Rôle « responder » requis pour décider.",
-  conflict: 'Action déjà décidée, ou bloquée (non approuvable).',
+  conflict: 'Décision contraire impossible : action déjà décidée dans l’autre sens, ou bloquée.',
   error: 'Action introuvable ou erreur serveur.',
   bad_request: 'Requête invalide.',
 };
@@ -72,6 +73,7 @@ export default async function PlaybookRunPage({
                 Bloqué : {a.guard_reason}
               </p>
             )}
+            <DecisionProvenance action={a} />
             {canApprove && canDecide(a) && (
               <div className="row">
                 <form action={approveAction}>

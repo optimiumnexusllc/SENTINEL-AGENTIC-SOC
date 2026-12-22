@@ -37,3 +37,21 @@ export function stateLabel(state: ActionState): string {
 export function canDecide(action: Pick<PlaybookAction, 'decision' | 'state'>): boolean {
   return action.decision === 'needs_approval' && action.state === 'proposed';
 }
+
+export interface DecisionProvenance {
+  verb: string; // « Approuvé » / « Rejeté »
+  by: string; // identité du décideur (4-eyes)
+  at: string; // horodatage ISO de la décision
+}
+
+/**
+ * Attribution d'une décision (traçabilité 4-eyes), ou null si l'action n'est pas
+ * encore décidée. Rendu décidé par la décision EFFECTIVE (état + horodatage),
+ * pas par l'intention : un rejeu idempotent ne change ni le décideur ni l'heure.
+ */
+export function decisionProvenance(
+  action: Pick<PlaybookAction, 'state' | 'decided_by' | 'decided_at'>,
+): DecisionProvenance | null {
+  if (action.state === 'proposed' || !action.decided_by || !action.decided_at) return null;
+  return { verb: stateLabel(action.state), by: action.decided_by, at: action.decided_at };
+}

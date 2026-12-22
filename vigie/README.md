@@ -6,7 +6,9 @@ dossier technique « Plateforme SOC as a Service ». Vigie est le produit
 reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les mêmes
 **librairies métier** (`packages/content/`), portées depuis SENTINEL.
 
-![Portail Vigie](docs/screenshots/portal.png)
+| Facturation à l'usage | Réponse SOAR (4‑eyes, idempotente) |
+| --- | --- |
+| ![Facturation](docs/screenshots/portal.png) | ![SOAR](docs/screenshots/soar.png) |
 
 > **État : phases 1 à 4 livrées et testées** (fondations + plateforme + contenu +
 > commercialisation), **durabilité (phase 3) en cours**. L'**API** (NestJS,

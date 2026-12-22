@@ -362,6 +362,16 @@ contrôle déterministe.
 > RLS** ajouté (ancien purgé, récent conservé, compte exact). RLS SQL **6
 > contrôles** + 21 manifestes validés.
 
+> ✅ **Transparence idempotence — portail SOAR** : l'écran de décision
+> (`/playbooks/[id]`) affiche désormais l'**attribution 4‑eyes** de chaque action
+> décidée (qui a décidé, quand — `decided_by`/`decided_at`), via le helper pur
+> `decisionProvenance` (null tant que non décidée, aucune attribution inventée)
+> et le composant `DecisionProvenance`. Messages clarifiés : une décision
+> enregistrée rappelle l'idempotence ; un conflit explicite « décision contraire
+> impossible ». **+3 tests portail** → **82 tests portail**, tsc strict + `next
+> build` OK. Captures régénérées : `portal.png` (facturation) + nouveau
+> `soar.png` (décision SOAR, 4‑eyes, garde déterministe), galerie au README.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
