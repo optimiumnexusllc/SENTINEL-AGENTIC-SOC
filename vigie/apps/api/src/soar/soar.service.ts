@@ -86,7 +86,7 @@ export class SoarService {
   }
 
   listRuns(tenant: string): Promise<RunRow[]> {
-    return this.db.withTenant(tenant, async (c) =>
+    return this.db.withTenantRead(tenant, async (c) =>
       (
         await c.query<RunRow>(
           'SELECT id, playbook_id, title, finding_kind, finding_ref, created_at FROM playbook_run ORDER BY created_at DESC',
@@ -96,7 +96,7 @@ export class SoarService {
   }
 
   async getRun(tenant: string, id: string): Promise<{ run: RunRow; actions: ActionRow[] } | null> {
-    return this.db.withTenant(tenant, async (c) => {
+    return this.db.withTenantRead(tenant, async (c) => {
       const run = await c.query<RunRow>(
         'SELECT id, playbook_id, title, finding_kind, finding_ref, created_at FROM playbook_run WHERE id = $1',
         [id],

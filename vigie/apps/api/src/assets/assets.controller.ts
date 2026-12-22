@@ -37,7 +37,7 @@ export class AssetsController {
 
   @Get()
   list(@Req() req: AuthedRequest): Promise<AssetRow[]> {
-    return this.db.withTenant(req.auth.tenant, async (c) =>
+    return this.db.withTenantRead(req.auth.tenant, async (c) =>
       (await c.query<AssetRow>(`SELECT ${COLS} FROM asset ORDER BY hostname`)).rows,
     );
   }
@@ -46,7 +46,7 @@ export class AssetsController {
   async one(@Req() req: AuthedRequest, @Param('id') id: string): Promise<AssetRow> {
     let rows: AssetRow[];
     try {
-      rows = await this.db.withTenant(req.auth.tenant, async (c) =>
+      rows = await this.db.withTenantRead(req.auth.tenant, async (c) =>
         (await c.query<AssetRow>(`SELECT ${COLS} FROM asset WHERE id = $1`, [id])).rows,
       );
     } catch (e) {

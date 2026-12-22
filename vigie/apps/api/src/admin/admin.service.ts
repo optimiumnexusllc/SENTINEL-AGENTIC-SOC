@@ -51,7 +51,7 @@ export class AdminService {
   }
 
   async getProfile(tenant: string): Promise<TenantProfile> {
-    const row = await this.db.withTenant(tenant, async (c) =>
+    const row = await this.db.withTenantRead(tenant, async (c) =>
       (
         await c.query<Omit<TenantProfile, 'declared'>>(
           'SELECT is_manufacturer, is_essential_entity, is_financial_entity FROM tenant_profile LIMIT 1',

@@ -1,0 +1,62 @@
+# PostgreSQL en haute disponibilité via l'opérateur CloudNativePG.
+#   - 3 instances : 1 PRIMAIRE + 2 standbys. 1 standby SYNCHRONE => bascule
+#     automatique SANS PERTE de données (actif/passif en écriture).
+#   - Services générés : vigie-pg-rw (primaire, écritures), vigie-pg-ro
+#     (réplicas, lectures actif/actif), vigie-pg-r (tous).
+#   - Anti-affinité : les instances ne se posent pas sur le même nœud.
+# Prérequis (hors dépôt) : opérateur CNPG installé ; ConfigMap `vigie-schema`
+# (créée depuis packages/db/schema.sql) ; Secret `vigie-pg-vigie-app` (mot de
+# passe du rôle applicatif, via OpenBao). Voir docs/ARCHITECTURE-HA.md.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: vigie-pg
+  labels:
+    app.kubernetes.io/part-of: vigie
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  primaryUpdateStrategy: unsupervised
+  # Bascule synchrone sans perte : au moins 1 standby confirme chaque commit.
+  minSyncReplicas: 1
+  maxSyncReplicas: 1
+  storage:
+    size: 10Gi
+  postgresql:
+    parameters:
+      max_connections: "200"
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+  bootstrap:
+    initdb:
+      database: vigie
+      owner: vigie_owner
+      # Schéma + RLS appliqués une fois à l'init (le rôle applicatif vigie_app
+      # n'est PAS propriétaire des tables : l'append-only et la RLS tiennent).
+      postInitApplicationSQLRefs:
+        configMapRefs:
+          - name: vigie-schema
+            key: schema.sql
+  managed:
+    roles:
+      - name: vigie_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: vigie-pg-vigie-app
+---
+# Pool de connexions (PgBouncer) devant le primaire, mode transaction.
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: vigie-pg-pooler-rw
+  labels:
+    app.kubernetes.io/part-of: vigie
+spec:
+  cluster:
+    name: vigie-pg
+  instances: 2
+  type: rw
+  pgbouncer:
+    poolMode: transaction

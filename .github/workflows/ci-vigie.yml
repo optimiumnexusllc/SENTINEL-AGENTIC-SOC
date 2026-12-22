@@ -76,16 +76,21 @@ jobs:
           python-version: '3.12'
       - name: Dépendances Python
         run: pip install --quiet pyyaml
-      - name: Contrôle structurel (cohérences croisées)
-        run: python3 -I vigie/deploy/validate_manifests.py
+      - name: Contrôle structurel (cohérences croisées + HA)
+        run: |
+          python3 -I vigie/deploy/validate_manifests.py
+          python3 -I vigie/deploy/validate_ha.py
       - name: Installer kustomize + kubeconform
         run: |
           curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz" | tar xz -C /usr/local/bin kustomize
           curl -sSL "https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz" | tar xz -C /usr/local/bin kubeconform
-      - name: Rendu Kustomize + validation de schéma Kubernetes
+      - name: Rendu Kustomize + validation de schéma (coeur + CRD CloudNativePG)
         run: |
           kustomize build vigie/deploy/kustomize/overlays/prod > /tmp/vigie-prod.yaml
-          kubeconform -strict -summary -schema-location default /tmp/vigie-prod.yaml
+          kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.Kind}}_{{.Version}}.json' \
+            /tmp/vigie-prod.yaml
 
       - name: Politique d'admission — contrôle structurel
         run: python3 -I vigie/deploy/policy/validate_policy.py

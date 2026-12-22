@@ -22,7 +22,7 @@ export class VulnerabilitiesController {
 
   @Get()
   list(@Req() req: AuthedRequest, @Query('band') band?: string): Promise<VulnRow[]> {
-    return this.db.withTenant(req.auth.tenant, async (c) => {
+    return this.db.withTenantRead(req.auth.tenant, async (c) => {
       if (band) {
         return (await c.query<VulnRow>(`${LIST} WHERE band = $1 ORDER BY score DESC`, [band])).rows;
       }

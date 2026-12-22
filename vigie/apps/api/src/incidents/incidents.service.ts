@@ -54,7 +54,7 @@ export class IncidentsService {
   ) {}
 
   list(tenant: string): Promise<IncidentRow[]> {
-    return this.db.withTenant(tenant, async (c) =>
+    return this.db.withTenantRead(tenant, async (c) =>
       (
         await c.query<IncidentRow>(
           'SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk FROM incident ORDER BY created_at DESC',
@@ -66,7 +66,7 @@ export class IncidentsService {
   async notification(tenant: string, id: string): Promise<NotificationDossier | null> {
     // 1) Lecture tenant-scopée (RLS). On ne tient pas la connexion DB pendant
     //    l'appel HTTP : on prépare les faits puis on sort de la transaction.
-    const prepared = await this.db.withTenant(tenant, async (c) => {
+    const prepared = await this.db.withTenantRead(tenant, async (c) => {
       const inc = await c.query<IncidentRow>(SELECT_INCIDENT, [id]);
       if (inc.rows.length === 0) return null;
       const prof = await c.query<ProfileRow>(SELECT_PROFILE);

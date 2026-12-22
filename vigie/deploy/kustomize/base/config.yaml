@@ -21,10 +21,12 @@ data:
   # Collecteur OTel (Tempo/Prometheus derrière) — à adapter par overlay.
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability:4318"
   OTEL_SERVICE_NAME: "vigie-api"
-  # Connexion PostgreSQL : hôte/port/base/rôle non secrets ; le rôle est NON
-  # superutilisateur (la RLS serait sinon contournée).
-  PGHOST: "vigie-db.vigie-data"
+  # Connexion PostgreSQL HA (cluster CloudNativePG) : écritures via le pooler du
+  # PRIMAIRE, lectures via le service des RÉPLICAS (actif/actif). Le mot de passe
+  # vient du Secret du rôle managé (vigie-pg-vigie-app), jamais d'ici.
+  PGHOST: "vigie-pg-pooler-rw"
   PGPORT: "5432"
+  PG_RO_HOST: "vigie-pg-ro"
   PGDATABASE: "vigie"
   PGUSER: "vigie_app"
   # Identité OIDC (émetteur/audience/JWKS) — public, non secret.

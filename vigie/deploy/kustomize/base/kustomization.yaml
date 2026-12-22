@@ -13,6 +13,8 @@ resources:
   - regtimer-service.yaml
   - portal-deployment.yaml
   - portal-service.yaml
+  - db-cluster.yaml
+  - hpa.yaml
   - networkpolicy.yaml
   - pdb.yaml
 

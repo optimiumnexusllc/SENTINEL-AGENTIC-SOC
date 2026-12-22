@@ -6,18 +6,31 @@ import { Pool, PoolClient } from 'pg';
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
  * ouvre une transaction et pose `app.tenant` en LOCAL : toutes les requêtes à
  * l'intérieur sont filtrées par la politique RLS (cf. packages/db/schema.sql).
+ *
+ * Haute disponibilité (séparation lecture/écriture) :
+ *  - writePool  -> PRIMAIRE (service `-rw` du cluster PostgreSQL). Écritures et
+ *    résolution d'agent.
+ *  - readPool   -> RÉPLICAS (service `-ro`, actif/actif en lecture) si
+ *    PG_RO_HOST est défini ; sinon repli sur le primaire. Les lectures passent
+ *    par une transaction READ ONLY (jamais d'écriture accidentelle sur un
+ *    réplica, et montée en charge des lectures).
  */
 @Injectable()
 export class DbService implements OnModuleDestroy {
-  private readonly pool = new Pool(); // paramètres via variables PG* (PGUSER=vigie_app…)
+  private readonly writePool = new Pool(); // PG* (PGHOST=service -rw, PGUSER=vigie_app…)
+  private readonly readHost = process.env.PG_RO_HOST;
+  private readonly readPool: Pool = this.readHost
+    ? new Pool({ host: this.readHost, port: process.env.PG_RO_PORT ? Number(process.env.PG_RO_PORT) : undefined })
+    : this.writePool;
 
   async onModuleDestroy(): Promise<void> {
-    await this.pool.end();
+    await this.writePool.end();
+    if (this.readPool !== this.writePool) await this.readPool.end();
   }
 
-  /** Sonde de disponibilité (readiness) : la base répond-elle ? Sans tenant. */
+  /** Sonde de disponibilité (readiness) : le PRIMAIRE répond-il ? Sans tenant. */
   async ping(): Promise<void> {
-    await this.pool.query('SELECT 1');
+    await this.writePool.query('SELECT 1');
   }
 
   /**
@@ -27,7 +40,7 @@ export class DbService implements OnModuleDestroy {
    * suivent passent par withTenant() et sont donc filtrées par la RLS.
    */
   async resolveAgent(agentId: string): Promise<{ tenant: string; assetId: string | null } | null> {
-    const r = await this.pool.query<{ tenant_id: string; asset_id: string | null }>(
+    const r = await this.writePool.query<{ tenant_id: string; asset_id: string | null }>(
       'SELECT tenant_id, asset_id FROM agent WHERE agent_id = $1',
       [agentId],
     );
@@ -48,7 +61,7 @@ export class DbService implements OnModuleDestroy {
     agentId: string,
     assetId: string | null,
   ): Promise<{ status: 'created' | 'updated' | 'conflict'; assetId: string | null }> {
-    const r = await this.pool.query<{ inserted: boolean; asset_id: string | null }>(
+    const r = await this.writePool.query<{ inserted: boolean; asset_id: string | null }>(
       `INSERT INTO agent (agent_id, tenant_id, asset_id) VALUES ($1, $2, $3)
        ON CONFLICT (agent_id) DO UPDATE SET asset_id = EXCLUDED.asset_id
          WHERE agent.tenant_id = EXCLUDED.tenant_id
@@ -60,17 +73,36 @@ export class DbService implements OnModuleDestroy {
   }
 
   async listAgents(tenantId: string): Promise<{ agent_id: string; asset_id: string | null; enrolled_at: Date }[]> {
-    const r = await this.pool.query<{ agent_id: string; asset_id: string | null; enrolled_at: Date }>(
+    const r = await this.writePool.query<{ agent_id: string; asset_id: string | null; enrolled_at: Date }>(
       'SELECT agent_id, asset_id, enrolled_at FROM agent WHERE tenant_id = $1 ORDER BY enrolled_at DESC',
       [tenantId],
     );
     return r.rows;
   }
 
+  /** Unité de travail en ÉCRITURE (primaire), transaction tenant-scopée. */
   async withTenant<T>(tenantId: string, fn: (c: PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
+    return this.runTenant(this.writePool, tenantId, fn, false);
+  }
+
+  /**
+   * Unité de travail en LECTURE SEULE, routée vers les réplicas (actif/actif en
+   * lecture) quand ils sont configurés. La transaction READ ONLY rejette toute
+   * écriture : garde-fou contre un write accidentel sur un réplica.
+   */
+  async withTenantRead<T>(tenantId: string, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    return this.runTenant(this.readPool, tenantId, fn, true);
+  }
+
+  private async runTenant<T>(
+    pool: Pool,
+    tenantId: string,
+    fn: (c: PoolClient) => Promise<T>,
+    readOnly: boolean,
+  ): Promise<T> {
+    const client = await pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
       // set_config(..., true) == SET LOCAL : limité à la transaction. Paramétré.
       await client.query('SELECT set_config($1, $2, true)', ['app.tenant', tenantId]);
       const result = await fn(client);

@@ -223,7 +223,20 @@ contrôle déterministe.
 > humain du moteur SOAR est en place. **10 nouveaux tests** (helper SOAR, client
 > API runs/décision, composants) → **52 tests portail**, `tsc` strict +
 > `next build` OK (routes `/playbooks`, `/playbooks/[id]`).
-> Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
+
+> ✅ **Haute disponibilité & clustering** (`docs/ARCHITECTURE-HA.md`) :
+> - **Actif/actif stateless** : API/regtimer/portail en HPA (min 2 → N),
+>   `topologySpreadConstraints` (zone + nœud) + `podAntiAffinity`, PDB, rolling
+>   `maxUnavailable: 0`.
+> - **Actif/passif PostgreSQL** : cluster CloudNativePG 3 instances, 1 standby
+>   **synchrone** (bascule auto sans perte), services `-rw`/`-ro`, pooler
+>   PgBouncer, anti-affinité.
+> - **Actif/actif en lecture** : `DbService` sépare écritures (primaire) et
+>   lectures (`withTenantRead`, transaction **READ ONLY** vers les réplicas,
+>   repli sur primaire si non configuré) ; endpoints de lecture re-routés.
+> **4 nouveaux tests** (lecture RLS, isolation, écriture rejetée en READ ONLY,
+> écriture OK primaire) → **63 tests API**. Validateurs `validate_ha.py` +
+> `kubeconform` (CRD CloudNativePG) en CI. Plus de point de défaillance unique.
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
