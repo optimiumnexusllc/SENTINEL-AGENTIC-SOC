@@ -300,6 +300,21 @@ contrôle déterministe.
 > pur, client API, table) → **69 tests portail**. tsc strict + `next build` OK.
 > La boucle self‑service est désormais visible de bout en bout.
 
+> ✅ **Facturation à l'usage (phase 4)** : `GET /v1/billing/usage?period=YYYY‑MM`
+> (rôle admin ou plateforme) produit un **relevé déterministe** — quantités
+> mesurées sur la fenêtre du mois (incidents et vulnérabilités créés, agents
+> enrôlés), **calculée par Postgres** (`interval '1 month'`, pas de date JS) et
+> tenant‑scopée par la RLS. Montants en **centimes entiers** (jamais de flottant
+> monétaire) calculés depuis une grille `billing_plan` stockée ; sans grille,
+> `priced:false` + note — **aucun montant inventé**. `PUT /v1/billing/plans/{id}`
+> (plateforme) pose la grille d'un tenant **nommé en chemin**, exécutée sous le
+> contexte RLS de ce tenant (`tenant_id = app_tenant()`, WITH CHECK). La table
+> `agent` étant hors RLS (résolution de tenant), son décompte porte un filtre
+> `tenant_id = app_tenant()` **explicite** — pas de fuite inter‑tenant.
+> **5 e2e** (pose plateforme, relevé déterministe total=11550, isolation B
+> priced=false + 404 grille, période 2026‑13 → 400, rôles 403) → **80 tests API**.
+> Contrat OpenAPI + RLS SQL (5 contrôles, `billing_plan` inclus) verts.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

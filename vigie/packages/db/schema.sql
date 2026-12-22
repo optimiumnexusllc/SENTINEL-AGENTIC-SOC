@@ -190,6 +190,21 @@ CREATE TABLE cti_signal (
 );
 GRANT SELECT, INSERT, UPDATE ON cti_signal TO vigie_app;
 
+-- ---------------------------------------------------------------- facturation
+-- Grille tarifaire par tenant (facturation à l'usage). Montants en CENTIMES
+-- entiers — jamais de flottant monétaire. Posée par la plateforme (à
+-- l'onboarding ou via l'API). Tenant-scopée : soumise à la RLS comme toute
+-- table tenant (ajoutée à la boucle ci-dessous). Une ligne par tenant au plus.
+CREATE TABLE billing_plan (
+  tenant_id            uuid PRIMARY KEY REFERENCES tenant(id) ON DELETE CASCADE,
+  currency             text NOT NULL DEFAULT 'EUR' CHECK (currency ~ '^[A-Z]{3}$'),
+  base_cents           integer NOT NULL DEFAULT 0 CHECK (base_cents >= 0),
+  incident_rate_cents  integer NOT NULL DEFAULT 0 CHECK (incident_rate_cents >= 0),
+  agent_rate_cents     integer NOT NULL DEFAULT 0 CHECK (agent_rate_cents >= 0),
+  vuln_rate_cents      integer NOT NULL DEFAULT 0 CHECK (vuln_rate_cents >= 0),
+  updated_at           timestamptz NOT NULL DEFAULT now()
+);
+
 -- ====================================================== RLS (fail-closed)
 -- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),
 -- politique = égalité au tenant courant. app_tenant() renvoie NULL si non posé
@@ -197,7 +212,7 @@ GRANT SELECT, INSERT, UPDATE ON cti_signal TO vigie_app;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action','billing_plan']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

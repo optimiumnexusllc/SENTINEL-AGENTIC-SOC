@@ -257,6 +257,79 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /billing/usage:
+    get:
+      summary: Relevé d'usage du tenant pour un mois (rôle admin ou plateforme)
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Relevé (montants en centimes ; priced=false si aucune grille)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period: { type: string }
+                  window:
+                    type: object
+                    properties: { start: { type: string }, end: { type: string } }
+                  quantities:
+                    type: object
+                    properties:
+                      incidents:      { type: integer }
+                      agents:         { type: integer }
+                      vulnerabilities:{ type: integer }
+                  priced:      { type: boolean }
+                  currency:    { type: string }
+                  total_cents: { type: integer }
+                  note:        { type: string }
+                  line_items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        metric:       { type: string }
+                        quantity:     { type: integer }
+                        unit_cents:   { type: integer }
+                        amount_cents: { type: integer }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /billing/plan:
+    get:
+      summary: Grille tarifaire du tenant courant (rôle admin ou plateforme)
+      responses:
+        '200': { description: Grille }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /billing/plans/{tenantId}:
+    put:
+      summary: Poser/mettre à jour la grille d'un tenant nommé (rôle plateforme)
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currency, base_cents, incident_rate_cents, agent_rate_cents, vuln_rate_cents]
+              properties:
+                currency:            { type: string, pattern: '^[A-Z]{3}$' }
+                base_cents:          { type: integer, minimum: 0 }
+                incident_rate_cents: { type: integer, minimum: 0 }
+                agent_rate_cents:    { type: integer, minimum: 0 }
+                vuln_rate_cents:     { type: integer, minimum: 0 }
+      responses:
+        '200': { description: Grille enregistrée }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /tenants:
     get:
       summary: Lister les tenants (rôle plateforme)

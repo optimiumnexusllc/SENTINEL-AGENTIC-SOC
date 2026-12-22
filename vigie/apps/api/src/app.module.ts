@@ -17,6 +17,8 @@ import { CtiController } from './cti/cti.controller';
 import { CtiService } from './cti/cti.service';
 import { TenantsController } from './tenants/tenants.controller';
 import { TenantsService } from './tenants/tenants.service';
+import { BillingController } from './billing/billing.controller';
+import { BillingService } from './billing/billing.service';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -33,6 +35,7 @@ import { DbService } from './db/db.service';
     DashboardController,
     CtiController,
     TenantsController,
+    BillingController,
   ],
   providers: [
     DbService,
@@ -44,6 +47,7 @@ import { DbService } from './db/db.service';
     DashboardService,
     CtiService,
     TenantsService,
+    BillingService,
   ],
 })
 export class AppModule {}
