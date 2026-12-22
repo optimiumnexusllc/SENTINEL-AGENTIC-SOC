@@ -341,6 +341,17 @@ contrôle déterministe.
 > OpenAPI (`/ingest/wazuh` + en‑tête) + RLS SQL (5 contrôles, `ingest_receipt`
 > inclus) verts.
 
+> ✅ **Décisions SOAR idempotentes (phase 3)** : approuver/rejeter une action
+> devient **idempotent par l'état de la ressource**. Rejouer la **même** décision
+> (retransmission, double‑clic) renvoie le résultat déjà posé — **sans ré‑écriture
+> ni nouvel audit** (horodatage de décision inchangé). Une décision **opposée**
+> sur une action déjà décidée reste un conflit (409) ; la garde déterministe
+> (action `blocked` jamais approuvable, 4‑eyes rôle `responder`) est préservée.
+> Aucune table ajoutée : l'état `approved`/`rejected` encode l'idempotence (REST
+> correct). **Contrat OpenAPI complété** des endpoints SOAR, jusqu'ici absents
+> (dette contracts‑first résorbée). e2e SOAR étendu (rejeu = même `decided_at`,
+> opposé → 409) ; **83 tests API** verts, RLS 5 contrôles OK.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

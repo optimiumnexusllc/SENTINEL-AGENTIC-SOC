@@ -32,7 +32,7 @@ export interface FindingForRun {
   ctx: FindingContext;
 }
 
-export type DecideStatus = 'ok' | 'not_found' | 'blocked' | 'already';
+export type DecideStatus = 'ok' | 'replayed' | 'not_found' | 'blocked' | 'already';
 
 const INSERT_RUN =
   `INSERT INTO playbook_run (tenant_id, playbook_id, title, finding_kind, finding_ref, incident_id)
@@ -126,9 +126,15 @@ export class SoarService {
       const row = found.rows[0];
       // Garde persistée : une action bloquée (le code a vérifié) reste inexécutable.
       if (row.decision === 'blocked') return { status: 'blocked' as DecideStatus };
-      if (row.state !== 'proposed') return { status: 'already' as DecideStatus };
 
       const newState = approve ? 'approved' : 'rejected';
+      // Idempotence par l'état de la ressource : rejouer la MÊME décision renvoie
+      // le résultat déjà posé (sans ré-écrire ni ré-auditer) ; une décision
+      // OPPOSÉE sur une action déjà décidée est un vrai conflit (409).
+      if (row.state !== 'proposed') {
+        if (row.state === newState) return { status: 'replayed' as DecideStatus, action: row };
+        return { status: 'already' as DecideStatus };
+      }
       const updated = await c.query<ActionRow>(
         `UPDATE playbook_action SET state = $1, decided_by = $2, decided_at = now() WHERE id = $3
          RETURNING id, run_id, action_kind, description, risk, decision, guard_reason, state, decided_by, decided_at`,

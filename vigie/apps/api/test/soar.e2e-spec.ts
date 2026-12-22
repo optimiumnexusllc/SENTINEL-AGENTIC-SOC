@@ -66,7 +66,7 @@ describe('SOAR — exécution gouvernée des playbooks', () => {
     expect(actions.find((a) => a.action_kind === 'open_ticket')?.decision).toBe('auto');
   });
 
-  it('approuve une action à effet (4-eyes, rôle responder) puis refuse la double décision', async () => {
+  it('approuve une action à effet (4-eyes), rejoue la même décision, refuse l’opposée', async () => {
     const runId = await ingestAndLatestRun('soar-a', LEVEL_S1, TENANT_A);
     const run = await srv().get(`/v1/playbook-runs/${runId}`).set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
     const isolate = run.body.actions.find((a: { action_kind: string }) => a.action_kind === 'isolate_host');
@@ -78,10 +78,19 @@ describe('SOAR — exécution gouvernée des playbooks', () => {
     expect(ok.body.state).toBe('approved');
     expect(ok.body.decided_by).toBe('u-' + TENANT_A);
 
-    const again = await srv()
+    // Rejeu de la MÊME décision (retransmission, double-clic) : idempotent —
+    // même résultat, même horodatage de décision, pas de nouvelle écriture.
+    const replay = await srv()
       .post(`/v1/playbook-runs/${runId}/actions/${isolate.id}/approve`)
       .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
-    expect(again.status).toBe(HttpStatus.CONFLICT);
+    expect(replay.body.state).toBe('approved');
+    expect(replay.body.decided_at).toBe(ok.body.decided_at);
+
+    // Décision OPPOSÉE sur une action déjà approuvée : vrai conflit.
+    const opposite = await srv()
+      .post(`/v1/playbook-runs/${runId}/actions/${isolate.id}/reject`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(opposite.status).toBe(HttpStatus.CONFLICT);
   });
 
   it('interdit l’approbation sans le rôle responder (403)', async () => {
