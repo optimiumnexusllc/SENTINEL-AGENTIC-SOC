@@ -45,3 +45,34 @@ images:
 
 Tant qu'un digest signé n'est pas disponible, l'overlay épingle par tag `0.1.0`
 (voir le `kustomization.yaml`), et le job CI `deploy-manifests` valide le rendu.
+
+---
+
+## Binaires d'agent (Go)
+
+Les binaires `vigie-agent`, `vigie-discover` et `vigie-agent-gateway` suivent la
+**même chaîne d'attestation** que les images, jusqu'aux hôtes qui les exécutent.
+
+- **Build reproductible** : `vigie/scripts/build-binaries.sh` produit des octets
+  déterministes (`-trimpath`, `-buildvcs=false`, `-ldflags "-s -w -buildid="`,
+  `CGO_ENABLED=0`). Le job CI `binaries-reproducible` **build deux fois et
+  compare les empreintes** — un écart casse la CI.
+- **Signature keyless** (cosign `sign-blob`, bundle Sigstore attaché).
+- **Provenance SLSA** (`actions/attest-build-provenance`) liant chaque binaire
+  au commit/workflow qui l'a bâti.
+- **SBOM CycloneDX** par binaire (inventaire des modules Go embarqués).
+
+Produits et publiés par le job `binaries` du release (`release-vigie.yml`).
+
+### Vérifier un binaire avant installation
+
+```bash
+# Intégrité (empreinte publiée par le release) :
+sha256sum -c SHA256SUMS
+
+# Signature émise par le workflow de CE dépôt (identité OIDC) :
+cosign verify-blob vigie-agent \
+  --bundle vigie-agent.cosign.bundle \
+  --certificate-identity-regexp '^https://github.com/optimiumnexusllc/sentinel-agentic-soc/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```

@@ -421,6 +421,17 @@ contrôle déterministe.
 > publie le rapport en artefact). README dr + capture `dr.png`. Rien n'est simulé
 > en façade : sinistre, promotion et vérification sont réels.
 
+> ✅ **Supply‑chain des binaires d'agent (phase 4/5)** : la chaîne d'attestation
+> des images est étendue aux **binaires Go** (agent, discover, gateway).
+> `vigie/scripts/build-binaries.sh` produit un **build reproductible**
+> (`-trimpath`, `-buildvcs=false`, `-ldflags "-s -w -buildid="`, `CGO_ENABLED=0`) —
+> **prouvé byte‑identique** sur deux builds (empreintes stables). Job CI
+> `binaries-reproducible` (build deux fois + `diff` des `SHA256SUMS`). Job release
+> `binaries` : **signature keyless** (cosign `sign-blob`, bundle Sigstore),
+> **provenance SLSA** (`attest-build-provenance`) et **SBOM CycloneDX** par
+> binaire, publiés en artefacts. Doc `SUPPLY-CHAIN.md` complétée (vérif
+> `cosign verify-blob`), capture `supplychain.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

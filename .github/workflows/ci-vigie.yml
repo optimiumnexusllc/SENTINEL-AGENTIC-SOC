@@ -153,6 +153,20 @@ jobs:
           go vet ./...
           go test ./...
 
+  binaries-reproducible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Build déterministe deux fois et comparer les empreintes
+        run: |
+          bash vigie/scripts/build-binaries.sh /tmp/d1
+          bash vigie/scripts/build-binaries.sh /tmp/d2
+          diff /tmp/d1/SHA256SUMS /tmp/d2/SHA256SUMS
+          echo "Binaires reproductibles (byte-identiques entre deux builds)."
+
   portal:
     runs-on: ubuntu-latest
     steps:

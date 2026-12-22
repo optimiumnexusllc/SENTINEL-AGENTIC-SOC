@@ -86,3 +86,49 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           sbom-path: sbom-${{ matrix.component }}.cdx.json
           push-to-registry: true
+
+  binaries:
+    # Binaires d'agent (agent, discover, gateway) : build REPRODUCTIBLE, SBOM
+    # CycloneDX, signature keyless (cosign) et provenance SLSA — même chaîne
+    # d'attestation que les images, jusqu'aux binaires déployés sur les hôtes.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Build déterministe des binaires
+        run: bash vigie/scripts/build-binaries.sh "${GITHUB_WORKSPACE}/dist"
+
+      - name: Installer cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Signer chaque binaire (keyless, bundle attaché)
+        run: |
+          cd dist
+          for bin in vigie-agent vigie-discover vigie-agent-gateway; do
+            cosign sign-blob --yes --bundle "${bin}.cosign.bundle" "${bin}"
+          done
+
+      - name: SBOM CycloneDX par binaire
+        uses: anchore/sbom-action@v0
+        with:
+          path: dist
+          format: cyclonedx-json
+          output-file: dist/sbom-binaries.cdx.json
+
+      - name: Provenance SLSA des binaires
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'dist/vigie-agent, dist/vigie-discover, dist/vigie-agent-gateway'
+
+      - name: Publier les binaires, empreintes, SBOM et signatures
+        uses: actions/upload-artifact@v4
+        with:
+          name: vigie-binaries
+          path: |
+            dist/vigie-*
+            dist/SHA256SUMS
+            dist/*.cosign.bundle
+            dist/sbom-binaries.cdx.json
