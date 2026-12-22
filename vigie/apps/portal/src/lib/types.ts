@@ -58,6 +58,12 @@ export interface Agent {
   enrolled_at: string;
 }
 
+export interface DashboardSummary {
+  incidents: { total: number; by_severity: Record<string, number> };
+  vulnerabilities: { total: number; by_band: Record<string, number> };
+  playbooks: { runs: number; pending_approvals: number };
+}
+
 export type ActionDecision = 'auto' | 'needs_approval' | 'blocked';
 export type ActionState = 'proposed' | 'approved' | 'rejected';
 

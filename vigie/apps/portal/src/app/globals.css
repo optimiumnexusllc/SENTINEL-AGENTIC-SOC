@@ -148,6 +148,38 @@ body {
   cursor: pointer;
 }
 
+.kpis {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+}
+.kpi {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.kpi[data-tone='warning'] {
+  border-color: var(--tone-warning);
+  border-width: 2px;
+}
+.kpi a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  text-decoration: none;
+  color: inherit;
+}
+.kpi-value {
+  font-size: 2rem;
+  font-weight: 700;
+}
+.kpi-label {
+  color: var(--muted);
+}
+
 .actions {
   list-style: none;
   padding: 0;

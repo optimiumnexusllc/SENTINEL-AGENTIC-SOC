@@ -238,6 +238,14 @@ contrôle déterministe.
 > écriture OK primaire) → **63 tests API**. Validateurs `validate_ha.py` +
 > `kubeconform` (CRD CloudNativePG) en CI. Plus de point de défaillance unique.
 
+> ✅ **Tableau de bord analyste** : endpoint d'agrégat `GET /v1/dashboard/summary`
+> (COUNT groupés sous RLS, en lecture) — incidents par sévérité, vulnérabilités
+> par bande, runs et **actions SOAR en attente d'approbation**. Page d'accueil du
+> portail = tuiles KPI (la tuile « à approuver » passe en alerte si > 0), liens
+> vers les vues. **4 tests API** (agrégats après ingestion, isolation tenant) →
+> **65 tests API** ; **5 tests portail** (client + KpiTiles) → **57 tests
+> portail**. tsc strict + `next build` OK (accueil dynamique).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

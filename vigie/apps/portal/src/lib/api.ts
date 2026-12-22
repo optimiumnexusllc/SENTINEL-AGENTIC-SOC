@@ -1,6 +1,7 @@
 import type { Band } from './priority';
 import type {
   Agent,
+  DashboardSummary,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -112,6 +113,12 @@ export async function setProfile(
     return { ok: true, profile: (await res.json()) as TenantProfile };
   }
   return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+export async function getDashboardSummary(token: string): Promise<DashboardSummary> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/summary`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API dashboard a répondu ${res.status}`);
+  return (await res.json()) as DashboardSummary;
 }
 
 // ---- SOAR / playbooks ----

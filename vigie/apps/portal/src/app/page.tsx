@@ -1,13 +1,29 @@
 import type { ReactElement } from 'react';
+import { getDashboardSummary } from '@/lib/api';
+import { getAccessToken } from '@/lib/session';
+import { KpiTiles } from '@/components/KpiTiles';
 
-export default function HomePage(): ReactElement {
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage(): Promise<ReactElement> {
+  const token = await getAccessToken();
+  if (!token) {
+    return (
+      <section>
+        <h1>Portail Vigie</h1>
+        <p>Supervision SOC multi-tenant : vulnérabilités priorisées, incidents, conformité et réponse.</p>
+        <p role="status">Connexion requise pour afficher votre tableau de bord.</p>
+        <p>
+          <a href="/api/auth/signin?callbackUrl=/">Se connecter</a>
+        </p>
+      </section>
+    );
+  }
+  const summary = await getDashboardSummary(token);
   return (
     <section>
-      <h1>Portail Vigie</h1>
-      <p>Supervision SOC multi-tenant : vulnérabilités priorisées, incidents et conformité.</p>
-      <p>
-        <a href="/vulnerabilities">Voir les vulnérabilités priorisées →</a>
-      </p>
+      <h1>Tableau de bord</h1>
+      <KpiTiles summary={summary} />
     </section>
   );
 }
