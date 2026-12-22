@@ -58,6 +58,36 @@ export interface Agent {
   enrolled_at: string;
 }
 
+export type ActionDecision = 'auto' | 'needs_approval' | 'blocked';
+export type ActionState = 'proposed' | 'approved' | 'rejected';
+
+export interface PlaybookRun {
+  id: string;
+  playbook_id: string;
+  title: string;
+  finding_kind: string;
+  finding_ref: string;
+  created_at: string;
+}
+
+export interface PlaybookAction {
+  id: string;
+  run_id: string;
+  action_kind: string;
+  description: string;
+  risk: 'low' | 'high';
+  decision: ActionDecision;
+  guard_reason: string | null;
+  state: ActionState;
+  decided_by: string | null;
+  decided_at: string | null;
+}
+
+export interface PlaybookRunDetail {
+  run: PlaybookRun;
+  actions: PlaybookAction[];
+}
+
 export interface NotificationDossier {
   incident_ref: string;
   aware_at: string;

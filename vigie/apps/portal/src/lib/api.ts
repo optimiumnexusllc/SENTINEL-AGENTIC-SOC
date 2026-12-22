@@ -1,5 +1,14 @@
 import type { Band } from './priority';
-import type { Agent, Incident, NotificationDossier, TenantProfile, Vulnerability } from './types';
+import type {
+  Agent,
+  Incident,
+  NotificationDossier,
+  PlaybookAction,
+  PlaybookRun,
+  PlaybookRunDetail,
+  TenantProfile,
+  Vulnerability,
+} from './types';
 
 // Client de l'API Vigie (appels côté SERVEUR uniquement). Le tenant n'apparaît
 // JAMAIS dans l'URL ni les en-têtes : il est porté par le jeton d'accès. Toute
@@ -101,6 +110,43 @@ export async function setProfile(
   });
   if (res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX) {
     return { ok: true, profile: (await res.json()) as TenantProfile };
+  }
+  return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+// ---- SOAR / playbooks ----
+
+export type DecideActionResult = { ok: true; action: PlaybookAction } | { ok: false; reason: MutationReason };
+
+export async function listPlaybookRuns(token: string): Promise<PlaybookRun[]> {
+  const res = await fetch(`${apiBase()}/v1/playbook-runs`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API playbook-runs a répondu ${res.status}`);
+  return (await res.json()) as PlaybookRun[];
+}
+
+export async function getPlaybookRun(token: string, id: string): Promise<PlaybookRunDetail | null> {
+  const res = await fetch(`${apiBase()}/v1/playbook-runs/${encodeURIComponent(id)}`, {
+    headers: authHeaders(token),
+    cache: 'no-store',
+  });
+  if (res.status === HTTP_NOT_FOUND) return null;
+  if (!isOk(res.status)) throw new Error(`API playbook-run a répondu ${res.status}`);
+  return (await res.json()) as PlaybookRunDetail;
+}
+
+export async function decideAction(
+  token: string,
+  runId: string,
+  actionId: string,
+  approve: boolean,
+): Promise<DecideActionResult> {
+  const verb = approve ? 'approve' : 'reject';
+  const res = await fetch(
+    `${apiBase()}/v1/playbook-runs/${encodeURIComponent(runId)}/actions/${encodeURIComponent(actionId)}/${verb}`,
+    { method: 'POST', headers: authHeaders(token), cache: 'no-store' },
+  );
+  if (res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX) {
+    return { ok: true, action: (await res.json()) as PlaybookAction };
   }
   return { ok: false, reason: reasonForStatus(res.status) };
 }

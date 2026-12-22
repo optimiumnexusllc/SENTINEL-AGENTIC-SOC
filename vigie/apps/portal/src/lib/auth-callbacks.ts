@@ -104,9 +104,10 @@ export async function refreshAccessToken(
 export interface SessionLike {
   accessToken?: string;
   tenant?: string;
+  roles?: string[];
   error?: string;
 }
 
 export function sessionWithToken<T extends object>(session: T, token: AuthToken): T & SessionLike {
-  return { ...session, accessToken: token.accessToken, tenant: token.tenant, error: token.error };
+  return { ...session, accessToken: token.accessToken, tenant: token.tenant, roles: token.roles, error: token.error };
 }

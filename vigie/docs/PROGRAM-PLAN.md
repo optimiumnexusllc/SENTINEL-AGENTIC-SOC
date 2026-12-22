@@ -214,6 +214,15 @@ contrôle déterministe.
 > et corrigé** (sérialisation). **59 tests API verts.**
 >
 > La plateforme passe d'« observer » à « agir » — de façon gouvernée et auditée.
+
+> ✅ **Portail — vue SOAR (4-eyes)** : `/playbooks` (liste des runs) et
+> `/playbooks/[id]` (actions avec décision auto/à approuver/bloqué, motif de
+> blocage affiché). Un `responder` peut **approuver/rejeter** les actions à
+> effet (server actions) ; les autres sont en lecture seule (rôles exposés sur
+> la session OIDC). Messages de retour mappés (ok/403/409/erreur). Le pendant
+> humain du moteur SOAR est en place. **10 nouveaux tests** (helper SOAR, client
+> API runs/décision, composants) → **52 tests portail**, `tsc` strict +
+> `next build` OK (routes `/playbooks`, `/playbooks/[id]`).
 > Reste (plateforme) : politique d'admission Sigstore (Kyverno/policy-controller).
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via

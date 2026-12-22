@@ -5,6 +5,7 @@ declare module 'next-auth' {
   interface Session {
     accessToken?: string;
     tenant?: string;
+    roles?: string[];
     error?: string;
   }
 }
