@@ -13,6 +13,9 @@ interface VulnRow {
   score: number | null;
   band: string | null;
   state: string;
+  kev: boolean;
+  sla_due: Date | null;
+  component: string | null;
 }
 
 interface RescoreRow {
@@ -25,7 +28,9 @@ interface RescoreRow {
   active: boolean | null;
 }
 
-const LIST = 'SELECT id, cve, cvss, score, band, state FROM vulnerability';
+const LIST = `
+  SELECT v.id, v.cve, v.cvss, v.score, v.band, v.state, v.kev, v.sla_due, a.hostname AS component
+  FROM vulnerability v LEFT JOIN asset a ON a.id = v.asset_id`;
 const RESCORE_SELECT = `
   SELECT v.id, v.cve, v.cvss, v.band, a.criticality, a.exposure, a.active
   FROM vulnerability v LEFT JOIN asset a ON a.id = v.asset_id`;

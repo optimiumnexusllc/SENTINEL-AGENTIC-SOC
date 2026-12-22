@@ -268,6 +268,15 @@ contrôle déterministe.
 > (band qui monte en P1 après KEV via recalcul, enrichissement dès l'ingestion,
 > rôles 403, isolation du recalcul) → **71 tests API**. Contrat OpenAPI à jour.
 
+> ✅ **Portail — CTI exploitable** : la liste des vulnérabilités porte le
+> **badge KEV** (« activement exploité », sens par le texte) et un bouton
+> **« Recalculer les priorités »** (server action → `/recompute`) réservé aux
+> `responder`, avec message de retour. Au passage, **correction d'un décalage de
+> contrat** : la liste API renvoie désormais les champs réellement consommés
+> (cve, cvss, band, score, state, kev, sla_due, composant via jointure actif) et
+> le type portail est aligné. **2 tests portail** (badge KEV, client recompute)
+> → **59 tests portail** ; API **71** inchangés. tsc strict + `next build` OK.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

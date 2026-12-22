@@ -3,11 +3,13 @@ import type { Band } from './priority';
 export interface Vulnerability {
   id: string;
   cve: string | null;
+  cvss: number | null;
   component: string | null;
   band: Band;
-  priority_score: number;
+  score: number | null;
+  state: string;
+  kev: boolean;
   sla_due: string | null;
-  status: string;
 }
 
 export interface Incident {

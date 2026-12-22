@@ -1,13 +1,27 @@
 import type { ReactElement } from 'react';
+import { auth } from '@/auth';
 import { listVulnerabilities } from '@/lib/api';
-import { getAccessToken } from '@/lib/session';
 import { VulnerabilitiesTable } from '@/components/VulnerabilitiesTable';
+import { recomputeAction } from './actions';
 
-// Données par tenant : jamais mises en cache ni pré-rendues au build.
 export const dynamic = 'force-dynamic';
 
-export default async function VulnerabilitiesPage(): Promise<ReactElement> {
-  const token = await getAccessToken();
+const RESPONDER = 'responder';
+const RECOMPUTE_MSG: Record<string, string> = {
+  ok: 'Priorités recalculées avec le renseignement courant.',
+  forbidden: "Rôle « responder » requis pour recalculer.",
+  conflict: 'Recalcul impossible.',
+  error: 'Erreur lors du recalcul.',
+  bad_request: 'Requête invalide.',
+};
+
+export default async function VulnerabilitiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<ReactElement> {
+  const session = await auth();
+  const token = session?.accessToken;
   if (!token) {
     return (
       <section>
@@ -19,10 +33,19 @@ export default async function VulnerabilitiesPage(): Promise<ReactElement> {
       </section>
     );
   }
+  const sp = await searchParams;
+  const msg = typeof sp.recompute === 'string' ? RECOMPUTE_MSG[sp.recompute] : undefined;
+  const canRecompute = session.roles?.includes(RESPONDER) ?? false;
   const items = await listVulnerabilities(token);
   return (
     <section>
       <h1>Vulnérabilités</h1>
+      {msg && <p role="status">{msg}</p>}
+      {canRecompute && (
+        <form action={recomputeAction} className="stack">
+          <button type="submit">Recalculer les priorités (CTI courant)</button>
+        </form>
+      )}
       <VulnerabilitiesTable items={items} />
     </section>
   );

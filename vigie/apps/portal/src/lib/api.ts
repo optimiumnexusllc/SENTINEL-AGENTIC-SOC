@@ -65,6 +65,23 @@ export async function listVulnerabilities(token: string, band?: Band): Promise<V
   return (await res.json()) as Vulnerability[];
 }
 
+export type RecomputeResult =
+  | { ok: true; recomputed: number; changed: number }
+  | { ok: false; reason: MutationReason };
+
+export async function recomputeVulnerabilities(token: string): Promise<RecomputeResult> {
+  const res = await fetch(`${apiBase()}/v1/vulnerabilities/recompute`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    cache: 'no-store',
+  });
+  if (res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX) {
+    const body = (await res.json()) as { recomputed: number; changed: number };
+    return { ok: true, recomputed: body.recomputed, changed: body.changed };
+  }
+  return { ok: false, reason: reasonForStatus(res.status) };
+}
+
 export function notificationPath(incidentId: string): string {
   return `/v1/incidents/${encodeURIComponent(incidentId)}/notification`;
 }
