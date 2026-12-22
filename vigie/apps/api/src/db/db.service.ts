@@ -33,6 +33,25 @@ export class DbService implements OnModuleDestroy {
     await this.writePool.query('SELECT 1');
   }
 
+  /**
+   * Crée un tenant (opération PLATEFORME, hors RLS). Slug unique : un slug déjà
+   * pris renvoie null (conflit). Le format est contrôlé par la contrainte DB.
+   */
+  async createTenant(slug: string, name: string): Promise<{ id: string } | null> {
+    const r = await this.writePool.query<{ id: string }>(
+      'INSERT INTO tenant (slug, name) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING RETURNING id',
+      [slug, name],
+    );
+    return r.rows.length > 0 ? { id: r.rows[0].id } : null;
+  }
+
+  async listTenants(): Promise<{ id: string; slug: string; name: string; status: string; created_at: Date }[]> {
+    const r = await this.writePool.query<{ id: string; slug: string; name: string; status: string; created_at: Date }>(
+      'SELECT id, slug, name, status, created_at FROM tenant ORDER BY created_at DESC',
+    );
+    return r.rows;
+  }
+
   /** Renseignement CTI GLOBAL par CVE (hors tenant). Écriture gardée par rôle au niveau API. */
   async upsertCti(cve: string, kev: boolean, exploited: boolean, epss: number | null): Promise<void> {
     await this.writePool.query(

@@ -257,6 +257,51 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /tenants:
+    get:
+      summary: Lister les tenants (rôle plateforme)
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      summary: Provisionner un tenant (self-service ; rôle plateforme)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, name]
+              properties:
+                slug: { type: string, pattern: '^[a-z][a-z0-9-]{1,30}$' }
+                name: { type: string }
+                profile:
+                  type: object
+                  properties:
+                    is_manufacturer:     { type: boolean }
+                    is_essential_entity: { type: boolean }
+                    is_financial_entity: { type: boolean }
+      responses:
+        '201':
+          description: Créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:   { type: string, format: uuid }
+                  slug: { type: string }
+                  name: { type: string }
+                  provisioning:
+                    type: object
+                    properties:
+                      idp:          { type: string }
+                      realm:        { type: string }
+                      tenant_claim: { type: string }
+                      note:         { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /admin/agents/import:
     post:
       summary: Import en masse d'un parc Wazuh (migration ; rôle admin)

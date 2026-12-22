@@ -33,6 +33,9 @@ CREATE TABLE tenant (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 -- tenant n'est pas soumis à la RLS tenant (table racine) ; accès réservé aux rôles admin.
+-- Provisioning (création/liste) = opération PLATEFORME, gardée au niveau API par
+-- le rôle 'platform' (la table n'a pas de RLS : l'autorisation est applicative).
+GRANT SELECT, INSERT ON tenant TO vigie_app;
 
 -- ------------------------------------------------- profil réglementaire tenant
 -- Indicateurs de RÔLE réglementaire du tenant (fabricant, entité essentielle/

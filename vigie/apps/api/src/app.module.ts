@@ -15,6 +15,8 @@ import { DashboardController } from './dashboard/dashboard.controller';
 import { DashboardService } from './dashboard/dashboard.service';
 import { CtiController } from './cti/cti.controller';
 import { CtiService } from './cti/cti.service';
+import { TenantsController } from './tenants/tenants.controller';
+import { TenantsService } from './tenants/tenants.service';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -30,6 +32,7 @@ import { DbService } from './db/db.service';
     SoarController,
     DashboardController,
     CtiController,
+    TenantsController,
   ],
   providers: [
     DbService,
@@ -40,6 +43,7 @@ import { DbService } from './db/db.service';
     SoarService,
     DashboardService,
     CtiService,
+    TenantsService,
   ],
 })
 export class AppModule {}

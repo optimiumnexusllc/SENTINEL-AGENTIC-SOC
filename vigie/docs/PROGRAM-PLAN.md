@@ -277,6 +277,17 @@ contrôle déterministe.
 > le type portail est aligné. **2 tests portail** (badge KEV, client recompute)
 > → **59 tests portail** ; API **71** inchangés. tsc strict + `next build` OK.
 
+> ✅ **Onboarding tenant (self‑service)** : `POST /v1/tenants` (rôle
+> **`platform`**) crée un tenant (slug unique, format contrôlé) **et** initialise
+> son profil réglementaire **sous le contexte RLS du nouveau tenant** (le
+> WITH CHECK impose `tenant_id = app_tenant()`). `GET /v1/tenants` (liste,
+> plateforme). Un descripteur de provisioning indique quoi créer dans Keycloak
+> (premier administrateur : attribut `tenant` + rôle `admin`). GRANT ciblé
+> `SELECT, INSERT ON tenant` ; opération plateforme, hors RLS, gardée par rôle.
+> **4 e2e** (création + profil vérifié sous le nouveau tenant, 409 slug pris,
+> 400 slug invalide, 403 hors‑plateforme, liste) → **75 tests API**. Contrat
+> OpenAPI + RLS SQL (5 contrôles) verts. Dernier maillon multi‑clients du dossier.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
