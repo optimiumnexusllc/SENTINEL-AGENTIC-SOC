@@ -32,12 +32,31 @@ plateforme.
 | `VIGIE_CVE` | CVE (optionnel : bascule en vulnérabilité) |
 | `VIGIE_EVENT_FINGERPRINT` | Empreinte stable de l'événement (clé d'idempotence) |
 
+## Découverte réseau en 3 passes (`discovery/`)
+
+Un actif n'est **confirmé** que s'il est joignable sur un nombre suffisant de
+**passes** (défaut : **≥ 2 sur 3**), ce qui écarte les faux positifs d'un aléa
+réseau sans retenir un service instable. Chaque actif confirmé produit un
+`Finding` à **empreinte stable** (`disc:host:port`) : la redécouverte du même
+actif est **dédoublonnée** par l'ingestion idempotente.
+
+- `Prober` est injectable (TCP en production via `TCPProber`, factice en test).
+- `Discoverer.Run` est **déterministe** (résultats triés host puis port ; l'ordre
+  des passes n'influe pas sur le compte).
+- `Confirmed` filtre les actifs prêts à expédier ; `ToFinding` les mappe vers un
+  `Finding`. Couvert par tests (stable 3/3, majorité 2/3, instable 1/3 écarté,
+  jamais‑vu absent, ordre déterministe, empreinte → clé idempotente, prober TCP
+  sur port ouvert/fermé réels).
+
+La commande `cmd/vigie-discover` enchaîne découverte → expédition idempotente des
+actifs confirmés (`VIGIE_DISCOVERY_TARGETS="host:port,host:port"`).
+
 ## Développement
 
 ```bash
 cd vigie/agent
 go vet ./... && go test ./...
-go build ./cmd/vigie-agent
+go build ./cmd/vigie-agent ./cmd/vigie-discover
 ```
 
 > **Portée actuelle** : socle d'expédition fiable. La collecte périodique

@@ -12,6 +12,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Flux agent compagnon — expédition exactement‑une‑fois](docs/screenshots/agent-flow.png)
 
+![Découverte réseau en 3 passes](docs/screenshots/discovery.png)
+
 > **État : phases 1 à 4 livrées et testées** (fondations + plateforme + contenu +
 > commercialisation), **durabilité (phase 3) en cours**. L'**API** (NestJS,
 > PostgreSQL + RLS, OIDC/Keycloak), le **portail** (Next.js), l'**ingestion
