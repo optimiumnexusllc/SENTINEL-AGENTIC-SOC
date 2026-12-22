@@ -77,6 +77,28 @@ DO $$ BEGIN
 END $$;
 
 RESET ROLE;
+
+-- 6) Rétention du registre d'idempotence (fonction de maintenance, hors RLS :
+-- exécutée ici en tant que propriétaire/superutilisateur comme le ferait le
+-- CronJob). Un reçu ancien est purgé, un reçu récent est conservé.
+INSERT INTO ingest_receipt(tenant_id, idem_key, created_at) VALUES
+  ('11111111-1111-1111-1111-111111111111','vieux', now() - interval '40 days'),
+  ('11111111-1111-1111-1111-111111111111','recent', now() - interval '1 day');
+DO $$
+DECLARE purged int;
+BEGIN
+  purged := purge_ingest_receipts(interval '30 days');
+  IF purged <> 1 THEN
+    RAISE EXCEPTION 'FAIL rétention: % reçus purgés, attendu 1', purged;
+  END IF;
+  IF (SELECT count(*) FROM ingest_receipt WHERE idem_key = 'recent') <> 1 THEN
+    RAISE EXCEPTION 'FAIL rétention: le reçu récent a été purgé à tort';
+  END IF;
+  IF (SELECT count(*) FROM ingest_receipt WHERE idem_key = 'vieux') <> 0 THEN
+    RAISE EXCEPTION 'FAIL rétention: le reçu ancien subsiste';
+  END IF;
+END $$;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (5 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (6 contrôles passés)'
 \echo '================================'

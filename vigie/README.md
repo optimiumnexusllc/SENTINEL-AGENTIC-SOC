@@ -6,22 +6,30 @@ dossier technique « Plateforme SOC as a Service ». Vigie est le produit
 reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les mêmes
 **librairies métier** (`packages/content/`), portées depuis SENTINEL.
 
-> **État : phase 0 (fondations).** Ce dépôt contient le plan de programme,
-> l'architecture cible, les **contrats** (API, base de données, autorisation) et
-> le kit d'automatisation. Les applications (`apps/*`, `agent*`) sont des
-> emplacements de construction, remplis phase par phase — pas encore du code qui
-> tourne. Rien ici ne prétend être fonctionnel tant que sa phase n'est pas
-> livrée (principe « pas de code factice », hérité de l'audit dishonest‑code).
+![Portail Vigie](docs/screenshots/portal.png)
+
+> **État : phases 1 à 4 livrées et testées** (fondations + plateforme + contenu +
+> commercialisation), **durabilité (phase 3) en cours**. L'**API** (NestJS,
+> PostgreSQL + RLS, OIDC/Keycloak), le **portail** (Next.js), l'**ingestion
+> Wazuh** priorisée par le risque, les **notifications réglementaires**
+> (CRA/NIS2/DORA/RGPD), le **moteur SOAR** gouverné (4‑eyes, idempotent), le
+> **CTI**, l'**onboarding self‑service**, la **facturation à l'usage**, la **haute
+> disponibilité** (actif/actif + CloudNativePG) et l'**ingestion idempotente**
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **83** +
+> portail **79** + isolation RLS **6 contrôles**). Chaque brique est livrée
+> « réelle et testée », jamais factice (principe hérité de l'audit
+> dishonest‑code). Détail et reste à faire : [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).
 
 ## Arborescence
 
 ```
 vigie/
 ├── apps/
-│   ├── web/              # Portail Next.js (phase 1)
-│   ├── api/              # API NestJS/TypeScript (phase 1)
-│   ├── worker/           # Workflows Temporal (phase 2)
-│   └── ai/               # Passerelle IA Python/vLLM (phase 2)
+│   ├── portal/           # ✅ Portail Next.js 15 (vulns, incidents, SOAR,
+│   │                     #    admin, onboarding, facturation)
+│   ├── api/              # ✅ API NestJS/TS (RLS, OIDC, SOAR, CTI, HA,
+│   │                     #    ingestion idempotente, facturation)
+│   └── regtimer/         # ✅ Service notifications réglementaires (Python)
 ├── agent-gateway/        # Ingress mTLS des agents (phase 2)
 ├── agent/                # Agent compagnon Go (phase 3)
 ├── packages/
@@ -45,10 +53,11 @@ vigie/
 └── CLAUDE.md             # ★ Conventions de construction (garde‑fous)
 ```
 
-★ = livré en phase 0 (ce qui rend le reste constructible et automatisable).
+★ = contrats, source de vérité ; ✅ = applicatif livré et testé.
 
 ## Par où commencer
-1. `docs/PROGRAM-PLAN.md` — la feuille de route et ce que « enterprise‑grade » exige.
-2. `docs/ARCHITECTURE.md` — la cible technique.
-3. `packages/contracts/openapi.yaml` + `packages/db/schema.sql` — les contrats.
-4. `CLAUDE.md` — comment on construit (et comment l'IA est garde‑fouée).
+1. `docs/PROGRAM-PLAN.md` — la feuille de route, l'état des phases et ce que « enterprise‑grade » exige.
+2. `docs/ARCHITECTURE.md` / `docs/ARCHITECTURE-HA.md` — la cible technique et la haute disponibilité.
+3. `packages/contracts/openapi.yaml` + `packages/db/schema.sql` — les contrats (API + schéma/RLS).
+4. `apps/api` + `apps/portal` — le code livré, avec ses tests (`npm run verify`).
+5. `CLAUDE.md` — comment on construit (et comment l'IA est garde‑fouée).

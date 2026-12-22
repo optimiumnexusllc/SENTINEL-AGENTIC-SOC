@@ -352,6 +352,16 @@ contrôle déterministe.
 > (dette contracts‑first résorbée). e2e SOAR étendu (rejeu = même `decided_at`,
 > opposé → 409) ; **83 tests API** verts, RLS 5 contrôles OK.
 
+> ✅ **Rétention du registre d'idempotence (phase 3)** : les reçus
+> `ingest_receipt` ne servent que la fenêtre de redélivrance ; au‑delà ils sont
+> purgeables sans risque de doublon. Fonction SQL de maintenance
+> `purge_ingest_receipts(interval)` (renvoie le nombre purgé), **réservée à un
+> rôle BYPASSRLS** (`REVOKE … FROM PUBLIC`) — le rôle applicatif, soumis à la RLS,
+> n'en verrait aucun. **CronJob Kustomize** durci (non‑root, RO rootfs, caps
+> drop, secret de maintenance hors dépôt) purge au‑delà de 30 jours. **6ᵉ contrôle
+> RLS** ajouté (ancien purgé, récent conservé, compte exact). RLS SQL **6
+> contrôles** + 21 manifestes validés.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

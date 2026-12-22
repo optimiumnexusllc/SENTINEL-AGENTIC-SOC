@@ -17,6 +17,7 @@ resources:
   - hpa.yaml
   - networkpolicy.yaml
   - pdb.yaml
+  - ingest-retention-cronjob.yaml
 
 labels:
   - pairs:

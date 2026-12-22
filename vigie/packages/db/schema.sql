@@ -240,6 +240,21 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Rétention du registre d'idempotence : les reçus ne servent que la fenêtre de
+-- redélivrance (minutes/heures) ; au-delà, ils sont purgeables sans risque de
+-- doublon. Fonction de MAINTENANCE, invoquée par un rôle à même de voir tous les
+-- tenants (connexion d'administration/BYPASSRLS ; cf. CronJob deploy/). Renvoie
+-- le nombre de reçus purgés. N'EST PAS exposée au rôle applicatif (RLS => il n'en
+-- verrait aucun et n'en purgerait aucun).
+CREATE OR REPLACE FUNCTION purge_ingest_receipts(retention interval)
+  RETURNS integer LANGUAGE sql AS $$
+  WITH removed AS (
+    DELETE FROM ingest_receipt WHERE created_at < now() - retention RETURNING 1
+  )
+  SELECT count(*)::int FROM removed;
+$$;
+REVOKE EXECUTE ON FUNCTION purge_ingest_receipts(interval) FROM PUBLIC;
+
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
 -- audit_log.id est un bigserial : le rôle applicatif doit pouvoir avancer la séquence.
