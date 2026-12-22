@@ -32,7 +32,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <text x="40" y="80" fill="{CYAN}" font-size="14">Go · stdlib uniquement · clé d'idempotence par événement · rejeu sûr</text>
 
 {box(40, 120, 300, 170, "Agent (Go)", ["• détecte un signal hôte (Finding)", "• empreinte STABLE de l'événement", "• Idempotency‑Key = sha256(agent+fp)", "• réutilisée à CHAQUE tentative"], CYAN)}
-{box(490, 120, 300, 170, "Agent‑gateway (mTLS)", ["• ingress des agents (phase 2)", "• rôle 'ingest'", "• relaie vers l'API"], VIOLET)}
+{box(490, 120, 300, 170, "Agent‑gateway (mTLS)", ["• terminaison mTLS (cert client)", "• identité = CN du certificat", "• agent.id FORCÉ (anti‑usurpation)", "• relaie, jeton rôle 'ingest'"], VIOLET)}
 {box(940, 120, 300, 170, "Ingestion Vigie", ["• registre ingest_receipt (RLS)", "• 1re livraison : traite + enregistre", "• redélivrance : rejoue, 0 doublon", "• réponse: kind, id, replayed"], GREEN)}
 
 {arrow(340, 205, 490, "POST /v1/ingest/wazuh", CYAN)}

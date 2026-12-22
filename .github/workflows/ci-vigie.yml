@@ -114,18 +114,20 @@ jobs:
       - name: Module Wazuh audit/migration — typecheck + tests
         run: npm --prefix vigie/packages/wazuh-migrate run verify
 
-  agent:
+  go-modules:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [agent, agent-gateway]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
-      - name: Agent compagnon Go — format
-        run: test -z "$(gofmt -l vigie/agent)"
-      - name: Agent compagnon Go — vet + tests
+      - name: Go (${{ matrix.module }}) — format + vet + tests
         run: |
-          cd vigie/agent
+          cd vigie/${{ matrix.module }}
+          test -z "$(gofmt -l .)"
           go vet ./...
           go test ./...
 

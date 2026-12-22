@@ -384,6 +384,19 @@ contrôle déterministe.
 > mapping vuln vs incident — `go vet` + `go test` + `gofmt` verts. **Job CI `agent`**
 > ajouté (`ci-vigie.yml`). Schéma `agent-flow.png` + README agent.
 
+> ✅ **Agent‑gateway mTLS (phase 2)** : ingress des agents en Go
+> (`vigie/agent-gateway/`). **Terminaison mTLS** (`RequireAndVerifyClientCert`,
+> TLS 1.2+), **identité autoritative** dérivée du certificat client (CN) :
+> `agent.id` est **forcé** à l'identité du certificat et un corps revendiquant un
+> autre `agent_id` est **rejeté (403)** — un agent ne peut pas se faire passer
+> pour un autre. Relais vers `/v1/ingest/wazuh` avec jeton de rôle `ingest`, clé
+> d'idempotence transmise telle quelle. **Tests Go** dont un **vrai handshake mTLS
+> de bout en bout** (AC + certificats générés en test : seul un client signé par
+> l'AC est accepté, identité relayée = son CN, client sans certificat refusé au
+> handshake), + 401 sans cert, 403 usurpation, propagation du statut amont.
+> `go vet`/`go test`/`gofmt` verts, **job CI `go-modules` en matrice** (agent +
+> agent‑gateway). README gateway + schéma enrichi.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

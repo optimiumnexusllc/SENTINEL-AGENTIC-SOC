@@ -34,7 +34,8 @@ vigie/
 │   ├── api/              # ✅ API NestJS/TS (RLS, OIDC, SOAR, CTI, HA,
 │   │                     #    ingestion idempotente, facturation)
 │   └── regtimer/         # ✅ Service notifications réglementaires (Python)
-├── agent-gateway/        # Ingress mTLS des agents (phase 2)
+├── agent-gateway/        # ✅ Ingress mTLS des agents (Go, identité
+│                         #    autoritative par certificat, anti‑usurpation)
 ├── agent/                # ✅ Agent compagnon Go (expédition idempotente ;
 │                         #    collecte/découverte à enrichir — phase 3)
 ├── packages/
