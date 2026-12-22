@@ -410,11 +410,22 @@ contrôle déterministe.
 > sur ports ouvert/fermé réels. `go vet`/`go test`/`gofmt` verts (couvert par le
 > job CI `go-modules`). Capture `discovery.png`.
 
+> ✅ **DR rejouée — RPO/RTO (phase 3 — critère de sortie atteint)** : drill
+> **réel et reproductible** `vigie/deploy/dr/dr-drill.sh`. Il monte un primaire +
+> un **standby synchrone** (miroir prod CloudNativePG), insère des transactions
+> **committées** (acquittées ⇒ déjà sur le standby), simule un **sinistre** (arrêt
+> immédiat du primaire), **promeut** le standby, puis **vérifie qu'aucune
+> transaction committée n'est perdue**. Dernier rejeu : **550 committées → 550
+> récupérées, 0 perdue (RPO=0)**, **RTO≈0,23 s** ; le drill **échoue** si une seule
+> ligne manque. **Job CI `dr-drill`** (installe PostgreSQL 16, exécute le drill,
+> publie le rapport en artefact). README dr + capture `dr.png`. Rien n'est simulé
+> en façade : sinistre, promotion et vérification sont réels.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
 | **2 — Cœur SOC** | Vulns (priorisation composite), SOC/SOAR (autonomie graduée), incidents + notification réglementaire, rapports, passerelle IA + **harnais d'éval** | 10 000 constats priorisés < 5 min ; 10 playbooks ; notification auto testée ; éval IA ≥ seuils |
-| **3 — Échelle & découverte** | Agent compagnon Go (découverte réseau), durabilité (Temporal/NATS), multi‑cellules, DR testé | ✅ Découverte 3 passes ; RPO/RTO rejoués |
+| **3 — Échelle & découverte** | Agent compagnon Go (découverte réseau), durabilité (Temporal/NATS), multi‑cellules, DR testé | ✅ Découverte 3 passes ; ✅ RPO/RTO rejoués |
 | **4 — Commercialisation** | Facturation (catalogue, usage, Stripe/**CinetPay**/mobile money, grand livre), self‑service tenant, portail client | Première facture émise ; onboarding client autonome |
 | **5 — Certification** | ISO 27001 / SOC 2, pentest externe, HDS si requis | Audit externe passé |
 

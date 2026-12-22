@@ -14,6 +14,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Découverte réseau en 3 passes](docs/screenshots/discovery.png)
 
+![Drill de reprise après sinistre — RPO=0, RTO mesuré](docs/screenshots/dr.png)
+
 > **État : phases 1 à 4 livrées et testées** (fondations + plateforme + contenu +
 > commercialisation), **durabilité (phase 3) en cours**. L'**API** (NestJS,
 > PostgreSQL + RLS, OIDC/Keycloak), le **portail** (Next.js), l'**ingestion

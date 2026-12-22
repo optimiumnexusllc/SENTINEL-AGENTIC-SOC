@@ -114,6 +114,28 @@ jobs:
       - name: Module Wazuh audit/migration — typecheck + tests
         run: npm --prefix vigie/packages/wazuh-migrate run verify
 
+  dr-drill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer PostgreSQL 16
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-16
+      - name: Drill DR — bascule synchrone, RPO=0, RTO mesuré
+        run: |
+          sudo install -d -o postgres -g postgres /tmp/vigie-dr-ci
+          sudo -u postgres env PGBIN=/usr/lib/postgresql/16/bin ROWS=500 \
+            BASE=/tmp/vigie-dr-ci/run REPORT=/tmp/vigie-dr-ci/dr-report.txt KEEP=1 \
+            bash vigie/deploy/dr/dr-drill.sh
+      - name: Publier le rapport DR
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dr-report
+          path: /tmp/vigie-dr-ci/dr-report.txt
+          if-no-files-found: ignore
+
   go-modules:
     runs-on: ubuntu-latest
     strategy:
