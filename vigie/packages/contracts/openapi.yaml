@@ -218,6 +218,49 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /admin/agents/import:
+    post:
+      summary: Import en masse d'un parc Wazuh (migration ; rôle admin)
+      description: Crée les actifs depuis les hôtes et enrôle les agents. Résultat par agent (conflit non bloquant).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agents]
+              properties:
+                agents:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [agent_id]
+                    properties:
+                      agent_id:    { type: string }
+                      hostname:    { type: [string, 'null'] }
+                      criticality: { type: string }
+                      exposure:    { type: string }
+      responses:
+        '200':
+          description: Lot traité
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  imported: { type: integer }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        agent_id: { type: string }
+                        status:   { type: string, enum: [created, updated] }
+                        asset_id: { type: [string, 'null'] }
+                        error:    { type: string, enum: [conflict, error] }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /admin/profile:
     get:
       summary: Lire le profil réglementaire déclaré du tenant (rôle admin)

@@ -246,6 +246,19 @@ contrôle déterministe.
 > **65 tests API** ; **5 tests portail** (client + KpiTiles) → **57 tests
 > portail**. tsc strict + `next build` OK (accueil dynamique).
 
+> ✅ **Audit & migration d'un Wazuh existant** (`packages/wazuh-migrate` +
+> `POST /v1/admin/agents/import`) : module **lecture seule** côté Wazuh.
+> `WazuhClient` (auth + `/manager/info` + `/agents`), `auditWazuh` (pur : version
+> supportée, inventaire agents actifs/déconnectés/jamais connectés/en retard,
+> config — détecteur de vulnérabilités, FIM, TLS d'enrôlement, mot de passe),
+> `planMigration` (pur : agents→import, écarte les jamais‑connectés, gabarit
+> `ossec.conf` de transfert vers l'ingestion), CLI (dry‑run / `--apply`).
+> L'import en masse crée les actifs et enrôle sous RLS, résultat par agent
+> (conflit inter‑tenant non bloquant). Cadre : Wazuh reste le moteur de
+> détection ; « migrer » = auditer puis **adopter**. **11 tests** module
+> (`node --test`, Node 22) + **2 e2e** import → **67 tests API**. Contrat
+> OpenAPI + job CI `wazuh-migrate`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

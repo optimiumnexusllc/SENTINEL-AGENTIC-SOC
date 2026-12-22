@@ -122,4 +122,51 @@ describe('API d’administration (enrôlement agent + profil réglementaire)', (
       .send({ is_manufacturer: true, is_essential_entity: true, is_financial_entity: true });
     expect(forbidden.status).toBe(HttpStatus.FORBIDDEN);
   });
+
+  it('importe en masse un parc Wazuh : crée les actifs, enrôle, résultats par agent', async () => {
+    // Un agent déjà détenu par B pour éprouver le conflit sans casser le lot.
+    await srv().post('/v1/admin/agents').set('Authorization', `Bearer ${await token(TENANT_B, ['admin'])}`).send({ agent_id: 'wz-shared' });
+
+    const res = await srv()
+      .post('/v1/admin/agents/import')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`)
+      .send({
+        agents: [
+          { agent_id: 'wz-001', hostname: 'srv-paie-01' },
+          { agent_id: 'wz-002', hostname: 'srv-web-01', criticality: 'haute' },
+          { agent_id: 'wz-shared' }, // détenu par B -> conflict
+        ],
+      });
+    const EXPECTED_IMPORTED = 2;
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.imported).toBe(EXPECTED_IMPORTED);
+    const results: { agent_id: string; status?: string; error?: string; asset_id?: string | null }[] = res.body.results;
+    const find = (id: string): (typeof results)[number] | undefined => results.find((r) => r.agent_id === id);
+    expect(find('wz-001')?.status).toBe('created');
+    expect(find('wz-001')?.asset_id).toBeTruthy(); // actif créé depuis l'hôte
+    expect(find('wz-shared')?.error).toBe('conflict');
+
+    // Les actifs importés apparaissent, et l'import est idempotent (re-run -> updated).
+    const list = await srv().get('/v1/assets').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(list.body.map((a: { hostname: string }) => a.hostname)).toEqual(expect.arrayContaining(['srv-paie-01', 'srv-web-01']));
+    const again = await srv()
+      .post('/v1/admin/agents/import')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`)
+      .send({ agents: [{ agent_id: 'wz-001', hostname: 'srv-paie-01' }] });
+    expect(again.body.results[0].status).toBe('updated');
+  });
+
+  it('refuse l’import sans rôle admin (403) et un corps vide (400)', async () => {
+    const forbidden = await srv()
+      .post('/v1/admin/agents/import')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`)
+      .send({ agents: [{ agent_id: 'x' }] });
+    expect(forbidden.status).toBe(HttpStatus.FORBIDDEN);
+
+    const empty = await srv()
+      .post('/v1/admin/agents/import')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`)
+      .send({ agents: [] });
+    expect(empty.status).toBe(HttpStatus.BAD_REQUEST);
+  });
 });

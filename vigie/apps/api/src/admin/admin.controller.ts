@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { AdminService, type AgentView, type TenantProfile } from './admin.service';
+import { AdminService, type AgentView, type ImportItem, type ImportResult, type TenantProfile } from './admin.service';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -46,6 +46,31 @@ export class AdminController {
     if (!agentId) throw new BadRequestException("champ 'agent_id' (chaîne non vide) requis");
     // tenant JAMAIS lu du corps : il vient du jeton de l'administrateur.
     return this.svc.enroll(tenant, { agentId, assetId: asString(body?.asset_id) });
+  }
+
+  @Post('agents/import')
+  @HttpCode(HttpStatus.OK)
+  importAgents(
+    @Req() req: AuthedRequest,
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ imported: number; results: ImportResult[] }> {
+    const tenant = requireAdmin(req);
+    const raw = body?.agents;
+    if (!Array.isArray(raw) || raw.length === 0) {
+      throw new BadRequestException("champ 'agents' (liste non vide) requis");
+    }
+    const items: ImportItem[] = raw.map((entry) => {
+      const e = (entry ?? {}) as Record<string, unknown>;
+      const agentId = asString(e.agent_id);
+      if (!agentId) throw new BadRequestException("chaque agent requiert 'agent_id'");
+      return {
+        agentId,
+        hostname: asString(e.hostname),
+        criticality: asString(e.criticality) ?? undefined,
+        exposure: asString(e.exposure) ?? undefined,
+      };
+    });
+    return this.svc.importAgents(tenant, items);
   }
 
   @Get('agents')
