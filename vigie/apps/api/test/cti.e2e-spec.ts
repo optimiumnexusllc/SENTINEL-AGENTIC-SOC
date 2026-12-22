@@ -1,0 +1,100 @@
+import { HttpStatus, INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Pool } from 'pg';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { setupOidc, type OidcHarness } from './helpers/oidc-test';
+
+const TENANT_A = 'c7c7c7c7-cccc-4ccc-8ccc-cccccccccccc';
+const TENANT_B = 'c8c8c8c8-cccc-4ccc-8ccc-cccccccccccc';
+const ASSET_A = 'a7a7a7a7-cccc-4ccc-8ccc-cccccccccccc';
+const CVE = 'CVE-2026-KEV';
+const CVSS = 7;
+const LEVEL_VULN = 10;
+
+describe('Enrichissement CTI (exploit -> priorité)', () => {
+  let app: INestApplication;
+  let oidc: OidcHarness;
+
+  beforeAll(async () => {
+    oidc = await setupOidc();
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query(`ALTER ROLE vigie_app WITH LOGIN PASSWORD 'vigie'`);
+    await admin.query('TRUNCATE tenant RESTART IDENTITY CASCADE');
+    await admin.query('DELETE FROM cti_signal');
+    await admin.query(`INSERT INTO tenant(id, slug, name) VALUES ($1,'cti-a','A'), ($2,'cti-b','B')`, [TENANT_A, TENANT_B]);
+    // Actif exposé Internet -> l'override KEV+Internet s'applique.
+    await admin.query(
+      `INSERT INTO asset(id, tenant_id, hostname, criticality, exposure, active) VALUES ($1,$2,'web','moyenne','internet',true)`,
+      [ASSET_A, TENANT_A],
+    );
+    await admin.query(`INSERT INTO agent(agent_id, tenant_id, asset_id) VALUES ('cti-a',$1,$2)`, [TENANT_A, ASSET_A]);
+    await admin.end();
+
+    process.env.PGUSER = 'vigie_app';
+    process.env.PGPASSWORD = 'vigie';
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  const token = (tenant: string, roles: string[]): Promise<string> => oidc.sign({ sub: `u-${tenant}`, tenant, roles });
+  const srv = (): ReturnType<typeof request> => request(app.getHttpServer());
+
+  const ingestVuln = async (): Promise<void> => {
+    const res = await srv()
+      .post('/v1/ingest/wazuh')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['ingest'])}`)
+      .send({ agent: { id: 'cti-a' }, rule: { id: '1', level: LEVEL_VULN, description: 'cve', groups: ['vulnerability-detector'] }, data: { vulnerability: { cve: CVE, cvss3_score: CVSS } } });
+    expect(res.status).toBe(HttpStatus.CREATED);
+  };
+  const bandOf = async (): Promise<string> => {
+    const list = await srv().get('/v1/vulnerabilities').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    return list.body.find((v: { cve: string | null }) => v.cve === CVE)?.band;
+  };
+
+  it('élève la priorité après un signal KEV, via recalcul (override KEV+Internet -> P1)', async () => {
+    await ingestVuln();
+    const before = await bandOf();
+    expect(before).not.toBe('P1'); // sans CTI : sous P1
+
+    const cti = await srv().post('/v1/cti').set('Authorization', `Bearer ${await token(TENANT_A, ['cti'])}`).send({ cve: CVE, kev: true });
+    expect(cti.status).toBe(HttpStatus.OK);
+
+    const rec = await srv().post('/v1/vulnerabilities/recompute').set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(rec.status).toBe(HttpStatus.OK);
+    expect(rec.body.recomputed).toBeGreaterThanOrEqual(1);
+    expect(rec.body.changed).toBeGreaterThanOrEqual(1);
+    expect(await bandOf()).toBe('P1');
+  });
+
+  it('enrichit dès l’ingestion quand le signal CTI existe déjà', async () => {
+    await srv().post('/v1/cti').set('Authorization', `Bearer ${await token(TENANT_A, ['cti'])}`).send({ cve: CVE, kev: true });
+    await ingestVuln(); // nouvelle occurrence, CTI déjà posé
+    expect(await bandOf()).toBe('P1');
+  });
+
+  it('garde l’écriture CTI et le recalcul derrière des rôles (403)', async () => {
+    const cti = await srv().post('/v1/cti').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`).send({ cve: CVE, kev: true });
+    expect(cti.status).toBe(HttpStatus.FORBIDDEN);
+    const rec = await srv().post('/v1/vulnerabilities/recompute').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(rec.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('isole le recalcul par tenant (B n’a rien à recalculer)', async () => {
+    const rec = await srv().post('/v1/vulnerabilities/recompute').set('Authorization', `Bearer ${await token(TENANT_B, ['responder'])}`);
+    expect(rec.status).toBe(HttpStatus.OK);
+    expect(rec.body.recomputed).toBe(0);
+  });
+});

@@ -13,6 +13,8 @@ import { SoarController } from './soar/soar.controller';
 import { SoarService } from './soar/soar.service';
 import { DashboardController } from './dashboard/dashboard.controller';
 import { DashboardService } from './dashboard/dashboard.service';
+import { CtiController } from './cti/cti.controller';
+import { CtiService } from './cti/cti.service';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -27,7 +29,17 @@ import { DbService } from './db/db.service';
     HealthController,
     SoarController,
     DashboardController,
+    CtiController,
   ],
-  providers: [DbService, WazuhService, IncidentsService, RegTimerClient, AdminService, SoarService, DashboardService],
+  providers: [
+    DbService,
+    WazuhService,
+    IncidentsService,
+    RegTimerClient,
+    AdminService,
+    SoarService,
+    DashboardService,
+    CtiService,
+  ],
 })
 export class AppModule {}

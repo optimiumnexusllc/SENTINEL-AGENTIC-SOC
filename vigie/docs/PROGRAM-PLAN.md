@@ -259,6 +259,15 @@ contrôle déterministe.
 > (`node --test`, Node 22) + **2 e2e** import → **67 tests API**. Contrat
 > OpenAPI + job CI `wazuh-migrate`.
 
+> ✅ **Enrichissement CTI (renseignement → priorité)** : table **globale**
+> `cti_signal` (par CVE : KEV, exploité, EPSS), hors RLS, écriture gardée par le
+> rôle `cti`. Consultée **au scoring** de l'ingestion (élève le facteur
+> « exploit » du §7, déclenche l'override KEV + exposé Internet → P1) et par le
+> **recalcul** tenant‑scopé `POST /v1/vulnerabilities/recompute` (rôle
+> `responder`, audité). `POST /v1/cti` / `GET /v1/cti/:cve`. **4 e2e**
+> (band qui monte en P1 après KEV via recalcul, enrichissement dès l'ingestion,
+> rôles 403, isolation du recalcul) → **71 tests API**. Contrat OpenAPI à jour.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

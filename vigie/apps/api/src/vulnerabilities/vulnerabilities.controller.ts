@@ -1,7 +1,8 @@
-import { Controller, Get, Query, Req } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, HttpCode, HttpStatus, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { DbService } from '../db/db.service';
+import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -14,7 +15,21 @@ interface VulnRow {
   state: string;
 }
 
+interface RescoreRow {
+  id: string;
+  cve: string | null;
+  cvss: string | null;
+  band: string | null;
+  criticality: Criticality | null;
+  exposure: Exposure | null;
+  active: boolean | null;
+}
+
 const LIST = 'SELECT id, cve, cvss, score, band, state FROM vulnerability';
+const RESCORE_SELECT = `
+  SELECT v.id, v.cve, v.cvss, v.band, a.criticality, a.exposure, a.active
+  FROM vulnerability v LEFT JOIN asset a ON a.id = v.asset_id`;
+const RESPONDER_ROLE = 'responder';
 
 @Controller('vulnerabilities')
 export class VulnerabilitiesController {
@@ -27,6 +42,49 @@ export class VulnerabilitiesController {
         return (await c.query<VulnRow>(`${LIST} WHERE band = $1 ORDER BY score DESC`, [band])).rows;
       }
       return (await c.query<VulnRow>(`${LIST} ORDER BY score DESC`)).rows;
+    });
+  }
+
+  /**
+   * Recalcule la priorité des vulnérabilités du tenant avec le CTI courant
+   * (KEV/exploité/EPSS) et l'actif. Écriture tenant-scopée (RLS), auditée.
+   */
+  @Post('recompute')
+  @HttpCode(HttpStatus.OK)
+  async recompute(@Req() req: AuthedRequest): Promise<{ recomputed: number; changed: number }> {
+    if (!req.auth.roles.includes(RESPONDER_ROLE)) throw new ForbiddenException(`rôle '${RESPONDER_ROLE}' requis`);
+    const tenant = req.auth.tenant;
+    return this.db.withTenant(tenant, async (c) => {
+      const rows = (await c.query<RescoreRow>(RESCORE_SELECT)).rows;
+      const totals = await rows.reduce<Promise<{ recomputed: number; changed: number }>>(async (prev, v) => {
+        const acc = await prev;
+        const cti = v.cve
+          ? (await c.query<{ kev: boolean; exploited: boolean; epss: string | null }>(
+              'SELECT kev, exploited, epss FROM cti_signal WHERE cve = $1',
+              [v.cve],
+            )).rows[0]
+          : undefined;
+        const { score, band } = priorityScore({
+          cvss: v.cvss != null ? Number(v.cvss) : null,
+          kev: cti?.kev ?? false,
+          exploited: cti?.exploited ?? false,
+          epss: cti?.epss != null ? Number(cti.epss) : null,
+          criticality: v.criticality ?? undefined,
+          exposure: v.exposure ?? undefined,
+          componentActive: v.active ?? undefined,
+        });
+        await c.query(
+          `UPDATE vulnerability SET score = $1, band = $2, kev = $3, epss = $4,
+             sla_due = now() + make_interval(days => $5) WHERE id = $6`,
+          [score, band, cti?.kev ?? false, cti?.epss != null ? Number(cti.epss) : null, SLA_DAYS[band], v.id],
+        );
+        return { recomputed: acc.recomputed + 1, changed: acc.changed + (band !== v.band ? 1 : 0) };
+      }, Promise.resolve({ recomputed: 0, changed: 0 }));
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail) VALUES ($1, $2, 'vuln_recompute', 'vulnerability', $3::jsonb)`,
+        [tenant, req.auth.sub, JSON.stringify(totals)],
+      );
+      return totals;
     });
   }
 }

@@ -165,6 +165,45 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Page' } } } }
         '401': { $ref: '#/components/responses/Problem' }
+  /vulnerabilities/recompute:
+    post:
+      summary: Recalculer la priorité des vulnérabilités du tenant (CTI courant ; rôle responder)
+      responses:
+        '200':
+          description: Recalcul effectué
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recomputed: { type: integer }
+                  changed:    { type: integer, description: nb de vulnérabilités ayant changé de bande }
+        '403': { $ref: '#/components/responses/Problem' }
+  /cti:
+    post:
+      summary: Déclarer un signal CTI global par CVE (KEV / exploité / EPSS ; rôle cti)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cve]
+              properties:
+                cve:       { type: string }
+                kev:       { type: boolean }
+                exploited: { type: boolean }
+                epss:      { type: number }
+      responses:
+        '200': { description: Enregistré }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /cti/{cve}:
+    get:
+      summary: Lire le signal CTI d'une CVE
+      parameters: [ { name: cve, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: OK }
   /incidents:
     get:
       summary: Lister les incidents du tenant

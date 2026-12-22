@@ -46,17 +46,30 @@ export class WazuhService {
           );
           if (a.rows.length > 0) cx = a.rows[0];
         }
+        // Renseignement CTI (global, par CVE) : élève le facteur « exploit » et
+        // peut déclencher l'override KEV + exposé Internet -> P1.
+        const cti = finding.cve
+          ? (await c.query<{ kev: boolean; exploited: boolean; epss: string | null }>(
+              'SELECT kev, exploited, epss FROM cti_signal WHERE cve = $1',
+              [finding.cve],
+            )).rows[0]
+          : undefined;
+        const kev = cti?.kev ?? false;
+        const epss = cti?.epss != null ? Number(cti.epss) : null;
         const { score, band } = priorityScore({
           cvss: finding.cvss,
+          kev,
+          exploited: cti?.exploited ?? false,
+          epss,
           criticality: cx.criticality,
           exposure: cx.exposure,
           componentActive: cx.active,
         });
         const r = await c.query<{ id: string }>(
-          `INSERT INTO vulnerability (tenant_id, asset_id, cve, cvss, score, band, sla_due)
-           VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7))
+          `INSERT INTO vulnerability (tenant_id, asset_id, cve, cvss, epss, kev, score, band, sla_due)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(days => $9))
            RETURNING id`,
-          [agent.tenant, agent.assetId, finding.cve, finding.cvss, score, band, SLA_DAYS[band]],
+          [agent.tenant, agent.assetId, finding.cve, finding.cvss, epss, kev, score, band, SLA_DAYS[band]],
         );
         await this.soar.persistOnClient(c, agent.tenant, {
           kind: 'vulnerability',

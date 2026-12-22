@@ -172,6 +172,21 @@ CREATE TABLE agent (
 -- agent_id déjà détenu par un autre tenant -> 409), jamais par une politique.
 GRANT SELECT, INSERT, UPDATE ON agent TO vigie_app;
 
+-- ---------------------------------------------------------------- CTI (global)
+-- Renseignement sur les menaces, PAR CVE et GLOBAL (indépendant du tenant) :
+-- KEV (catalogue d'exploitation active), exploitation observée, score EPSS.
+-- Consulté au scoring des vulnérabilités (facteur « exploit » du §7). Hors RLS
+-- (donnée de référence partagée) ; l'écriture est gardée au niveau API par le
+-- rôle 'cti'. La table ne contient aucune donnée tenant.
+CREATE TABLE cti_signal (
+  cve        text PRIMARY KEY,
+  kev        boolean NOT NULL DEFAULT false,
+  exploited  boolean NOT NULL DEFAULT false,
+  epss       numeric(4,3),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE ON cti_signal TO vigie_app;
+
 -- ====================================================== RLS (fail-closed)
 -- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),
 -- politique = égalité au tenant courant. app_tenant() renvoie NULL si non posé

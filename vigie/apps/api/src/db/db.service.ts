@@ -33,6 +33,26 @@ export class DbService implements OnModuleDestroy {
     await this.writePool.query('SELECT 1');
   }
 
+  /** Renseignement CTI GLOBAL par CVE (hors tenant). Écriture gardée par rôle au niveau API. */
+  async upsertCti(cve: string, kev: boolean, exploited: boolean, epss: number | null): Promise<void> {
+    await this.writePool.query(
+      `INSERT INTO cti_signal (cve, kev, exploited, epss) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (cve) DO UPDATE SET kev = EXCLUDED.kev, exploited = EXCLUDED.exploited,
+         epss = EXCLUDED.epss, updated_at = now()`,
+      [cve, kev, exploited, epss],
+    );
+  }
+
+  async getCti(cve: string): Promise<{ kev: boolean; exploited: boolean; epss: number | null } | null> {
+    const r = await this.writePool.query<{ kev: boolean; exploited: boolean; epss: string | null }>(
+      'SELECT kev, exploited, epss FROM cti_signal WHERE cve = $1',
+      [cve],
+    );
+    if (r.rows.length === 0) return null;
+    const row = r.rows[0];
+    return { kev: row.kev, exploited: row.exploited, epss: row.epss === null ? null : Number(row.epss) };
+  }
+
   /**
    * Résout le tenant (et l'actif) d'un agent. C'est LA requête inter-tenant,
    * faite AVANT de connaître le tenant : la table `agent` n'a pas de RLS et
