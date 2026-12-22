@@ -77,6 +77,33 @@ export interface CreatedTenant extends TenantSummary {
   provisioning: TenantProvisioning;
 }
 
+export interface BillingPlan {
+  currency: string;
+  base_cents: number;
+  incident_rate_cents: number;
+  agent_rate_cents: number;
+  vuln_rate_cents: number;
+  updated_at: string;
+}
+
+export interface UsageLineItem {
+  metric: string;
+  quantity: number;
+  unit_cents: number;
+  amount_cents: number;
+}
+
+export interface UsageStatement {
+  period: string;
+  window: { start: string; end: string };
+  quantities: { incidents: number; agents: number; vulnerabilities: number };
+  priced: boolean;
+  currency?: string;
+  line_items?: UsageLineItem[];
+  total_cents?: number;
+  note?: string;
+}
+
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
   vulnerabilities: { total: number; by_band: Record<string, number> };

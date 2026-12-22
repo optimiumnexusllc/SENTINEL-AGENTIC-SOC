@@ -2,6 +2,7 @@ import type { Band } from './priority';
 import type { ProfileFlags } from './admin-form';
 import type {
   Agent,
+  BillingPlan,
   CreatedTenant,
   DashboardSummary,
   Incident,
@@ -11,6 +12,7 @@ import type {
   PlaybookRunDetail,
   TenantProfile,
   TenantSummary,
+  UsageStatement,
   Vulnerability,
 } from './types';
 
@@ -159,6 +161,26 @@ export async function createTenant(
   });
   if (isOk(res.status)) return { ok: true, tenant: (await res.json()) as CreatedTenant };
   return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+// ---- Facturation (rôle admin ou plateforme) ----
+
+export function usagePath(period: string): string {
+  const params = new URLSearchParams({ period });
+  return `/v1/billing/usage?${params.toString()}`;
+}
+
+export async function getUsage(token: string, period: string): Promise<UsageStatement> {
+  const res = await fetch(`${apiBase()}${usagePath(period)}`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API facturation a répondu ${res.status}`);
+  return (await res.json()) as UsageStatement;
+}
+
+export async function getBillingPlan(token: string): Promise<BillingPlan | null> {
+  const res = await fetch(`${apiBase()}/v1/billing/plan`, { headers: authHeaders(token), cache: 'no-store' });
+  if (res.status === HTTP_NOT_FOUND) return null; // aucune grille posée pour ce tenant
+  if (!isOk(res.status)) throw new Error(`API grille a répondu ${res.status}`);
+  return (await res.json()) as BillingPlan;
 }
 
 export async function getDashboardSummary(token: string): Promise<DashboardSummary> {

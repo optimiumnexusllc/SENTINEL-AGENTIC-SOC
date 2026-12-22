@@ -315,6 +315,17 @@ contrôle déterministe.
 > priced=false + 404 grille, période 2026‑13 → 400, rôles 403) → **80 tests API**.
 > Contrat OpenAPI + RLS SQL (5 contrôles, `billing_plan` inclus) verts.
 
+> ✅ **Facturation — écran portail** : route `/billing` (admin ou plateforme)
+> avec sélecteur de période (12 derniers mois, navigation GET), relevé d'usage
+> (quantités mesurées + lignes de facturation et total **formatés en devise
+> depuis des centimes entiers**) et grille tarifaire en vigueur. État honnête
+> « non tarifé » (note, **aucun montant inventé**) quand aucune grille ; un 403
+> (rôle insuffisant) est signalé, jamais masqué. Helpers purs : `formatCents`,
+> `currentPeriod`/`isValidPeriod`/`recentPeriods` (UTC, bornes d'année),
+> composant `UsageStatementView`. Client API `getUsage`/`getBillingPlan`
+> (lève sur non‑2xx ; 404 → null). **+10 tests portail** → **79 tests portail**.
+> tsc strict + `next build` OK (`/billing` route dynamique). Phase 4 visible.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
