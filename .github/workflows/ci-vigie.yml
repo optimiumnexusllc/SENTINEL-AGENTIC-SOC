@@ -114,6 +114,21 @@ jobs:
       - name: Module Wazuh audit/migration — typecheck + tests
         run: npm --prefix vigie/packages/wazuh-migrate run verify
 
+  agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Agent compagnon Go — format
+        run: test -z "$(gofmt -l vigie/agent)"
+      - name: Agent compagnon Go — vet + tests
+        run: |
+          cd vigie/agent
+          go vet ./...
+          go test ./...
+
   portal:
     runs-on: ubuntu-latest
     steps:

@@ -372,6 +372,18 @@ contrôle déterministe.
 > build` OK. Captures régénérées : `portal.png` (facturation) + nouveau
 > `soar.png` (décision SOAR, 4‑eyes, garde déterministe), galerie au README.
 
+> ✅ **Agent compagnon Go — socle d'expédition (phase 3)** : binaire léger
+> (**stdlib uniquement**, aucun module externe) dans `vigie/agent/`. Il mappe un
+> `Finding` vers la charge d'ingestion (`BuildAlert`), dérive une
+> **`Idempotency-Key` stable par événement** (`IdempotencyKey`, hachage
+> agent+empreinte) et l'expédie via `Client.Ship` avec **rejeu sûr** : erreurs
+> transitoires (réseau/5xx/429) réessayées **avec la même clé** (backoff), 4xx non
+> réessayé, abandon après `MaxAttempts`. Exploite directement l'ingestion
+> exactement‑une‑fois livrée. **Tests Go (httptest)** : clé transmise, rejeu 5xx
+> même clé, pas de réessai 4xx, abandon après N, clé déterministe/distincte,
+> mapping vuln vs incident — `go vet` + `go test` + `gofmt` verts. **Job CI `agent`**
+> ajouté (`ci-vigie.yml`). Schéma `agent-flow.png` + README agent.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

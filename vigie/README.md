@@ -10,6 +10,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 | --- | --- |
 | ![Facturation](docs/screenshots/portal.png) | ![SOAR](docs/screenshots/soar.png) |
 
+![Flux agent compagnon — expédition exactement‑une‑fois](docs/screenshots/agent-flow.png)
+
 > **État : phases 1 à 4 livrées et testées** (fondations + plateforme + contenu +
 > commercialisation), **durabilité (phase 3) en cours**. L'**API** (NestJS,
 > PostgreSQL + RLS, OIDC/Keycloak), le **portail** (Next.js), l'**ingestion
@@ -33,7 +35,8 @@ vigie/
 │   │                     #    ingestion idempotente, facturation)
 │   └── regtimer/         # ✅ Service notifications réglementaires (Python)
 ├── agent-gateway/        # Ingress mTLS des agents (phase 2)
-├── agent/                # Agent compagnon Go (phase 3)
+├── agent/                # ✅ Agent compagnon Go (expédition idempotente ;
+│                         #    collecte/découverte à enrichir — phase 3)
 ├── packages/
 │   ├── contracts/        # ★ OpenAPI 3.1 — source de vérité de l'API
 │   ├── db/               # ★ Schéma PostgreSQL + RLS (isolation tenant)
