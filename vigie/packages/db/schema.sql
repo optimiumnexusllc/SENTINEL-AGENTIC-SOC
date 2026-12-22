@@ -205,6 +205,23 @@ CREATE TABLE billing_plan (
   updated_at           timestamptz NOT NULL DEFAULT now()
 );
 
+-- ---------------------------------------------------------------- idempotence
+-- Registre d'ingestion : rend l'ingestion EXACTEMENT-UNE-FOIS en effet malgré
+-- une livraison AU-MOINS-UNE-FOIS (retransmission agent, rejeu d'un bus). La clé
+-- (tenant_id, idem_key) est posée dans la MÊME transaction que la création de la
+-- vulnérabilité/l'incident ; une redélivrance retrouve le résultat et ne
+-- recrée rien. Tenant-scopé (ajouté à la boucle RLS). kind/result_id sont NULL
+-- entre la pose de la clé et la fin du traitement (même transaction).
+CREATE TABLE ingest_receipt (
+  tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  idem_key    text NOT NULL,
+  kind        text CHECK (kind IN ('vulnerability','incident')),
+  result_id   uuid,
+  band        text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, idem_key)
+);
+
 -- ====================================================== RLS (fail-closed)
 -- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),
 -- politique = égalité au tenant courant. app_tenant() renvoie NULL si non posé
@@ -212,7 +229,7 @@ CREATE TABLE billing_plan (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action','billing_plan']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

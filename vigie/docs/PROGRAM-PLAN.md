@@ -326,6 +326,21 @@ contrôle déterministe.
 > (lève sur non‑2xx ; 404 → null). **+10 tests portail** → **79 tests portail**.
 > tsc strict + `next build` OK (`/billing` route dynamique). Phase 4 visible.
 
+> ✅ **Ingestion durable — idempotence (phase 3)** : la livraison
+> **au‑moins‑une‑fois** (retransmission d'agent, rejeu d'un bus) devient
+> **exactement‑une‑fois en effet**. Registre `ingest_receipt` (clé
+> `(tenant_id, idem_key)`, sous RLS) posé **dans la même transaction** que la
+> création de la vulnérabilité/l'incident : une redélivrance retrouve le résultat
+> et ne recrée rien. Clé = en‑tête `Idempotency-Key` (prioritaire, retransmission
+> d'un même événement) ou, à défaut, **SHA‑256 du payload** (dédoublonnage par
+> contenu). Sûr en concurrence : `INSERT … ON CONFLICT DO NOTHING` + lock de ligne
+> font que la livraison concurrente bloque puis **rejoue** le résultat committé ;
+> un rollback laisse la clé libre (aucune alerte perdue). Réponse enrichie du
+> champ `replayed`. **3 e2e** (même clé → 1 insert + replayed, dédoublonnage par
+> hachage, clé distincte → nouvel enregistrement) → **83 tests API**. Contrat
+> OpenAPI (`/ingest/wazuh` + en‑tête) + RLS SQL (5 contrôles, `ingest_receipt`
+> inclus) verts.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

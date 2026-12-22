@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
 import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
 import { SoarService } from '../soar/soar.service';
@@ -9,6 +11,22 @@ export interface IngestResult {
   kind: 'vulnerability' | 'incident';
   id: string;
   band?: string;
+  replayed: boolean; // true = redélivrance reconnue, aucun nouveau traitement
+}
+
+interface ReceiptRow {
+  kind: 'vulnerability' | 'incident';
+  result_id: string;
+  band: string | null;
+}
+
+/**
+ * Clé d'idempotence par défaut quand l'appelant n'envoie pas d'en-tête
+ * `Idempotency-Key` : SHA-256 du payload brut. Deux livraisons du MÊME payload
+ * sont donc traitées comme un seul événement (dédoublonnage).
+ */
+export function alertIdempotencyKey(alert: WazuhAlert): string {
+  return `sha256:${createHash('sha256').update(JSON.stringify(alert)).digest('hex')}`;
 }
 
 interface AssetCx {
@@ -29,14 +47,49 @@ export class WazuhService {
     private readonly soar: SoarService,
   ) {}
 
-  async ingest(alert: WazuhAlert): Promise<IngestResult> {
+  async ingest(alert: WazuhAlert, idempotencyKey?: string): Promise<IngestResult> {
     const finding = normalize(alert);
     if (!finding.agentId) throw new BadRequestException('agent.id requis');
 
     const agent = await this.db.resolveAgent(finding.agentId);
     if (!agent) throw new NotFoundException('agent inconnu'); // pas de tenant résolu
 
+    const idemKey = idempotencyKey ?? alertIdempotencyKey(alert);
+
     return this.db.withTenant(agent.tenant, async (c) => {
+      // Pose la clé DANS la transaction. Conflit => déjà traité (ou en cours sur
+      // une tx concurrente qui nous débloque en committant) => rejeu du résultat.
+      const claim = await c.query(
+        `INSERT INTO ingest_receipt (tenant_id, idem_key) VALUES (app_tenant(), $1)
+         ON CONFLICT (tenant_id, idem_key) DO NOTHING RETURNING idem_key`,
+        [idemKey],
+      );
+      if (claim.rows.length === 0) {
+        const prev = await c.query<ReceiptRow>(
+          'SELECT kind, result_id, band FROM ingest_receipt WHERE idem_key = $1',
+          [idemKey],
+        );
+        const row = prev.rows[0];
+        return { accepted: true, kind: row.kind, id: row.result_id, band: row.band ?? undefined, replayed: true };
+      }
+
+      const outcome = await this.process(c, agent, finding);
+      await c.query('UPDATE ingest_receipt SET kind = $2, result_id = $3, band = $4 WHERE idem_key = $1', [
+        idemKey,
+        outcome.kind,
+        outcome.id,
+        outcome.band ?? null,
+      ]);
+      return { accepted: true, kind: outcome.kind, id: outcome.id, band: outcome.band, replayed: false };
+    });
+  }
+
+  private async process(
+    c: PoolClient,
+    agent: { tenant: string; assetId: string | null },
+    finding: ReturnType<typeof normalize>,
+  ): Promise<{ kind: 'vulnerability' | 'incident'; id: string; band?: string }> {
+    {
       if (finding.kind === 'vulnerability') {
         let cx: AssetCx = { criticality: 'moyenne', exposure: 'interne-etendu', active: true };
         if (agent.assetId) {
@@ -84,7 +137,7 @@ export class WazuhService {
             agentId: finding.agentId,
           },
         });
-        return { accepted: true, kind: 'vulnerability', id: r.rows[0].id, band };
+        return { kind: 'vulnerability', id: r.rows[0].id, band };
       }
 
       const r = await c.query<{ id: string }>(
@@ -104,7 +157,7 @@ export class WazuhService {
           agentId: finding.agentId,
         },
       });
-      return { accepted: true, kind: 'incident', id: r.rows[0].id };
-    });
+      return { kind: 'incident', id: r.rows[0].id };
+    }
   }
 }
