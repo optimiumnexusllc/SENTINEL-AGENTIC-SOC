@@ -18,6 +18,13 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Chaîne d'attestation des binaires d'agent](docs/screenshots/supplychain.png)
 
+![Couverture conformité — obligations citées ↔ preuves livrées](docs/screenshots/compliance.png)
+
+> **Conformité citable** : la matrice de traçabilité
+> [`docs/COMPLIANCE-MATRIX.md`](docs/COMPLIANCE-MATRIX.md) relie chaque obligation
+> (CRA, NIS2, RGPD, DORA — textes cités depuis EUR‑Lex) à la preuve livrée et
+> testée. C'est une traçabilité technique, pas une certification.
+
 > **État : phases 1 à 4 livrées et testées** (fondations + plateforme + contenu +
 > commercialisation), **durabilité (phase 3) en cours**. L'**API** (NestJS,
 > PostgreSQL + RLS, OIDC/Keycloak), le **portail** (Next.js), l'**ingestion

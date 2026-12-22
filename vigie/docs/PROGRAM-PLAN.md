@@ -432,6 +432,17 @@ contrôle déterministe.
 > binaire, publiés en artefacts. Doc `SUPPLY-CHAIN.md` complétée (vérif
 > `cosign verify-blob`), capture `supplychain.png`.
 
+> ✅ **Dossier de conformité citable (phase 5)** : `docs/COMPLIANCE-MATRIX.md`
+> relie chaque obligation (**CRA art. 14, NIS2 art. 21/23, RGPD art. 32/33,
+> DORA art. 19**) à la **preuve concrète livrée et testée** (RLS, SOAR, regtimer,
+> drill DR RPO=0, SBOM/signatures, audit append‑only, mTLS…), avec chemins et
+> tests. Textes **cités depuis EUR‑Lex** (URLs ELI + horodatage de vérification),
+> récupérés via l'expert réglementaire **Ansvar** — pas d'article inventé. Délais
+> réels repris du texte (24 h / 72 h / 1 mois ; RGPD 72 h ; CRA 24 h/72 h/14 j).
+> Cadre honnête : **matrice de traçabilité technique, ni certification ni avis
+> juridique**, déclenchement selon le profil déclaré du tenant. Capture
+> `compliance.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
