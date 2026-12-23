@@ -45,8 +45,9 @@ components:
         digest:      { type: string, description: empreinte sha256 (hex) du contenu canonique }
         signed:      { type: boolean }
         timestamped: { type: boolean }
+        archived:    { type: boolean, description: poussé au coffre WORM (S3) à l'émission }
         at:          { type: string, format: date-time }
-      required: [id, actor, digest, signed, timestamped, at]
+      required: [id, actor, digest, signed, timestamped, archived, at]
     Asset:
       type: object
       properties:

@@ -153,6 +153,7 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     expect(issueRes.body.digest).toBe(sealRes.body.digest); // même empreinte que le sceau
     expect(issueRes.body.signed).toBe(true); // clé de sceau posée dans ce test
     expect(issueRes.body.timestamped).toBe(false); // pas de TSA configurée ici
+    expect(issueRes.body.archived).toBe(false); // pas de coffre S3 configuré ici
     expect(typeof issueRes.body.at).toBe('string');
 
     const listRes = await srv().get('/v1/compliance/issuances').set('Authorization', auth);

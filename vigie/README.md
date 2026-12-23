@@ -36,6 +36,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Registre d'émissions de relevés — append-only, tenant-scopé](docs/screenshots/issuance.png)
 
+![Archivage WORM du relevé à l'émission — coffre S3, signature SigV4](docs/screenshots/archive.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une

@@ -590,6 +590,20 @@ contrôle déterministe.
 > contrôles** ; OpenAPI (schéma `IssuanceReceipt`) à jour. Capture
 > `issuance.png`.
 
+> ✅ **Archivage WORM à l'émission (phase 5)** : client S3 **écrit from scratch**
+> (`compliance/archive.ts`, signature **AWS SigV4**, zéro dépendance SDK). À
+> chaque `POST /compliance/issue`, Vigie **pousse** le relevé PDF scellé, le
+> jeton d'horodatage `.tsr` et un reçu JSON vers le coffre configuré
+> (`COMPLIANCE_ARCHIVE_*` via OpenBao), sous
+> `releves/{tenant}/{empreinte}/…`. L'archivage se fait **avant** l'insertion
+> registre : `archived` est donc connu à l'INSERT (append-only préservé).
+> Dégradation **honnête** (CLAUDE.md §4) : coffre non configuré → non tenté
+> (`archived=false`) ; configuré mais PUT en échec → `archived=false` **et erreur
+> journalisée** (jamais d'archivage feint). **Testé contre un faux coffre local**
+> : SigV4 vérifiée, `x-amz-content-sha256 = SHA-256(corps)`, octets relayés
+> intègres, `5xx → false`. **+4 tests API** → **119 tests API** (28 suites) ;
+> colonne `report_issuance.archived` ; OpenAPI à jour. Capture `archive.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

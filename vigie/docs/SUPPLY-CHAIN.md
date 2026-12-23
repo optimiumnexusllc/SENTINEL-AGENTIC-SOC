@@ -139,3 +139,31 @@ openssl ts -verify -in releve.tsr -queryfile releve.tsq -CAfile <tsa-ca.pem>
 Le jeton `.tsr` prouve que l'empreinte du relevé existait à la date attestée par
 la TSA. La requête produite est conforme (vérifiée par `openssl ts -query -text`
 et `openssl asn1parse`).
+
+### Archivage WORM à l'émission (coffre S3)
+
+`POST /v1/compliance/issue` **émet** un relevé et, en plus de l'inscrire au
+registre append-only, **pousse** automatiquement trois objets vers un coffre
+d'objets compatible S3 (write-once / WORM) lorsqu'il est configuré :
+
+- `releves/{tenant}/{empreinte}/releve.pdf` — le relevé scellé ;
+- `releves/{tenant}/{empreinte}/releve.tsr` — le jeton d'horodatage (si obtenu) ;
+- `releves/{tenant}/{empreinte}/receipt.json` — le reçu (acteur, empreinte, dates).
+
+Le client S3 est **écrit from scratch** (signature **AWS SigV4**, aucune
+dépendance SDK, cohérent avec `pdf.ts`/`tsa.ts`). Configuration par
+l'environnement, **secrets via OpenBao** (jamais dans le dépôt ni les logs) :
+
+```
+COMPLIANCE_ARCHIVE_ENDPOINT   # ex. https://s3.eu-west-3.amazonaws.com ou http://minio:9000
+COMPLIANCE_ARCHIVE_BUCKET
+COMPLIANCE_ARCHIVE_REGION     # défaut : us-east-1
+COMPLIANCE_ARCHIVE_ACCESS_KEY
+COMPLIANCE_ARCHIVE_SECRET_KEY
+```
+
+L'archivage a lieu **avant** l'insertion au registre : le champ `archived` est
+donc connu au moment de l'INSERT, ce qui préserve le caractère append-only (la
+ligne n'est jamais mise à jour après coup). Dégradation **honnête** : coffre non
+configuré → archivage non tenté (`archived=false`) ; configuré mais PUT en échec
+→ `archived=false` **et erreur journalisée** — jamais d'archivage feint.

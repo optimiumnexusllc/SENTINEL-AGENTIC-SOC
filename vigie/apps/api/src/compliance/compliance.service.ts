@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { AdminService, type TenantProfile } from '../admin/admin.service';
 import { DbService } from '../db/db.service';
@@ -6,6 +6,7 @@ import { REGIMES, type Regime, type RegimeTrigger } from './regimes';
 import { buildPdf, type PdfBlock } from './pdf';
 import { buildSeal, contentDigest, canonicalContent, type Seal } from './seal';
 import { timestampQuery } from './tsa';
+import { archiveConfigFromEnv, archivePut } from './archive';
 
 const SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // clé de sceau (OpenBao en prod)
 const TSA_URL_ENV = 'COMPLIANCE_TSA_URL'; // URL de l'Autorité d'Horodatage (OpenBao)
@@ -22,10 +23,14 @@ export interface IssuanceReceipt {
   digest: string;
   signed: boolean;
   timestamped: boolean;
+  archived: boolean;
   at: string;
 }
 
 const RECENT_ISSUANCES = 100;
+const PDF_CONTENT_TYPE = 'application/pdf';
+const TSR_CONTENT_TYPE = 'application/timestamp-reply';
+const JSON_CONTENT_TYPE = 'application/json';
 
 export interface RegimeStatus extends Regime {
   applicable: boolean;
@@ -45,6 +50,8 @@ export interface ComplianceMatrix {
  */
 @Injectable()
 export class ComplianceService {
+  private readonly log = new Logger(ComplianceService.name);
+
   constructor(
     private readonly admin: AdminService,
     private readonly db: DbService,
@@ -69,23 +76,57 @@ export class ComplianceService {
    * qu'un relevé donné a été émis, par qui, avec quelle empreinte et quand).
    */
   async issue(tenant: string, actor: string): Promise<IssuanceReceipt> {
-    const seal = await this.seal(tenant);
-    const timestamped = (await this.timestampToken(tenant)) !== null;
+    const { pdf, seal } = await this.report(tenant);
+    const tsr = await this.timestampToken(tenant);
+    const timestamped = tsr !== null;
+    // Archivage WORM AVANT l'insertion : le statut est donc connu au moment de
+    // l'INSERT, ce qui préserve le caractère append-only (aucun UPDATE ultérieur).
+    const archived = await this.archive(tenant, actor, seal, timestamped, pdf, tsr);
     return this.db.withTenant(tenant, async (c: PoolClient) => {
       const r = await c.query<{ id: string; at: string }>(
-        `INSERT INTO report_issuance (tenant_id, actor, digest, signed, timestamped)
-         VALUES (app_tenant(), $1, $2, $3, $4) RETURNING id, at`,
-        [actor, seal.digest, seal.signed, timestamped],
+        `INSERT INTO report_issuance (tenant_id, actor, digest, signed, timestamped, archived)
+         VALUES (app_tenant(), $1, $2, $3, $4, $5) RETURNING id, at`,
+        [actor, seal.digest, seal.signed, timestamped, archived],
       );
-      return { id: r.rows[0].id, actor, digest: seal.digest, signed: seal.signed, timestamped, at: r.rows[0].at };
+      return { id: r.rows[0].id, actor, digest: seal.digest, signed: seal.signed, timestamped, archived, at: r.rows[0].at };
     });
+  }
+
+  /**
+   * Pousse le relevé scellé, son jeton d'horodatage (s'il existe) et un reçu JSON
+   * vers le coffre d'objets WORM (S3) configuré. Renvoie false si le coffre n'est
+   * pas configuré (archivage simplement non tenté) ; false aussi en cas d'échec,
+   * mais alors l'échec est journalisé (pas d'échec silencieux — CLAUDE.md §4).
+   */
+  private async archive(
+    tenant: string,
+    actor: string,
+    seal: Seal,
+    timestamped: boolean,
+    pdf: Buffer,
+    tsr: Buffer | null,
+  ): Promise<boolean> {
+    const cfg = archiveConfigFromEnv(process.env);
+    if (!cfg) return false; // coffre non configuré : non tenté
+    const base = `releves/${tenant}/${seal.digest}`;
+    const receipt = Buffer.from(
+      JSON.stringify({ tenant, actor, digest: seal.digest, signed: seal.signed, timestamped, emitted_at: new Date().toISOString() }),
+    );
+    const puts = await Promise.all([
+      archivePut(cfg, `${base}/releve.pdf`, pdf, PDF_CONTENT_TYPE),
+      archivePut(cfg, `${base}/receipt.json`, receipt, JSON_CONTENT_TYPE),
+      ...(tsr ? [archivePut(cfg, `${base}/releve.tsr`, tsr, TSR_CONTENT_TYPE)] : []),
+    ]);
+    const ok = puts.every((p) => p);
+    if (!ok) this.log.error(`archivage du relevé incomplet pour le tenant ${tenant} (coffre configuré mais PUT en échec)`);
+    return ok;
   }
 
   /** Historique des relevés émis pour le tenant (append-only, plus récents d'abord). */
   issuances(tenant: string): Promise<IssuanceReceipt[]> {
     return this.db.withTenantRead(tenant, async (c: PoolClient) => {
       const r = await c.query<IssuanceReceipt>(
-        `SELECT id::text, actor, digest, signed, timestamped, at
+        `SELECT id::text, actor, digest, signed, timestamped, archived, at
          FROM report_issuance ORDER BY at DESC LIMIT $1`,
         [RECENT_ISSUANCES],
       );

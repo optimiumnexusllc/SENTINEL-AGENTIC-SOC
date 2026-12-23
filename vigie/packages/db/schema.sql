@@ -139,6 +139,7 @@ CREATE TABLE report_issuance (
   digest      text NOT NULL,         -- empreinte sha256 (hex) du contenu canonique
   signed      boolean NOT NULL,      -- relevé scellé (HMAC) au moment de l'émission
   timestamped boolean NOT NULL,      -- jeton RFC 3161 obtenu
+  archived    boolean NOT NULL DEFAULT false, -- poussé au coffre WORM (S3) à l'émission
   at          timestamptz NOT NULL DEFAULT now()
 );
 
