@@ -28,11 +28,11 @@ def arrow(x1, y, x2, color):
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
 <text x="40" y="52" fill="{INK}" font-size="24" font-weight="700">Chaîne d'attestation des binaires d'agent</text>
-<text x="40" y="80" fill="{CYAN}" font-size="14">Build reproductible → SBOM + signature keyless + provenance SLSA → vérifiable sur l'hôte</text>
+<text x="40" y="80" fill="{CYAN}" font-size="14">Build reproductible → SBOM + signature keyless + provenance SLSA → admission contraignante (cluster + hôtes)</text>
 
 {box(40, 120, 360, 150, "1 · Build reproductible", ["-trimpath · -buildvcs=false", "-ldflags '-s -w -buildid='", "CGO_ENABLED=0 → statique", "CI : 2 builds, mêmes octets"], CYAN)}
 {box(460, 120, 360, 150, "2 · Attestation (release)", ["cosign sign-blob (keyless)", "provenance SLSA (commit→binaire)", "SBOM CycloneDX par binaire", "bundle Sigstore + SHA256SUMS"], VIOLET)}
-{box(880, 120, 360, 150, "3 · Vérif. avant install", ["sha256sum -c SHA256SUMS", "cosign verify-blob --bundle", "identité OIDC du dépôt", "→ binaire de confiance"], GREEN)}
+{box(880, 120, 360, 150, "3 · Admission (contraignante)", ["Kyverno : signature + SLSA + SBOM", "images épinglées @sha256 (vigie-prod)", "hôtes : verify-binary.sh (gate)", "→ rien de non vérifié ne tourne"], GREEN)}
 
 {arrow(400, 195, 460, VIOLET)}
 {arrow(820, 195, 880, GREEN)}

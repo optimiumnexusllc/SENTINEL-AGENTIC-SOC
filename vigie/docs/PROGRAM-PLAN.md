@@ -477,6 +477,19 @@ contrôle déterministe.
 > mort évité). **+4 tests portail** → **90 tests portail** ; `next build` OK
 > (`/api/deadlines` + `/compliance`). Capture `deadlines.png` actualisée (pastille).
 
+> ✅ **Admission durcie — attestations & épinglage (phase 5)** : la politique
+> Kyverno `verify-images.yaml` exige désormais, au-delà de la signature keyless,
+> les **attestations** `slsa.dev/provenance/v1` et `cyclonedx.org/bom` (mêmes
+> identité/Rekor) ; nouvelle `require-digest-pinned.yaml` impose, dans
+> `vigie-prod`, l'**épinglage par digest** (`@sha256:`) et le **registre de
+> confiance** (bloque `:latest`, non épinglé, registres tiers). Pendant côté
+> hôtes : `scripts/verify-binary.sh` (intégrité + `cosign verify-blob`) **refuse
+> l'installation** d'un binaire d'agent non vérifié. Validateur
+> `validate_policy.py` étendu (attestations + politique d'épinglage) et
+> kubeconform sur les deux politiques — **verts en CI**. Capture `supplychain.png`
+> actualisée (volet admission). Rien de non vérifié ne tourne, en cluster comme
+> sur les hôtes.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

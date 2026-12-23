@@ -39,3 +39,24 @@ spec:
                     issuer: "https://token.actions.githubusercontent.com"
                     rekor:
                       url: https://rekor.sigstore.dev
+          # Au-delà de la signature : exiger les ATTESTATIONS produites au release
+          # (provenance SLSA + SBOM CycloneDX), signées par la même identité.
+          attestations:
+            - type: https://slsa.dev/provenance/v1
+              attestors:
+                - count: 1
+                  entries:
+                    - keyless:
+                        subject: "https://github.com/optimiumnexusllc/sentinel-agentic-soc/.github/workflows/release-vigie.yml@refs/tags/vigie-v*"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev
+            - type: https://cyclonedx.org/bom
+              attestors:
+                - count: 1
+                  entries:
+                    - keyless:
+                        subject: "https://github.com/optimiumnexusllc/sentinel-agentic-soc/.github/workflows/release-vigie.yml@refs/tags/vigie-v*"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev

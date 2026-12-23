@@ -4,3 +4,4 @@ kind: Kustomization
 # Politiques d'admission (cluster-scoped), synchronisées séparément de l'app.
 resources:
   - verify-images.yaml
+  - require-digest-pinned.yaml

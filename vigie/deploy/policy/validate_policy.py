@@ -12,10 +12,13 @@ import sys
 
 import yaml
 
-POLICY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kyverno", "verify-images.yaml")
+KYVERNO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kyverno")
+POLICY = os.path.join(KYVERNO_DIR, "verify-images.yaml")
+PIN_POLICY = os.path.join(KYVERNO_DIR, "require-digest-pinned.yaml")
 EXPECTED_ISSUER = "https://token.actions.githubusercontent.com"
 WORKFLOW_MARKER = "release-vigie.yml"
 IMAGE_PREFIX = "ghcr.io/optimiumnexusllc/vigie-"
+REQUIRED_ATTESTATIONS = ("https://slsa.dev/provenance/v1", "https://cyclonedx.org/bom")
 problems: list[str] = []
 
 
@@ -62,14 +65,39 @@ def main() -> int:
                         err("rekor.url manquant (transparence)")
             if not keyless_found:
                 err("aucun attestor keyless")
+            # Attestations exigées en admission (provenance SLSA + SBOM).
+            types = [a.get("type") for a in vi.get("attestations", [])]
+            for required in REQUIRED_ATTESTATIONS:
+                if required not in types:
+                    err(f"attestation requise manquante : {required}")
+
+    validate_pin_policy()
 
     if problems:
         print(f"ÉCHEC : {len(problems)} problème(s) :")
         for p in problems:
             print(f"  - {p}")
         return 1
-    print("OK : ClusterPolicy Enforce, images Vigie, attestor keyless + Rekor, digest + signature requis.")
+    print("OK : signature keyless + Rekor, provenance SLSA + SBOM exigées, épinglage par digest imposé.")
     return 0
+
+
+def validate_pin_policy() -> None:
+    # Politique d'épinglage par digest / registre de confiance.
+    if not os.path.exists(PIN_POLICY):
+        err("politique require-digest-pinned.yaml absente")
+        return
+    with open(PIN_POLICY, encoding="utf-8") as fh:
+        doc = yaml.safe_load(fh)
+    if doc.get("kind") != "ClusterPolicy":
+        err("require-digest-pinned : ClusterPolicy attendu")
+    if doc.get("spec", {}).get("validationFailureAction") != "Enforce":
+        err("require-digest-pinned : validationFailureAction doit être Enforce")
+    blob = yaml.safe_dump(doc)
+    if "@sha256:" not in blob:
+        err("require-digest-pinned : l'exigence @sha256: (épinglage) est absente")
+    if "ghcr.io/optimiumnexusllc" not in blob:
+        err("require-digest-pinned : le registre de confiance n'est pas imposé")
 
 
 if __name__ == "__main__":

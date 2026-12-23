@@ -76,3 +76,18 @@ cosign verify-blob vigie-agent \
   --certificate-identity-regexp '^https://github.com/optimiumnexusllc/sentinel-agentic-soc/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+---
+
+## Admission : images (cluster) et binaires (hôtes)
+
+Deux portes d'admission rendent les attestations **contraignantes**, pas seulement disponibles.
+
+**Images, en cluster (Kyverno, Enforce) :**
+- `verify-images.yaml` — exige une **signature keyless** (identité du workflow de release, Rekor) **et** les **attestations** `https://slsa.dev/provenance/v1` (provenance SLSA) et `https://cyclonedx.org/bom` (SBOM CycloneDX) ; réécrit le tag en digest.
+- `require-digest-pinned.yaml` — dans `vigie-prod`, toute image doit être **épinglée par digest** (`@sha256:`) et provenir de `ghcr.io/optimiumnexusllc` ; bloque `:latest`, images non épinglées et registres tiers.
+
+Contrôle structurel : `deploy/policy/validate_policy.py` (CI) ; schéma : kubeconform (CI).
+
+**Binaires, à l'installation sur les hôtes (pendant de l'admission) :**
+- `scripts/verify-binary.sh <binaire> <bundle.cosign> <SHA256SUMS>` : vérifie l'**intégrité** (empreinte publiée) puis la **signature keyless** (`cosign verify-blob`, identité du dépôt) et **refuse l'installation** sinon. À câbler dans l'installeur d'hôte comme gate de déploiement.

@@ -1,0 +1,45 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: vigie-require-digest-pinned
+  annotations:
+    policies.kyverno.io/title: Images épinglées par digest, registre de confiance
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/description: >-
+      Défense en profondeur : dans vigie-prod, toute image de conteneur doit être
+      référencée par digest immuable (@sha256:) et provenir du registre de
+      confiance ghcr.io/optimiumnexusllc. Bloque les tags mobiles (:latest), les
+      images non épinglées et les registres tiers — complète la vérification de
+      signature/attestations (intégrité de la chaîne d'approvisionnement, CRA).
+spec:
+  validationFailureAction: Enforce
+  background: true
+  failurePolicy: Fail
+  rules:
+    - name: interdire-images-non-epinglees
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - vigie-prod
+      validate:
+        message: >-
+          Image refusée : dans vigie-prod, chaque image doit être épinglée par
+          digest (@sha256:) et provenir de ghcr.io/optimiumnexusllc.
+        foreach:
+          - list: "request.object.spec.containers"
+            deny:
+              conditions:
+                any:
+                  - key: "{{ regex_match('^ghcr.io/optimiumnexusllc/.+@sha256:[a-f0-9]{64}$', '{{ element.image }}') }}"
+                    operator: Equals
+                    value: false
+          - list: "request.object.spec.initContainers || `[]`"
+            deny:
+              conditions:
+                any:
+                  - key: "{{ regex_match('^ghcr.io/optimiumnexusllc/.+@sha256:[a-f0-9]{64}$', '{{ element.image }}') }}"
+                    operator: Equals
+                    value: false

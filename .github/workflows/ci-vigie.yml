@@ -100,7 +100,8 @@ jobs:
           kubeconform -strict -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.Kind}}_{{.Version}}.json' \
-            vigie/deploy/policy/kyverno/verify-images.yaml
+            vigie/deploy/policy/kyverno/verify-images.yaml \
+            vigie/deploy/policy/kyverno/require-digest-pinned.yaml
 
   wazuh-migrate:
     runs-on: ubuntu-latest
