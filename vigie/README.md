@@ -64,6 +64,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Tête de chaîne scellée + horodatée — ancrage externe](docs/screenshots/head.png)
 
+![Vérificateur d'ancre autonome — openssl seul, sans Vigie](docs/screenshots/anchor.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une

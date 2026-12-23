@@ -826,6 +826,17 @@ contrôle déterministe.
 > base64) → **172 tests API** (40 suites) ; OpenAPI à jour. Capture `head.png`.
 > La piste d'audit des exports est désormais **ancrable hors Vigie**.
 
+> ✅ **Vérificateur d'ancre autonome (phase 5)** : `scripts/verify-anchor.sh`
+> (**openssl seul**, ni Node ni Vigie) confirme une ancre PASSÉE de la tête de
+> chaîne à partir de la sauvegarde de `/export-log/head` (`head.json`) : sceau
+> HMAC de la tête (si `--key`) et horodatage RFC 3161 — jeton décodé du champ
+> base64 `timestamp_token` ou passé via `--tsr` — contre la CA de la TSA (si
+> `--ca`). Sort en échec si la tête est altérée. Prouvé de bout en bout (tête
+> authentique → code 0 ; sceau falsifié → code 1 ; tête absente → rejet ;
+> décodage base64 du jeton) ; **smoke CI**. RUNBOOK (section ancrage). Capture
+> `anchor.png`. Complète `verify-archive.sh` : l'auditeur valide **archives ET
+> ancres** du registre, openssl seul, sans Vigie.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

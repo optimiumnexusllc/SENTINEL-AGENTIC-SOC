@@ -151,6 +151,25 @@ kubectl scale deploy/vigie-portal -n vigie-passive --replicas=3
 GET /v1/cluster/status                 # node_role=primary, in_recovery=false
 ```
 
+### Ancrer et vérifier la tête du registre d'exports
+
+La piste d'audit des exports est append-only, chaînée et **ancrable hors Vigie**.
+Périodiquement, un auditeur sauvegarde la tête scellée + horodatée et la vérifie
+plus tard, sans Vigie, avec `openssl` seul :
+
+```bash
+# Ancrer (sauvegarde chez un tiers) :
+curl -H "Authorization: Bearer $TOK" .../v1/platform/compliance/export-log/head > head.json
+# Vérifier une ancre passée :
+vigie/scripts/verify-anchor.sh head.json --key <cle-de-sceau> --ca <tsa-ca.pem>
+```
+
+Le script confirme le sceau HMAC de la tête et, si une CA est fournie, que le
+jeton RFC 3161 (décodé du champ `timestamp_token`, ou passé via `--tsr`) horodate
+bien ce `head_hash`. Il sort en échec (code ≠ 0) si la tête est altérée. Ainsi,
+même une ré-écriture complète du journal est détectable : la tête passée est
+attestée par la TSA.
+
 La région passive est décrite par `vigie/deploy/kustomize/overlays/active-passive`
 (cluster PostgreSQL en mode réplica, streaming depuis le primaire). Avant
 promotion, elle est en lecture seule ; `GET /v1/cluster/status` y renvoie

@@ -110,6 +110,21 @@ jobs:
           fi
           echo "smoke vérificateur OK : relevé + snapshot + lot acceptés, altérés rejetés"
 
+      - name: Vérificateur d'ancre — smoke (openssl seul ; sceau de tête)
+        run: |
+          set -e
+          KEY=cle-ci
+          HH=$(printf 'tete-ci' | openssl dgst -sha256 -r | sed 's/ .*//')
+          SEAL=$(printf '%s' "$HH" | openssl dgst -sha256 -hmac "$KEY" -r | sed 's/ .*//')
+          printf '{"head_hash":"%s","count":1,"seal":"%s","timestamped":false,"timestamp_token":null}' "$HH" "$SEAL" > /tmp/head.json
+          bash vigie/scripts/verify-anchor.sh /tmp/head.json --key "$KEY"
+          # Sceau falsifié -> ancre rejetée.
+          printf '{"head_hash":"%s","count":1,"seal":"deadbeef","timestamp_token":null}' "$HH" > /tmp/head-bad.json
+          if bash vigie/scripts/verify-anchor.sh /tmp/head-bad.json --key "$KEY"; then
+            echo "ERREUR : une ancre au sceau falsifié a été acceptée" >&2; exit 1
+          fi
+          echo "smoke ancre OK : tête authentique acceptée, sceau falsifié rejeté"
+
   deploy-manifests:
     runs-on: ubuntu-latest
     steps:
