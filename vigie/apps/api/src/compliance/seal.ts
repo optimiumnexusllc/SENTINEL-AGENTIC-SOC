@@ -1,0 +1,51 @@
+// Scellement probant du relevé de conformité, en primitives PURES.
+//
+// - empreinte : SHA-256 d'une représentation CANONIQUE du contenu (profil +
+//   régimes applicables + échéances), déterministe et SANS horodatage, donc
+//   recalculable par un auditeur à partir de la matrice.
+// - sceau : HMAC-SHA256(empreinte) avec une clé de service (OpenBao en prod) ;
+//   prouve que l'empreinte a été émise par CETTE instance Vigie. Honnête : c'est
+//   un sceau à clé symétrique (intégrité + origine instance), pas une signature
+//   à clé publique. Sans clé configurée, le relevé est « non scellé » (signalé).
+
+import { createHash, createHmac } from 'node:crypto';
+import type { ComplianceMatrix } from './compliance.service';
+
+/** Représentation canonique, stable et sans horodatage, du contenu scellé. */
+export function canonicalContent(matrix: ComplianceMatrix, tenant: string): string {
+  const regimes = matrix.regimes
+    .filter((r) => r.applicable)
+    .map((r) => `${r.id}|${r.framework} ${r.article}|${r.deadlines.map((d) => `${d.label}=${d.within}`).join(';')}`)
+    .join('\n');
+  return [
+    `tenant=${tenant}`,
+    `declared=${matrix.declared}`,
+    `manufacturer=${matrix.profile.is_manufacturer}`,
+    `essential=${matrix.profile.is_essential_entity}`,
+    `financial=${matrix.profile.is_financial_entity}`,
+    `regimes:\n${regimes}`,
+  ].join('\n');
+}
+
+export function contentDigest(canonical: string): string {
+  return createHash('sha256').update(canonical, 'utf8').digest('hex');
+}
+
+/** Sceau HMAC du digest, ou null si aucune clé n'est configurée. */
+export function sealDigest(digest: string, key: string | undefined): string | null {
+  if (!key) return null;
+  return createHmac('sha256', key).update(digest, 'utf8').digest('hex');
+}
+
+export interface Seal {
+  algorithm: string;
+  digest: string; // sha256 hex du contenu canonique
+  seal: string | null; // hmac-sha256 hex, ou null si non scellé
+  signed: boolean;
+}
+
+export function buildSeal(matrix: ComplianceMatrix, tenant: string, key: string | undefined): Seal {
+  const digest = contentDigest(canonicalContent(matrix, tenant));
+  const seal = sealDigest(digest, key);
+  return { algorithm: 'sha256 + hmac-sha256', digest, seal, signed: seal !== null };
+}

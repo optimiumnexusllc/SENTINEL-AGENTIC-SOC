@@ -8,6 +8,7 @@ import { setupOidc, type OidcHarness } from './helpers/oidc-test';
 
 const TENANT_DECL = 'd1d1d1d1-dddd-4ddd-8ddd-dddddddddddd'; // fabricant + entité essentielle
 const TENANT_BARE = 'd2d2d2d2-dddd-4ddd-8ddd-dddddddddddd'; // non déclaré
+const SHA256_HEX_LEN = 64;
 
 interface Regime {
   id: string;
@@ -19,6 +20,7 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
   let oidc: OidcHarness;
 
   beforeAll(async () => {
+    process.env.COMPLIANCE_SIGNING_KEY = 'cle-de-sceau-de-test'; // OpenBao en prod
     oidc = await setupOidc();
     const admin = new Pool({
       host: process.env.PGHOST,
@@ -98,5 +100,27 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     const body = res.body as Buffer;
     expect(body.subarray(0, '%PDF-'.length).toString('latin1')).toBe('%PDF-');
     expect(body.toString('latin1')).toContain('Releve de conformite');
+    // Le relevé est scellé : empreinte en en-tête et dans le document.
+    expect(res.headers['x-content-digest']).toContain('sha256:');
+    expect(body.toString('latin1')).toContain('Empreinte'); // ligne de scellement (parenthèses échappées dans le flux)
+  });
+
+  it('expose un sceau vérifiable, cohérent avec l’en-tête du PDF', async () => {
+    const auth = `Bearer ${await token(TENANT_DECL, ['admin'])}`;
+    const sealRes = await srv().get('/v1/compliance/seal').set('Authorization', auth);
+    expect(sealRes.status).toBe(HttpStatus.OK);
+    expect(sealRes.body.signed).toBe(true); // COMPLIANCE_SIGNING_KEY posé dans ce test
+    expect(sealRes.body.digest).toHaveLength(SHA256_HEX_LEN);
+
+    const pdfRes = await srv()
+      .get('/v1/compliance/report.pdf')
+      .set('Authorization', auth)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(pdfRes.headers['x-content-digest']).toBe(`sha256:${sealRes.body.digest}`);
   });
 });

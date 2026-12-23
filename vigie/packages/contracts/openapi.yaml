@@ -359,14 +359,36 @@ paths:
         '503': { $ref: '#/components/responses/Problem' }
   /compliance/report.pdf:
     get:
-      summary: Relevé de conformité du tenant en PDF (rôle admin ou plateforme)
-      description: Document archivable/signable, dérivé de la matrice (déterministe).
+      summary: Relevé de conformité du tenant en PDF scellé (rôle admin ou plateforme)
+      description: >
+        Document archivable, dérivé de la matrice (déterministe). Scellé :
+        l'empreinte SHA-256 du contenu canonique et le sceau HMAC sont dans le
+        document et renvoyés en en-têtes X-Content-Digest / X-Compliance-Seal.
       responses:
         '200':
           description: PDF
+          headers:
+            X-Content-Digest: { schema: { type: string }, description: 'sha256:<hex>' }
+            X-Compliance-Seal: { schema: { type: string }, description: 'HMAC-SHA256 hex, ou "unsigned"' }
           content:
             application/pdf:
               schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/Problem' }
+  /compliance/seal:
+    get:
+      summary: Sceau du relevé courant (empreinte + HMAC) pour vérification
+      responses:
+        '200':
+          description: Sceau
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  algorithm: { type: string }
+                  digest:    { type: string }
+                  seal:      { type: string, nullable: true }
+                  signed:    { type: boolean }
         '403': { $ref: '#/components/responses/Problem' }
   /compliance/matrix:
     get:

@@ -91,3 +91,31 @@ Contrôle structurel : `deploy/policy/validate_policy.py` (CI) ; schéma : kubec
 
 **Binaires, à l'installation sur les hôtes (pendant de l'admission) :**
 - `scripts/verify-binary.sh <binaire> <bundle.cosign> <SHA256SUMS>` : vérifie l'**intégrité** (empreinte publiée) puis la **signature keyless** (`cosign verify-blob`, identité du dépôt) et **refuse l'installation** sinon. À câbler dans l'installeur d'hôte comme gate de déploiement.
+
+---
+
+## Relevé de conformité scellé
+
+Le relevé PDF (`GET /v1/compliance/report.pdf`) est **scellé** pour l'archivage probant :
+
+- **Empreinte** : SHA-256 d'une représentation canonique du contenu (profil +
+  régimes applicables + échéances, **sans horodatage**), donc recalculable.
+- **Sceau** : HMAC-SHA256 de l'empreinte avec une clé de service
+  (`COMPLIANCE_SIGNING_KEY`, fournie par **OpenBao** via le secret
+  `vigie-api-secrets` — aucune clé dans le dépôt). Sceau symétrique : il atteste
+  l'intégrité et l'origine (cette instance Vigie), pas une signature à clé publique.
+
+L'empreinte et le sceau figurent **dans le document** et en en-têtes
+`X-Content-Digest` / `X-Compliance-Seal`. Sans clé configurée, le relevé est
+émis **« non scellé »** (signalé, jamais masqué).
+
+### Vérifier une archive
+
+```bash
+# Empreinte attendue du contenu courant (sans re-télécharger le PDF) :
+curl -s -H "Authorization: Bearer <jeton>" https://<api>/v1/compliance/seal
+# -> { "digest": "<sha256>", "seal": "<hmac>", "signed": true }
+```
+
+Comparer le `digest` renvoyé à l'empreinte imprimée dans le PDF archivé : s'ils
+diffèrent, le contenu réglementaire du tenant a changé depuis l'émission.

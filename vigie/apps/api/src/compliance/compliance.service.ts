@@ -2,6 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { AdminService, type TenantProfile } from '../admin/admin.service';
 import { REGIMES, type Regime, type RegimeTrigger } from './regimes';
 import { buildPdf, type PdfBlock } from './pdf';
+import { buildSeal, type Seal } from './seal';
+
+const SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // clé de sceau (OpenBao en prod)
+
+export interface SignedReport {
+  pdf: Buffer;
+  seal: Seal;
+}
 
 export interface RegimeStatus extends Regime {
   applicable: boolean;
@@ -36,9 +44,15 @@ export class ComplianceService {
     };
   }
 
-  /** Relevé de conformité du tenant en PDF (données de la matrice ; déterministe). */
-  async report(tenant: string): Promise<Buffer> {
+  /** Sceau du relevé courant (empreinte + HMAC), pour vérification par un auditeur. */
+  async seal(tenant: string): Promise<Seal> {
+    return buildSeal(await this.matrix(tenant), tenant, process.env[SIGNING_KEY_ENV]);
+  }
+
+  /** Relevé de conformité du tenant en PDF scellé (données de la matrice). */
+  async report(tenant: string): Promise<SignedReport> {
     const m = await this.matrix(tenant);
+    const seal = buildSeal(m, tenant, process.env[SIGNING_KEY_ENV]);
     const applicable = m.regimes.filter((r) => r.applicable);
     const header: PdfBlock[] = [
       { kind: 'h1', text: 'Releve de conformite - Vigie' },
@@ -58,13 +72,17 @@ export class ComplianceService {
     ]);
     const footer: PdfBlock[] = [
       { kind: 'spacer' },
+      { kind: 'h2', text: 'Scellement' },
+      { kind: 'p', text: `Empreinte (sha256) : ${seal.digest}` },
+      { kind: 'p', text: seal.signed ? `Sceau (hmac-sha256) : ${seal.seal}` : 'Sceau : non scelle (aucune cle configuree)' },
+      { kind: 'spacer' },
       {
         kind: 'p',
         text: 'Matrice de tracabilite technique - ni certification ni avis juridique. Le declenchement depend du profil declare du tenant. Textes cites depuis EUR-Lex.',
       },
       { kind: 'p', text: 'OPTIMIUM NEXUS LLC - Vigie, edition enterprise.' },
     ];
-    return buildPdf({ blocks: [...header, ...regimeBlocks, ...footer] });
+    return { pdf: buildPdf({ blocks: [...header, ...regimeBlocks, ...footer] }), seal };
   }
 }
 

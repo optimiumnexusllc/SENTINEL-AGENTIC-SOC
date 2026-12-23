@@ -535,6 +535,18 @@ contrôle déterministe.
 > smoke rompt. **7 étapes vertes** → **99 tests API** ; aucune régression. Capture
 > `smoke.png`.
 
+> ✅ **Relevé de conformité scellé (phase 5)** : le PDF (`/v1/compliance/report.pdf`)
+> porte désormais une **empreinte SHA‑256** d'une représentation **canonique sans
+> horodatage** (recalculable) et un **sceau HMAC‑SHA256** avec une clé de service
+> (`COMPLIANCE_SIGNING_KEY` via OpenBao / `vigie-api-secrets` — aucune clé au dépôt),
+> dans le document **et** en en‑têtes `X-Content-Digest` / `X-Compliance-Seal`.
+> Endpoint `GET /v1/compliance/seal` pour vérifier une archive sans la
+> re‑télécharger. Sans clé → « non scellé » (signalé). Primitives **pures**
+> (`seal.ts`) testées (empreinte déterministe et sensible au contenu, HMAC vérifié
+> contre vecteur, non‑scellé sans clé). **+4 tests API** → **103 tests API** ;
+> OpenAPI à jour ; doc de vérification (SUPPLY‑CHAIN). Capture `pdf.png` actualisée
+> (section Scellement).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

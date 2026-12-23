@@ -1,7 +1,8 @@
-import { Controller, ForbiddenException, Get, Header, Req, StreamableFile } from '@nestjs/common';
-import type { Request } from 'express';
+import { Controller, ForbiddenException, Get, Header, Req, Res, StreamableFile } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { ComplianceService, type ComplianceMatrix } from './compliance.service';
+import type { Seal } from './seal';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -26,12 +27,20 @@ export class ComplianceController {
     return this.svc.matrix(requireComplianceRead(req));
   }
 
-  // Relevé PDF téléchargeable (archivable / signable hors ligne).
+  // Relevé PDF scellé ; l'empreinte et le sceau sont aussi en en-têtes.
   @Get('report.pdf')
   @Header('Content-Type', 'application/pdf')
   @Header('Content-Disposition', 'attachment; filename="releve-conformite-vigie.pdf"')
-  async report(@Req() req: AuthedRequest): Promise<StreamableFile> {
-    const pdf = await this.svc.report(requireComplianceRead(req));
+  async report(@Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const { pdf, seal } = await this.svc.report(requireComplianceRead(req));
+    res.setHeader('X-Content-Digest', `sha256:${seal.digest}`);
+    res.setHeader('X-Compliance-Seal', seal.signed && seal.seal ? seal.seal : 'unsigned');
     return new StreamableFile(pdf); // flux binaire brut (pas de sérialisation JSON)
+  }
+
+  // Sceau du relevé courant (pour vérifier une archive sans la re-télécharger).
+  @Get('seal')
+  seal(@Req() req: AuthedRequest): Promise<Seal> {
+    return this.svc.seal(requireComplianceRead(req));
   }
 }

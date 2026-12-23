@@ -24,6 +24,10 @@ const pdf = buildPdf({ blocks: [
   { kind:'p', text:'  Echeances : Alerte precoce (<= 24 h) ; Notification d incident (<= 72 h) ; Rapport final (<= 1 mois)' },
   { kind:'p', text:'  Source : https://eur-lex.europa.eu/eli/dir/2022/2555/oj#art_23' },
   { kind:'spacer' },
+  { kind:'h2', text:'Scellement' },
+  { kind:'p', text:'Empreinte (sha256) : 9f1c4e7a2b6d8f05e3a1c7b9d2f4068a1c3e5079b2d4f6081a3c5e7092b4d6f81' },
+  { kind:'p', text:'Sceau (hmac-sha256) : 3b7d1f9028c4a6e5017b9d3f5082a4c6e8091b3d5f7092a4c6e8071b9d3f50824' },
+  { kind:'spacer' },
   { kind:'p', text:'Matrice de tracabilite technique - ni certification ni avis juridique. Textes cites depuis EUR-Lex.' },
   { kind:'p', text:'OPTIMIUM NEXUS LLC - Vigie, edition enterprise.' },
 ]});
