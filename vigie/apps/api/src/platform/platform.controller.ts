@@ -1,7 +1,7 @@
-import { Controller, ForbiddenException, Get, Header, Req } from '@nestjs/common';
+import { ConflictException, Controller, ForbiddenException, Get, Header, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { PlatformService, type PlatformComplianceOverview } from './platform.service';
+import { PlatformService, type IssueAllReport, type PlatformComplianceOverview } from './platform.service';
 import { overviewToCsv } from './csv';
 
 type AuthedRequest = Request & { auth: AuthContext };
@@ -20,6 +20,18 @@ export class PlatformController {
   compliance(@Req() req: AuthedRequest): Promise<PlatformComplianceOverview> {
     requirePlatform(req);
     return this.svc.complianceOverview();
+  }
+
+  // ÉMISSION GROUPÉE sous leadership : ré-émet + archive les relevés non archivés.
+  // Une seule réplique l'exécute (actif/actif) ; sinon 409 (déjà en cours).
+  @Post('compliance/issue-all')
+  async issueAll(@Req() req: AuthedRequest): Promise<IssueAllReport> {
+    requirePlatform(req);
+    const report = await this.svc.issueAll(req.auth.sub);
+    if (!report.ran) {
+      throw new ConflictException('émission groupée déjà en cours sur une autre réplique (leadership détenu)');
+    }
+    return report;
   }
 
   // Même agrégation, export CSV (RFC 4180) pour tableaux de bord / revues GRC.

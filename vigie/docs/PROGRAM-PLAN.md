@@ -647,6 +647,20 @@ contrôle déterministe.
 > → **130 tests API** (31 suites) ; RLS **7 contrôles** ; OpenAPI (`/cluster/status`)
 > ; ARCHITECTURE-HA + RUNBOOK §9. Captures `ha.png`.
 
+> ✅ **Émission groupée sous leadership (phase 5)** :
+> `POST /v1/platform/compliance/issue-all` (rôle plateforme) balaye le parc et
+> **ré-émet + archive** le relevé de chaque tenant dont la dernière émission
+> n'est pas archivée (ou jamais émise). **Garde de cluster** : enveloppé dans
+> `cluster.withLeadership()` — une seule réplique l'exécute en actif/actif
+> (**409** si le leadership est détenu ailleurs, testé en contention réelle).
+> **Idempotent** : un tenant déjà archivé est ignoré. **Dégradation honnête par
+> tenant** : une erreur est consignée (`error`), le balayage continue ; totaux
+> `candidates/issued/archived/failed`. Portail : bouton « Émettre + archiver les
+> relevés manquants » (résumé, 409, erreur). **+3 tests API** (émission groupée,
+> garde 409, 403) → **133 tests API** (31 suites) ; **+3 tests portail** → **95**
+> ; OpenAPI (`/platform/compliance/issue-all`). Capture `issueall.png`. Ferme la
+> boucle avec la posture d'archivage du parc.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

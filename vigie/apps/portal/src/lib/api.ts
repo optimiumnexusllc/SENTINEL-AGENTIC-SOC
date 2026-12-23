@@ -8,6 +8,7 @@ import type {
   DashboardSummary,
   OpenDeadlines,
   PlatformComplianceOverview,
+  IssueAllReport,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -190,6 +191,19 @@ export async function getPlatformComplianceCsv(token: string): Promise<string> {
   const res = await fetch(`${apiBase()}/v1/platform/compliance.csv`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API CSV parc a répondu ${res.status}`);
   return res.text();
+}
+
+// Émission groupée sous leadership. Renvoie le rapport, ou un statut 409 (déjà en
+// cours sur une autre réplique) distingué honnêtement de toute autre erreur.
+export async function postPlatformIssueAll(token: string): Promise<{ status: number; report: IssueAllReport | null }> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance/issue-all`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    cache: 'no-store',
+  });
+  if (res.status === HTTP_CONFLICT) return { status: HTTP_CONFLICT, report: null };
+  if (!isOk(res.status)) throw new Error(`API émission groupée a répondu ${res.status}`);
+  return { status: res.status, report: (await res.json()) as IssueAllReport };
 }
 
 // ---- Facturation (rôle admin ou plateforme) ----

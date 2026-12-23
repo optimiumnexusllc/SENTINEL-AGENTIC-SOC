@@ -322,6 +322,46 @@ paths:
                   leadership_capable:  { type: boolean }
                   at:                  { type: string, format: date-time }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/issue-all:
+    post:
+      summary: Émission groupée sous leadership — ré-émet et archive les relevés non archivés (rôle plateforme)
+      description: >
+        Balaye le parc et ré-émet (puis archive) le relevé de chaque tenant dont
+        la dernière émission n'est pas archivée (ou jamais émise). Protégé par
+        l'élection de leader : une seule réplique l'exécute à la fois en
+        actif/actif (409 si déjà en cours ailleurs). Chaque tenant dégrade
+        indépendamment : une erreur est consignée par tenant, le balayage continue.
+      responses:
+        '200':
+          description: Rapport d'émission groupée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ran:          { type: boolean }
+                  leader:       { type: string, nullable: true }
+                  generated_at: { type: string, format: date-time }
+                  totals:
+                    type: object
+                    properties:
+                      candidates: { type: integer }
+                      issued:     { type: integer }
+                      archived:   { type: integer }
+                      failed:     { type: integer }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tenant:   { type: string, format: uuid }
+                        slug:     { type: string }
+                        skipped:  { type: boolean }
+                        issued:   { type: boolean }
+                        archived: { type: boolean }
+                        error:    { type: string, nullable: true }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /platform/compliance:
     get:
       summary: Tableau de bord conformité du parc (rôle plateforme)

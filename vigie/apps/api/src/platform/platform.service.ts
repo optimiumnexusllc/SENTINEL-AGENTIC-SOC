@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ComplianceService } from '../compliance/compliance.service';
+import { ClusterService } from '../cluster/cluster.service';
 import { IncidentsService } from '../incidents/incidents.service';
 import { TenantsService } from '../tenants/tenants.service';
 
@@ -33,6 +34,25 @@ export interface PlatformComplianceOverview {
 }
 
 const MAX_TENANTS = 200; // borne le fan-out de la vue plateforme
+const ISSUE_ALL_LOCK = 'platform-compliance-issue-all'; // verrou de leadership
+const EMPTY_TOTALS = { candidates: 0, issued: 0, archived: 0, failed: 0 };
+
+export interface TenantIssueResult {
+  tenant: string;
+  slug: string;
+  skipped: boolean; // déjà archivé -> non ré-émis
+  issued: boolean;
+  archived: boolean;
+  error: string | null; // dégradation honnête par tenant
+}
+
+export interface IssueAllReport {
+  ran: boolean; // false si une autre réplique détient déjà le leadership
+  leader: string | null; // identité de la réplique qui a exécuté
+  generated_at: string;
+  results: TenantIssueResult[];
+  totals: { candidates: number; issued: number; archived: number; failed: number };
+}
 
 /**
  * Vue plateforme (supervision du parc) : agrège, par tenant, le profil déclaré,
@@ -48,7 +68,54 @@ export class PlatformService {
     private readonly tenants: TenantsService,
     private readonly compliance: ComplianceService,
     private readonly incidents: IncidentsService,
+    private readonly cluster: ClusterService,
   ) {}
+
+  /**
+   * ÉMISSION GROUPÉE sous LEADERSHIP : ré-émet (et archive) le relevé de chaque
+   * tenant dont la dernière émission n'est pas archivée (ou jamais émise). Garde
+   * de cluster : enveloppé dans withLeadership — une seule réplique l'exécute à
+   * la fois en actif/actif (ran=false ailleurs, pas de double émission). Chaque
+   * tenant dégrade indépendamment : une erreur est consignée, le balayage continue.
+   */
+  async issueAll(actor: string): Promise<IssueAllReport> {
+    const status = await this.cluster.status();
+    const lease = await this.cluster.withLeadership(ISSUE_ALL_LOCK, async () => {
+      const all = (await this.tenants.list()).slice(0, MAX_TENANTS);
+      return Promise.all(all.map((t) => this.issueOne(t.id, t.slug, actor)));
+    });
+    if (!lease.ran) {
+      return { ran: false, leader: null, generated_at: new Date().toISOString(), results: [], totals: EMPTY_TOTALS };
+    }
+    const results = lease.result ?? [];
+    const issued = results.filter((r) => r.issued);
+    return {
+      ran: true,
+      leader: status.instance,
+      generated_at: new Date().toISOString(),
+      results,
+      totals: {
+        candidates: results.filter((r) => !r.skipped).length,
+        issued: issued.length,
+        archived: issued.filter((r) => r.archived).length,
+        failed: results.filter((r) => r.error !== null).length,
+      },
+    };
+  }
+
+  private async issueOne(id: string, slug: string, actor: string): Promise<TenantIssueResult> {
+    const last = await this.compliance.lastIssuance(id);
+    if (last?.archived === true) {
+      return { tenant: id, slug, skipped: true, issued: false, archived: true, error: null };
+    }
+    try {
+      const receipt = await this.compliance.issue(id, actor);
+      return { tenant: id, slug, skipped: false, issued: true, archived: receipt.archived, error: null };
+    } catch (e: unknown) {
+      const error = e instanceof Error ? e.message : 'erreur inconnue';
+      return { tenant: id, slug, skipped: false, issued: false, archived: false, error };
+    }
+  }
 
   async complianceOverview(): Promise<PlatformComplianceOverview> {
     const all = (await this.tenants.list()).slice(0, MAX_TENANTS);

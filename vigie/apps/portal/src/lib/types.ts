@@ -147,6 +147,23 @@ export interface PlatformComplianceOverview {
   totals: { tenants: number; declared: number; overdue: number; due_soon: number; issued: number; archived: number };
 }
 
+export interface TenantIssueResult {
+  tenant: string;
+  slug: string;
+  skipped: boolean;
+  issued: boolean;
+  archived: boolean;
+  error: string | null;
+}
+
+export interface IssueAllReport {
+  ran: boolean;
+  leader: string | null;
+  generated_at: string;
+  results: TenantIssueResult[];
+  totals: { candidates: number; issued: number; archived: number; failed: number };
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;

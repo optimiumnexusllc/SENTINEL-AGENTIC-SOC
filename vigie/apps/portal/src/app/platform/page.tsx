@@ -3,6 +3,7 @@ import { getPlatformCompliance } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import type { PlatformComplianceOverview } from '@/lib/types';
 import { ParcComplianceTable } from '@/components/ParcComplianceTable';
+import { IssueAllButton } from '@/components/IssueAllButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,8 @@ export default async function PlatformPage(): Promise<ReactElement> {
           Exporter en CSV
         </a>
       </p>
+
+      {overview && <IssueAllButton />}
 
       {loadError && (
         <p role="alert" className="banner banner-warn">

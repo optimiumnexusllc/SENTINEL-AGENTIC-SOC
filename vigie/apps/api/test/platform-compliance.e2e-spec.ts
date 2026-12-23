@@ -5,12 +5,17 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { setupOidc, type OidcHarness } from './helpers/oidc-test';
+import { DbService } from '../src/db/db.service';
 
 const TENANT_A = 'e1e1e1e1-eeee-4eee-8eee-eeeeeeeeeeee'; // déclaré : fabricant + essentielle
 const TENANT_B = 'e2e2e2e2-eeee-4eee-8eee-eeeeeeeeeeee'; // non déclaré
 const PLATFORM_TENANT = 'e0e0e0e0-eeee-4eee-8eee-eeeeeeeeeeee';
 const APPLICABLE_A = 3; // cra-14 (fabricant) + nis2-23 (essentielle) + gdpr-33 (déclaré)
 const MIN_TENANTS = 2;
+const ISSUE_ALL_LOCK = 'platform-compliance-issue-all';
+const SETTLE_MS = 80; // laisse le verrou de leadership se poser avant l'appel API
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 interface Row {
   id: string;
@@ -110,6 +115,46 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
 
   it('réserve la vue au rôle plateforme (403 sinon)', async () => {
     const res = await srv().get('/v1/platform/compliance').set('Authorization', `Bearer ${await token(['admin'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('émet en masse, sous leadership, les relevés non archivés (rapport par tenant)', async () => {
+    const res = await srv().post('/v1/platform/compliance/issue-all').set('Authorization', `Bearer ${await token(['platform'])}`);
+    expect(res.status).toBe(HttpStatus.CREATED);
+    expect(res.body.ran).toBe(true);
+    expect(typeof res.body.leader).toBe('string'); // réplique qui a exécuté
+    expect(res.body.totals.candidates).toBeGreaterThanOrEqual(MIN_TENANTS);
+    expect(res.body.totals.issued).toBeGreaterThanOrEqual(MIN_TENANTS);
+    expect(res.body.totals.archived).toBe(0); // pas de coffre S3 configuré
+    expect(res.body.totals.failed).toBe(0);
+    const a = res.body.results.find((r: { tenant: string }) => r.tenant === TENANT_A);
+    expect(a.issued).toBe(true);
+    expect(a.error).toBeNull();
+  });
+
+  it('refuse (409) si le leadership est déjà détenu par une autre réplique', async () => {
+    const db = new DbService(); // PGUSER/PGPASSWORD = vigie_app (posés en beforeAll)
+    let release = (): void => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    // Détient le MÊME verrou que l'émission groupée, comme le ferait une autre réplique.
+    const holding = db.withLeadership(ISSUE_ALL_LOCK, async () => {
+      await held;
+      return true;
+    });
+    await sleep(SETTLE_MS);
+
+    const res = await srv().post('/v1/platform/compliance/issue-all').set('Authorization', `Bearer ${await token(['platform'])}`);
+    expect(res.status).toBe(HttpStatus.CONFLICT); // 409 : déjà en cours
+
+    release();
+    await holding;
+    await db.onModuleDestroy();
+  });
+
+  it('réserve l’émission groupée au rôle plateforme (403 sinon)', async () => {
+    const res = await srv().post('/v1/platform/compliance/issue-all').set('Authorization', `Bearer ${await token(['admin'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
 
