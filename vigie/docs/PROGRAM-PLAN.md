@@ -689,6 +689,17 @@ contrôle déterministe.
 > RLS **8 contrôles** ; 3 overlays validés (25 ressources). Capture `metrics.png`.
 > La supervision de la chaîne de conformité est **bouclée de bout en bout**.
 
+> ✅ **Tableau de bord opérateur — santé d'archivage (phase 5)** : la vue
+> plateforme du portail affiche d'un coup d'œil la **santé d'archivage** du parc
+> — bannière d'état (ok / alerte / aucun relevé), jauge accessible
+> **archivés/émis**, compteurs **non archivés** (mis en évidence) et **jamais
+> émis**, **fraîcheur** de la dernière émission. Dérivé en **fonction pure**
+> (`lib/archival.computeArchivalHealth`) de la vue parc déjà chargée — **aucun
+> appel supplémentaire** — avec les **mêmes signaux que `/metrics`**. Le bouton
+> d'émission groupée est à portée pour résorber les non-archivés. **+5 tests
+> portail** (calcul pur + composant accessible) → **100 tests portail** ; `next
+> build` OK. Capture `health.png`. Ferme la boucle côté expérience opérateur.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -48,6 +48,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Observabilité — /metrics Prometheus + alertes sur la posture d'archivage](docs/screenshots/metrics.png)
 
+![Tableau de bord opérateur — santé d'archivage du parc](docs/screenshots/health.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une
@@ -70,7 +72,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
 > (exactement‑une‑fois) sont **réels et couverts par tests** (API **141** +
-> portail **95** + isolation RLS **8 contrôles** + overlays HA validés par schéma
+> portail **100** + isolation RLS **8 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :
 > [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).

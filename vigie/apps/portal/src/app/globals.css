@@ -268,3 +268,39 @@ body {
 .badge[data-tone='caution'] {
   background: var(--tone-caution);
 }
+
+/* Santé d'archivage (vue plateforme) */
+.banner-ok {
+  border-color: var(--ok, #22c55e);
+}
+.archival-health {
+  margin: 0 0 1.25rem;
+}
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.stat-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.stat-alert {
+  color: var(--tone-warning);
+}
+.stat meter {
+  width: 100%;
+}

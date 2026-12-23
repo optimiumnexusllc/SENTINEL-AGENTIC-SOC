@@ -4,6 +4,7 @@ import { getAccessToken } from '@/lib/session';
 import type { PlatformComplianceOverview } from '@/lib/types';
 import { ParcComplianceTable } from '@/components/ParcComplianceTable';
 import { IssueAllButton } from '@/components/IssueAllButton';
+import { ArchivalHealth } from '@/components/ArchivalHealth';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,8 @@ export default async function PlatformPage(): Promise<ReactElement> {
           Exporter en CSV
         </a>
       </p>
+
+      {overview && <ArchivalHealth data={overview} />}
 
       {overview && <IssueAllButton />}
 
