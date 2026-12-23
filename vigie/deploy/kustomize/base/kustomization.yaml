@@ -18,6 +18,17 @@ resources:
   - networkpolicy.yaml
   - pdb.yaml
   - ingest-retention-cronjob.yaml
+  - issue-all-cronjob.yaml
+
+# Script du runner d'émission groupée, monté dans le CronJob. Nom stable (pas de
+# suffixe de hash) pour que le CronJob le référence par un nom fixe.
+configMapGenerator:
+  - name: vigie-issueall-script
+    files:
+      - jobs/issue-all-runner.mjs
+
+generatorOptions:
+  disableNameSuffixHash: true
 
 labels:
   - pairs:

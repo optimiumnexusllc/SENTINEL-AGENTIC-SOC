@@ -132,6 +132,28 @@ La région passive est décrite par `vigie/deploy/kustomize/overlays/active-pass
 promotion, elle est en lecture seule ; `GET /v1/cluster/status` y renvoie
 `node_role=standby`, ce qui permet à la supervision de distinguer les régions.
 
+## 10. Émission groupée planifiée (archivage continu)
+
+L'archivage des relevés est **automatique** : un CronJob
+(`vigie/deploy/kustomize/base/issue-all-cronjob.yaml`, toutes les 6 h) exécute le
+runner `vigie/deploy/kustomize/base/jobs/issue-all-runner.mjs`, qui obtient un
+jeton machine (Keycloak, `client_credentials`, rôle `platform`) puis appelle
+`POST /v1/platform/compliance/issue-all`. **Exécution unique garantie deux fois** :
+`concurrencyPolicy: Forbid` (pas de Jobs qui se chevauchent) **et** la garde de
+leadership côté API (verrou consultatif ; un `409` est traité comme un no-op).
+
+Déclenchement manuel (hors planning) :
+
+```bash
+kubectl create job --from=cronjob/vigie-issue-all vigie-issue-all-manual -n vigie-prod
+kubectl logs job/vigie-issue-all-manual -n vigie-prod   # [issue-all] OK leader=… issued=… archived=…
+```
+
+Prérequis (hors dépôt) : Secret `vigie-issueall-client` (`client_id` /
+`client_secret`, via OpenBao) ; client Keycloak machine portant le rôle
+`platform` et l'audience `vigie-api`. Le runner **ne masque jamais un échec** :
+code de sortie ≠ 0 (donc Job en échec, visible) si le jeton ou l'API échoue.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

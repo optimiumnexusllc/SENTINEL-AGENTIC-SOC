@@ -44,6 +44,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Émission groupée sous leadership — ferme la boucle d'archivage](docs/screenshots/issueall.png)
 
+![Émission groupée planifiée — archivage continu et automatique](docs/screenshots/cron.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une

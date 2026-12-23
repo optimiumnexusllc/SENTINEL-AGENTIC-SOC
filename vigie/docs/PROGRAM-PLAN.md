@@ -661,6 +661,19 @@ contrôle déterministe.
 > ; OpenAPI (`/platform/compliance/issue-all`). Capture `issueall.png`. Ferme la
 > boucle avec la posture d'archivage du parc.
 
+> ✅ **Émission groupée planifiée — archivage continu (phase 5)** : CronJob
+> `issue-all-cronjob.yaml` (toutes les 6 h) exécute un **runner Node sans
+> dépendance** (`jobs/issue-all-runner.mjs`, monté via ConfigMap) qui obtient un
+> jeton machine Keycloak (`client_credentials`, rôle platform) puis appelle
+> `POST /v1/platform/compliance/issue-all`. **Exécution unique garantie DEUX
+> fois** : `concurrencyPolicy: Forbid` (Jobs) **et** garde de leadership (API ;
+> 409 → no-op). Dégradation **honnête** : code de sortie ≠ 0 si jeton/API échoue
+> (Job visible en échec), jamais masqué. **Runner testé** (`spawn` contre une
+> fausse Keycloak + fausse API : succès, no-op 409, échec jeton, variable
+> manquante) → **+4 tests API** → **137 tests API** (32 suites) ; 3 overlays
+> rendus + validés par schéma (24 ressources) ; RUNBOOK §10. Capture `cron.png`.
+> L'archivage des relevés devient **continu et automatique**, sans opérateur.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
