@@ -525,6 +525,16 @@ contrôle déterministe.
 > binaire) → **92 tests API** ; OpenAPI à jour ; `next build` OK. Capture
 > `pdf.png` = **rendu réel** du générateur (régénérable via `make_pdf_capture.sh`).
 
+> ✅ **Test de fumée de bout en bout (phase 5)** : `test/smoke.e2e-spec.ts` exerce
+> un **parcours unique** à travers l'API réelle (PostgreSQL + RLS + vrai service
+> regtimer) en 7 étapes enchaînées : provisionner un tenant (`POST /v1/tenants`),
+> ingérer une alerte et la prioriser (`POST /v1/ingest/wazuh` → incident), lire le
+> dossier réglementaire (`/notification`), les échéances (`/deadlines`), la matrice
+> (`/compliance/matrix`), la posture du parc (`/platform/compliance`) et le relevé
+> PDF (`/compliance/report.pdf`). Garde‑fou d'intégration : si un maillon casse, le
+> smoke rompt. **7 étapes vertes** → **99 tests API** ; aucune régression. Capture
+> `smoke.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

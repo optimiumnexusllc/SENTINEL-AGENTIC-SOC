@@ -30,6 +30,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 | --- |
 | ![Relevé PDF](docs/screenshots/pdf.png) |
 
+![Test de fumée E2E — détection → conformité](docs/screenshots/smoke.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une
