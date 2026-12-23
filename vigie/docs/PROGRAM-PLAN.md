@@ -814,6 +814,18 @@ contrôle déterministe.
 > **171 tests API** (40 suites) ; RLS 9 contrôles ; OpenAPI à jour. Capture
 > `chain.png`.
 
+> ✅ **Tête de chaîne scellée et horodatée (phase 5)** :
+> `GET /v1/platform/compliance/export-log/head` renvoie le dernier `entry_hash`
+> du registre, **scellé (HMAC)** et **horodaté (RFC 3161)** — jeton en base64.
+> Un auditeur l'ancre périodiquement auprès d'un tiers de confiance : même une
+> **ré-écriture complète et cohérente** du journal devient détectable (la tête
+> passée est attestée par la TSA). Réutilise `sealDigest` et
+> `compliance.timestampDigest`. Dégradation honnête (seal/token null sans clé/TSA,
+> head_hash null si chaîne vide). **+1 test API** (tête : sceau vérifiable,
+> `count` == total de la chaîne, horodatage contre une fausse TSA → jeton DER
+> base64) → **172 tests API** (40 suites) ; OpenAPI à jour. Capture `head.png`.
+> La piste d'audit des exports est désormais **ancrable hors Vigie**.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -38,6 +38,12 @@ export interface ExportChainRow {
 
 const EXPORT_LOG_LOCK = advisoryKey('export-log-append'); // sérialise l'ajout à la chaîne
 
+export interface ExportLogHead {
+  head_hash: string | null; // entry_hash du dernier maillon (null si chaîne vide)
+  last_id: string | null;
+  count: number;
+}
+
 /**
  * Empreinte d'une ligne du journal d'exports dans le registre chaîné :
  * sha256(prev_hash || contenu canonique). Déterministe et reproductible — même
@@ -172,6 +178,17 @@ export class DbService implements OnModuleDestroy {
       [limit],
     );
     return r.rows;
+  }
+
+  /** Tête du registre chaîné : dernier entry_hash, id, et nombre de maillons. */
+  async exportLogHead(): Promise<ExportLogHead> {
+    const r = await this.writePool.query<{ head_hash: string | null; last_id: string | null; count: string }>(
+      `SELECT (SELECT entry_hash FROM export_log ORDER BY id DESC LIMIT 1) AS head_hash,
+              (SELECT id::text   FROM export_log ORDER BY id DESC LIMIT 1) AS last_id,
+              (SELECT count(*)   FROM export_log) AS count`,
+    );
+    const row = r.rows[0];
+    return { head_hash: row.head_hash, last_id: row.last_id, count: Number(row.count) };
   }
 
   /** Journal d'exports en ordre chronologique (ascendant), `at` en ISO, pour la

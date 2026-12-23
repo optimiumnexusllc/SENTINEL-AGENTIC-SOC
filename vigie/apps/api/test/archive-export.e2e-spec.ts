@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +18,7 @@ const TENANT_B = 'b0b0b0b0-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PLATFORM_TENANT = 'c0c0c0c0-cccc-4ccc-8ccc-cccccccccccc';
 const KEY = 'cle-de-sceau-de-test';
 const MIN_REPORTS = 2;
+const DER_SEQUENCE = 0x30;
 const BATCH = resolve(__dirname, '../../../scripts/verify-archive-batch.sh');
 
 describe('Export du coffre (tar.gz) vérifiable en lot', () => {
@@ -153,6 +155,42 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     expect(broken.body.reason).toContain('chaînage rompu');
   });
 
+  it('scelle et horodate la tête du registre chaîné (ancrage externe)', async () => {
+    // Sceau : head_hash == dernier entry_hash, HMAC vérifiable.
+    const chain = await srv()
+      .get('/v1/platform/compliance/export-log/verify')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    const res = await srv()
+      .get('/v1/platform/compliance/export-log/head')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.head_hash).not.toBeNull();
+    expect(res.body.count).toBe(chain.body.total);
+    expect(res.body.signed).toBe(true); // clé de sceau posée en beforeAll
+    expect(res.body.seal).toBe(createHmac('sha256', KEY).update(res.body.head_hash, 'utf8').digest('hex'));
+    expect(res.body.timestamped).toBe(false); // pas de TSA ici
+
+    // Avec une fausse TSA : la tête est horodatée (jeton RFC 3161 en base64).
+    const tsa = createServer((req, r) => {
+      r.writeHead(HttpStatus.OK, { 'Content-Type': 'application/timestamp-reply' });
+      r.end(Buffer.from('3003020100', 'hex')); // SEQUENCE DER minimal
+    });
+    await new Promise<void>((done) => tsa.listen(0, '127.0.0.1', done));
+    const { port } = tsa.address() as import('node:net').AddressInfo;
+    process.env.COMPLIANCE_TSA_URL = `http://127.0.0.1:${port}/tsa`;
+    try {
+      const ts = await srv()
+        .get('/v1/platform/compliance/export-log/head')
+        .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+      expect(ts.body.timestamped).toBe(true);
+      const der = Buffer.from(ts.body.timestamp_token as string, 'base64');
+      expect(der[0]).toBe(DER_SEQUENCE); // SEQUENCE DER
+    } finally {
+      delete process.env.COMPLIANCE_TSA_URL;
+      await new Promise<void>((done) => tsa.close(() => done()));
+    }
+  });
+
   it('sert un index scellé léger sans générer toute l’archive', async () => {
     const res = await srv()
       .get('/v1/platform/compliance/archive-export/index')
@@ -183,5 +221,9 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       .get('/v1/platform/compliance/export-log/verify')
       .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
     expect(vrf.status).toBe(HttpStatus.FORBIDDEN);
+    const head = await srv()
+      .get('/v1/platform/compliance/export-log/head')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(head.status).toBe(HttpStatus.FORBIDDEN);
   });
 });

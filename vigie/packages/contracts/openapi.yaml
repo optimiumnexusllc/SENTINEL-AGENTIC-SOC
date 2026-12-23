@@ -439,6 +439,33 @@ paths:
                   broken_at: { type: string, nullable: true }
                   reason:    { type: string, nullable: true }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/export-log/head:
+    get:
+      summary: Tête du registre chaîné des exports, scellée et horodatée (rôle plateforme)
+      description: >
+        Renvoie le dernier entry_hash du journal d'exports, SCELLÉ (HMAC) et
+        HORODATÉ (jeton RFC 3161, base64). À ancrer périodiquement auprès d'un
+        tiers de confiance : même une ré-écriture complète et cohérente du journal
+        devient détectable, la tête passée étant attestée par la TSA. Dégradation
+        honnête : seal/token null si clé/TSA absentes ; head_hash null si vide.
+      responses:
+        '200':
+          description: Tête scellée et horodatée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  head_hash:       { type: string, nullable: true }
+                  count:           { type: integer }
+                  last_id:         { type: string, nullable: true }
+                  algorithm:       { type: string }
+                  signed:          { type: boolean }
+                  seal:            { type: string, nullable: true }
+                  timestamped:     { type: boolean }
+                  timestamp_token: { type: string, nullable: true, description: jeton RFC 3161 (base64) }
+                  at:              { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/archive-export:
     get:
       summary: Export du coffre en archive tar.gz (rôle plateforme)

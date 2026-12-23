@@ -1,7 +1,7 @@
 import { ConflictException, Controller, ForbiddenException, Get, Header, Post, Req, Res, StreamableFile } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot } from './platform.service';
+import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot, type ExportLogHeadSeal } from './platform.service';
 import type { ExportLogRow } from '../db/db.service';
 import type { ChainVerifyResult } from './export-chain';
 import { overviewToCsv } from './csv';
@@ -65,6 +65,13 @@ export class PlatformController {
   verifyExportLog(@Req() req: AuthedRequest): Promise<ChainVerifyResult> {
     requirePlatform(req);
     return this.svc.verifyExportLog();
+  }
+
+  // Tête de chaîne scellée + horodatée (RFC 3161) : à ancrer auprès d'un tiers.
+  @Get('compliance/export-log/head')
+  exportLogHead(@Req() req: AuthedRequest): Promise<ExportLogHeadSeal> {
+    requirePlatform(req);
+    return this.svc.exportLogHead();
   }
 
   // ÉMISSION GROUPÉE sous leadership : ré-émet + archive les relevés non archivés.

@@ -71,6 +71,18 @@ export interface SealedSnapshot {
   archived: boolean; // poussé au coffre WORM
 }
 
+export interface ExportLogHeadSeal {
+  head_hash: string | null;
+  count: number;
+  last_id: string | null;
+  algorithm: string;
+  signed: boolean;
+  seal: string | null; // HMAC de la tête (null sans clé)
+  timestamped: boolean;
+  timestamp_token: string | null; // jeton RFC 3161 (base64, null si TSA absente)
+  at: string;
+}
+
 export interface IssueAllReport {
   ran: boolean; // false si une autre réplique détient déjà le leadership
   leader: string | null; // identité de la réplique qui a exécuté
@@ -229,6 +241,33 @@ export class PlatformService {
   /** Vérifie l'intégrité du registre chaîné des exports (altération/insertion). */
   async verifyExportLog(): Promise<ChainVerifyResult> {
     return verifyChain(await this.db.exportChain());
+  }
+
+  /**
+   * TÊTE DE CHAÎNE scellée et horodatée : le dernier entry_hash du registre,
+   * scellé (HMAC) et horodaté (RFC 3161). Un auditeur l'ancre périodiquement
+   * auprès d'un tiers de confiance : même une ré-écriture complète et cohérente
+   * du journal est alors détectable (la tête passée est attestée par la TSA).
+   * Dégradation honnête : seal/token null si clé/TSA absentes.
+   */
+  async exportLogHead(): Promise<ExportLogHeadSeal> {
+    const head = await this.db.exportLogHead();
+    if (head.head_hash === null) {
+      return { head_hash: null, count: 0, last_id: null, algorithm: 'sha256 + hmac-sha256', signed: false, seal: null, timestamped: false, timestamp_token: null, at: new Date().toISOString() };
+    }
+    const seal = sealDigest(head.head_hash, process.env[SNAPSHOT_SIGNING_KEY_ENV]);
+    const tsr = await this.compliance.timestampDigest(head.head_hash);
+    return {
+      head_hash: head.head_hash,
+      count: head.count,
+      last_id: head.last_id,
+      algorithm: 'sha256 + hmac-sha256',
+      signed: seal !== null,
+      seal,
+      timestamped: tsr !== null,
+      timestamp_token: tsr === null ? null : tsr.toString('base64'),
+      at: new Date().toISOString(),
+    };
   }
 
   /**
