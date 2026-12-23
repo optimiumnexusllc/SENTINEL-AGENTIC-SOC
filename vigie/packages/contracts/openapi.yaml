@@ -287,6 +287,44 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /platform/compliance:
+    get:
+      summary: Tableau de bord conformité du parc (rôle plateforme)
+      description: >
+        Agrège par tenant le profil déclaré, le nombre de régimes applicables et
+        les échéances en retard / bientôt dues. Les échéances dégradent par tenant
+        (deadlines_available=false) si regtimer est indisponible, sans faire
+        échouer la vue.
+      responses:
+        '200':
+          description: Vue agrégée du parc
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  generated_at: { type: string, format: date-time }
+                  totals:
+                    type: object
+                    properties:
+                      tenants:  { type: integer }
+                      declared: { type: integer }
+                      overdue:  { type: integer }
+                      due_soon: { type: integer }
+                  tenants:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:                  { type: string, format: uuid }
+                        slug:                { type: string }
+                        name:                { type: string }
+                        declared:            { type: boolean }
+                        applicable_regimes:  { type: integer }
+                        overdue:             { type: integer, nullable: true }
+                        due_soon:            { type: integer, nullable: true }
+                        deadlines_available: { type: boolean }
+        '403': { $ref: '#/components/responses/Problem' }
   /incidents/deadlines:
     get:
       summary: Échéances réglementaires en cours (incidents non clôturés du tenant)

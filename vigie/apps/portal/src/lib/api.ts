@@ -7,6 +7,7 @@ import type {
   CreatedTenant,
   DashboardSummary,
   OpenDeadlines,
+  PlatformComplianceOverview,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -177,6 +178,12 @@ export async function getOpenDeadlines(token: string): Promise<OpenDeadlines> {
   const res = await fetch(`${apiBase()}/v1/incidents/deadlines`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API échéances a répondu ${res.status}`);
   return (await res.json()) as OpenDeadlines;
+}
+
+export async function getPlatformCompliance(token: string): Promise<PlatformComplianceOverview> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API plateforme a répondu ${res.status}`);
+  return (await res.json()) as PlatformComplianceOverview;
 }
 
 // ---- Facturation (rôle admin ou plateforme) ----

@@ -126,6 +126,23 @@ export interface OpenDeadlines {
   pending: PendingDeadline[];
 }
 
+export interface TenantComplianceRow {
+  id: string;
+  slug: string;
+  name: string;
+  declared: boolean;
+  applicable_regimes: number;
+  overdue: number | null;
+  due_soon: number | null;
+  deadlines_available: boolean;
+}
+
+export interface PlatformComplianceOverview {
+  generated_at: string;
+  tenants: TenantComplianceRow[];
+  totals: { tenants: number; declared: number; overdue: number; due_soon: number };
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;

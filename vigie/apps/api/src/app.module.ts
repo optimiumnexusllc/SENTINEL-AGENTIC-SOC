@@ -21,6 +21,8 @@ import { BillingController } from './billing/billing.controller';
 import { BillingService } from './billing/billing.service';
 import { ComplianceController } from './compliance/compliance.controller';
 import { ComplianceService } from './compliance/compliance.service';
+import { PlatformController } from './platform/platform.controller';
+import { PlatformService } from './platform/platform.service';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -39,6 +41,7 @@ import { DbService } from './db/db.service';
     TenantsController,
     BillingController,
     ComplianceController,
+    PlatformController,
   ],
   providers: [
     DbService,
@@ -52,6 +55,7 @@ import { DbService } from './db/db.service';
     TenantsService,
     BillingService,
     ComplianceService,
+    PlatformService,
   ],
 })
 export class AppModule {}

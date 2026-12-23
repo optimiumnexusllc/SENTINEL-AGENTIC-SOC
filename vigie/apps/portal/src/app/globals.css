@@ -151,6 +151,14 @@ body {
   background: var(--warn, #f59e0b);
   color: #1a1a1a;
 }
+.parc-overdue td:first-child {
+  border-left: 3px solid var(--danger, #ef4444);
+  padding-left: 0.5rem;
+}
+.parc-due td:first-child {
+  border-left: 3px solid var(--warn, #f59e0b);
+  padding-left: 0.5rem;
+}
 .regime .tag {
   display: inline-block;
   padding: 0.05rem 0.4rem;

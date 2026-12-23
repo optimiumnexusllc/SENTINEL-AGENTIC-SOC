@@ -490,6 +490,18 @@ contrôle déterministe.
 > actualisée (volet admission). Rien de non vérifié ne tourne, en cluster comme
 > sur les hôtes.
 
+> ✅ **Tableau de bord conformité multi-tenant (phase 5, plateforme)** :
+> `GET /v1/platform/compliance` (rôle **plateforme**) agrège **par tenant** le
+> profil déclaré, le nombre de **régimes applicables** (ComplianceService) et les
+> **échéances en retard / bientôt dues** (IncidentsService), plus des totaux de
+> parc. Réutilise les services existants (pas de duplication) ; itère les tenants
+> par id (modèle de confiance du provisioning) ; la matrice est locale (fiable) et
+> les échéances **dégradent par tenant** (`deadlines_available=false`) sans faire
+> échouer la vue si regtimer est indisponible. Vue portail `/platform` (tuiles de
+> totaux + table, retard/bientôt mis en avant). **+2 e2e API** → **89 tests API** ;
+> **+2 portail** → **92 tests portail** ; OpenAPI à jour ; `next build` OK.
+> Capture `parc.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
