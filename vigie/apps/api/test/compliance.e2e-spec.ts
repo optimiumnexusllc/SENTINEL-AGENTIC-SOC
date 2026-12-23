@@ -139,4 +139,43 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     expect(res.headers['content-type']).toContain('application/timestamp-query');
     expect((res.body as Buffer)[0]).toBe(DER_SEQUENCE); // DER : SEQUENCE
   });
+
+  it('émet un relevé et l’inscrit au registre d’émissions (append-only, tenant-scopé)', async () => {
+    const auth = `Bearer ${await token(TENANT_DECL, ['admin'])}`;
+
+    // Sceau courant, pour comparer l'empreinte inscrite.
+    const sealRes = await srv().get('/v1/compliance/seal').set('Authorization', auth);
+    expect(sealRes.status).toBe(HttpStatus.OK);
+
+    const issueRes = await srv().post('/v1/compliance/issue').set('Authorization', auth);
+    expect(issueRes.status).toBe(HttpStatus.CREATED);
+    expect(issueRes.body.actor).toBe(`u-${TENANT_DECL}`); // acteur = identité, jamais le corps
+    expect(issueRes.body.digest).toBe(sealRes.body.digest); // même empreinte que le sceau
+    expect(issueRes.body.signed).toBe(true); // clé de sceau posée dans ce test
+    expect(issueRes.body.timestamped).toBe(false); // pas de TSA configurée ici
+    expect(typeof issueRes.body.at).toBe('string');
+
+    const listRes = await srv().get('/v1/compliance/issuances').set('Authorization', auth);
+    expect(listRes.status).toBe(HttpStatus.OK);
+    expect(Array.isArray(listRes.body)).toBe(true);
+    const found = listRes.body.find((r: { id: string }) => r.id === issueRes.body.id);
+    expect(found).toBeDefined();
+    expect(found.digest).toBe(sealRes.body.digest);
+  });
+
+  it('n’expose pas les émissions d’un autre tenant (isolation RLS)', async () => {
+    const authA = `Bearer ${await token(TENANT_DECL, ['admin'])}`;
+    const authB = `Bearer ${await token(TENANT_BARE, ['admin'])}`;
+    await srv().post('/v1/compliance/issue').set('Authorization', authA);
+
+    const listB = await srv().get('/v1/compliance/issuances').set('Authorization', authB);
+    expect(listB.status).toBe(HttpStatus.OK);
+    const leaked = listB.body.filter((r: { actor: string }) => r.actor === `u-${TENANT_DECL}`);
+    expect(leaked).toHaveLength(0); // aucune ligne du tenant A visible pour B
+  });
+
+  it('réserve l’émission au rôle admin ou plateforme (403 sinon)', async () => {
+    const res = await srv().post('/v1/compliance/issue').set('Authorization', `Bearer ${await token(TENANT_DECL, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
 });

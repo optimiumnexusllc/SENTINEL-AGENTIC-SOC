@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { AdminService, type TenantProfile } from '../admin/admin.service';
+import { DbService } from '../db/db.service';
 import { REGIMES, type Regime, type RegimeTrigger } from './regimes';
 import { buildPdf, type PdfBlock } from './pdf';
 import { buildSeal, contentDigest, canonicalContent, type Seal } from './seal';
@@ -13,6 +15,17 @@ export interface SignedReport {
   pdf: Buffer;
   seal: Seal;
 }
+
+export interface IssuanceReceipt {
+  id: string;
+  actor: string;
+  digest: string;
+  signed: boolean;
+  timestamped: boolean;
+  at: string;
+}
+
+const RECENT_ISSUANCES = 100;
 
 export interface RegimeStatus extends Regime {
   applicable: boolean;
@@ -32,7 +45,10 @@ export interface ComplianceMatrix {
  */
 @Injectable()
 export class ComplianceService {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly db: DbService,
+  ) {}
 
   async matrix(tenant: string): Promise<ComplianceMatrix> {
     const profile = await this.admin.getProfile(tenant);
@@ -45,6 +61,36 @@ export class ComplianceService {
       },
       regimes: REGIMES.map((r) => ({ ...r, applicable: isApplicable(r.trigger, profile) })),
     };
+  }
+
+  /**
+   * ÉMET un relevé : calcule le sceau, obtient (si possible) le jeton RFC 3161,
+   * et enregistre une trace APPEND-ONLY dans le registre d'émissions (preuve
+   * qu'un relevé donné a été émis, par qui, avec quelle empreinte et quand).
+   */
+  async issue(tenant: string, actor: string): Promise<IssuanceReceipt> {
+    const seal = await this.seal(tenant);
+    const timestamped = (await this.timestampToken(tenant)) !== null;
+    return this.db.withTenant(tenant, async (c: PoolClient) => {
+      const r = await c.query<{ id: string; at: string }>(
+        `INSERT INTO report_issuance (tenant_id, actor, digest, signed, timestamped)
+         VALUES (app_tenant(), $1, $2, $3, $4) RETURNING id, at`,
+        [actor, seal.digest, seal.signed, timestamped],
+      );
+      return { id: r.rows[0].id, actor, digest: seal.digest, signed: seal.signed, timestamped, at: r.rows[0].at };
+    });
+  }
+
+  /** Historique des relevés émis pour le tenant (append-only, plus récents d'abord). */
+  issuances(tenant: string): Promise<IssuanceReceipt[]> {
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const r = await c.query<IssuanceReceipt>(
+        `SELECT id::text, actor, digest, signed, timestamped, at
+         FROM report_issuance ORDER BY at DESC LIMIT $1`,
+        [RECENT_ISSUANCES],
+      );
+      return r.rows;
+    });
   }
 
   /** Sceau du relevé courant (empreinte + HMAC), pour vérification par un auditeur. */

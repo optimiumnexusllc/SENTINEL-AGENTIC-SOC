@@ -1,7 +1,7 @@
-import { Controller, ForbiddenException, Get, Header, Req, Res, ServiceUnavailableException, StreamableFile } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Header, Post, Req, Res, ServiceUnavailableException, StreamableFile } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { ComplianceService, type ComplianceMatrix } from './compliance.service';
+import { ComplianceService, type ComplianceMatrix, type IssuanceReceipt } from './compliance.service';
 import type { Seal } from './seal';
 
 type AuthedRequest = Request & { auth: AuthContext };
@@ -42,6 +42,18 @@ export class ComplianceController {
   @Get('seal')
   seal(@Req() req: AuthedRequest): Promise<Seal> {
     return this.svc.seal(requireComplianceRead(req));
+  }
+
+  // ÉMET un relevé et enregistre une trace append-only (preuve d'émission).
+  @Post('issue')
+  issue(@Req() req: AuthedRequest): Promise<IssuanceReceipt> {
+    return this.svc.issue(requireComplianceRead(req), req.auth.sub);
+  }
+
+  // Registre des relevés émis pour le tenant (append-only, plus récents d'abord).
+  @Get('issuances')
+  issuances(@Req() req: AuthedRequest): Promise<IssuanceReceipt[]> {
+    return this.svc.issuances(requireComplianceRead(req));
   }
 
   // Requête d'horodatage RFC 3161 (DER) à soumettre à une TSA pour dater le relevé.

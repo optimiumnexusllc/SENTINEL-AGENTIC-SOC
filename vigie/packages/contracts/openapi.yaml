@@ -37,6 +37,16 @@ components:
         detail:   { type: string }
         instance: { type: string }
       required: [title, status]
+    IssuanceReceipt:                 # trace d'émission d'un relevé (append-only)
+      type: object
+      properties:
+        id:          { type: string }
+        actor:       { type: string }
+        digest:      { type: string, description: empreinte sha256 (hex) du contenu canonique }
+        signed:      { type: boolean }
+        timestamped: { type: boolean }
+        at:          { type: string, format: date-time }
+      required: [id, actor, digest, signed, timestamped, at]
     Asset:
       type: object
       properties:
@@ -414,6 +424,32 @@ paths:
               schema: { type: string, format: binary }
         '403': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /compliance/issue:
+    post:
+      summary: Émet un relevé et enregistre une trace append-only (rôle admin ou plateforme)
+      description: >
+        Calcule le sceau du relevé courant, tente l'horodatage RFC 3161, et
+        inscrit une ligne dans le registre d'émissions (append-only, tenant-scopé) :
+        acteur, empreinte, scellé, horodaté, date. Preuve qu'un relevé a été émis.
+      responses:
+        '201':
+          description: Reçu d'émission
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssuanceReceipt' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /compliance/issuances:
+    get:
+      summary: Registre des relevés émis pour le tenant (append-only, plus récents d'abord)
+      responses:
+        '200':
+          description: Historique d'émissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/IssuanceReceipt' }
+        '403': { $ref: '#/components/responses/Problem' }
   /compliance/seal:
     get:
       summary: Sceau du relevé courant (empreinte + HMAC) pour vérification

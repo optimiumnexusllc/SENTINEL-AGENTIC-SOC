@@ -579,6 +579,17 @@ contrôle déterministe.
 > du jeton ; **503 sans TSA**. **+2 tests API** → **112 tests API** ; portail 92 ;
 > OpenAPI à jour ; `next build` OK. Capture `tsa.png` actualisée.
 
+> ✅ **Registre d'émissions de relevés (phase 5)** : table **`report_issuance`**
+> append-only (UPDATE/DELETE révoqués au rôle applicatif) et **tenant-scopée
+> (RLS)**, miroir d'`audit_log`. `POST /v1/compliance/issue` calcule le sceau,
+> tente l'horodatage, puis **inscrit** `{acteur (identité OIDC), empreinte,
+> scellé, horodaté, date}` — preuve inaltérable qu'un relevé a été émis.
+> `GET /v1/compliance/issuances` renvoie l'historique du tenant (jamais celui
+> d'un autre). **7e contrôle RLS** (isolation + append-only du registre) validé
+> sur PostgreSQL. **+3 tests API** → **115 tests API** (27 suites) ; RLS **7
+> contrôles** ; OpenAPI (schéma `IssuanceReceipt`) à jour. Capture
+> `issuance.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

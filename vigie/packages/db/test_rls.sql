@@ -76,9 +76,43 @@ DO $$ BEGIN
   END;
 END $$;
 
+-- 6) Registre d'émissions de relevés : tenant-scopé (RLS) ET append-only.
+-- Tenant courant = A. A inscrit une émission ; B ne doit pas la voir ni la
+-- modifier ; UPDATE/DELETE sont refusés à tous (trace probante inaltérable).
+INSERT INTO report_issuance(tenant_id, actor, digest, signed, timestamped) VALUES
+  ('11111111-1111-1111-1111-111111111111','u-a','deadbeef', true, false);
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false);
+DO $$ BEGIN
+  IF (SELECT count(*) FROM report_issuance) <> 0 THEN
+    RAISE EXCEPTION 'FAIL isolation: B voit les émissions de A';
+  END IF;
+  BEGIN
+    INSERT INTO report_issuance(tenant_id, actor, digest, signed, timestamped)
+      VALUES ('11111111-1111-1111-1111-111111111111','evil','00', false, false);
+    RAISE EXCEPTION 'FAIL WITH CHECK: émission cross-tenant acceptée';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+SELECT set_config('app.tenant', '11111111-1111-1111-1111-111111111111', false);
+DO $$ BEGIN
+  IF (SELECT count(*) FROM report_issuance) <> 1 THEN
+    RAISE EXCEPTION 'FAIL: A ne voit pas sa propre émission';
+  END IF;
+  BEGIN
+    UPDATE report_issuance SET digest='tamper';
+    RAISE EXCEPTION 'FAIL append-only: UPDATE du registre accepté';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    DELETE FROM report_issuance;
+    RAISE EXCEPTION 'FAIL append-only: DELETE du registre accepté';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+
 RESET ROLE;
 
--- 6) Rétention du registre d'idempotence (fonction de maintenance, hors RLS :
+-- 7) Rétention du registre d'idempotence (fonction de maintenance, hors RLS :
 -- exécutée ici en tant que propriétaire/superutilisateur comme le ferait le
 -- CronJob). Un reçu ancien est purgé, un reçu récent est conservé.
 INSERT INTO ingest_receipt(tenant_id, idem_key, created_at) VALUES
@@ -100,5 +134,5 @@ BEGIN
 END $$;
 
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (6 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (7 contrôles passés)'
 \echo '================================'

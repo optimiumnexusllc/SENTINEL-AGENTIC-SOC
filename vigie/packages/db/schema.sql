@@ -128,6 +128,20 @@ CREATE TABLE audit_log (
   at          timestamptz NOT NULL DEFAULT now()
 );
 
+-- ------------------------------------------------ registre d'émissions (append-only)
+-- Trace chaque relevé de conformité émis : empreinte scellée, date, présence du
+-- jeton d'horodatage. Append-only (UPDATE/DELETE révoqués au rôle applicatif) et
+-- tenant-scopé (RLS) comme audit_log. Preuve qu'un relevé donné a bien été émis.
+CREATE TABLE report_issuance (
+  id          bigserial PRIMARY KEY,
+  tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  actor       text NOT NULL,
+  digest      text NOT NULL,         -- empreinte sha256 (hex) du contenu canonique
+  signed      boolean NOT NULL,      -- relevé scellé (HMAC) au moment de l'émission
+  timestamped boolean NOT NULL,      -- jeton RFC 3161 obtenu
+  at          timestamptz NOT NULL DEFAULT now()
+);
+
 -- ---------------------------------------------------------------- SOAR / playbooks
 -- Exécution gouvernée des playbooks de réponse : « l'IA propose, le code
 -- vérifie ». Un run est créé pour un constat ; chaque action porte une DÉCISION
@@ -229,7 +243,7 @@ CREATE TABLE ingest_receipt (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
@@ -257,6 +271,8 @@ REVOKE EXECUTE ON FUNCTION purge_ingest_receipts(interval) FROM PUBLIC;
 
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
+-- report_issuance : append-only également (trace probante d'émission).
+REVOKE UPDATE, DELETE ON report_issuance FROM vigie_app;
 -- audit_log.id est un bigserial : le rôle applicatif doit pouvoir avancer la séquence.
 GRANT USAGE ON SEQUENCE audit_log_id_seq TO vigie_app;
 
