@@ -788,6 +788,18 @@ contrôle déterministe.
 > téléchargée, 403) → **165 tests API** (39 suites) ; OpenAPI à jour. Capture
 > `index.png`.
 
+> ✅ **Journal d'exports append-only (phase 5)** : chaque export du coffre
+> (`archive-export`) est tracé dans une table **`export_log`** — **globale**
+> (hors RLS, car l'export est une opération plateforme multi-tenant) et
+> **append-only** (`REVOKE UPDATE, DELETE`). Elle enregistre `{acteur
+> (identité OIDC), empreinte d'index, nombre de relevés, manifest_digest, date}`.
+> `GET /v1/platform/compliance/archive-export/history` renvoie l'historique
+> (piste d'audit : qui a extrait quoi et quand ; l'empreinte d'index relie à
+> l'export exact). **9e contrôle RLS** (export_log append-only vérifié).
+> `DbService.recordExport` / `exportHistory`. e2e étendu (après export, la trace
+> porte l'acteur et l'empreinte d'index de l'archive ; 403 sinon). **165 tests
+> API** (39 suites) ; RLS **9 contrôles** ; OpenAPI à jour. Capture `exportlog.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

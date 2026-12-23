@@ -3,7 +3,7 @@ import { ComplianceService } from '../compliance/compliance.service';
 import { ClusterService } from '../cluster/cluster.service';
 import { IncidentsService } from '../incidents/incidents.service';
 import { TenantsService } from '../tenants/tenants.service';
-import { DbService } from '../db/db.service';
+import { DbService, type ExportLogRow } from '../db/db.service';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { contentDigest, sealDigest } from '../compliance/seal';
@@ -49,6 +49,7 @@ const SNAPSHOT_SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // même clé de scea
 const SNAPSHOT_JSON_CONTENT_TYPE = 'application/json';
 const SNAPSHOT_TSR_CONTENT_TYPE = 'application/timestamp-reply';
 const DATE_ONLY_LEN = 10; // longueur de 'AAAA-MM-JJ' dans un ISO-8601
+const RECENT_EXPORTS = 100; // borne l'historique des exports
 
 export interface TenantIssueResult {
   tenant: string;
@@ -176,7 +177,7 @@ export class PlatformService {
    * (snapshot.json), en une archive tar.gz prête à passer au runner de
    * vérification en lot (verify-archive-batch.sh). Déterministe (tenants triés).
    */
-  async archiveExport(): Promise<{ gz: Buffer; filename: string }> {
+  async archiveExport(actor: string): Promise<{ gz: Buffer; filename: string }> {
     const all = (await this.tenants.list()).slice(0, MAX_TENANTS);
     const sorted = [...all].sort((a, b) => a.slug.localeCompare(b.slug));
     const perTenant = await Promise.all(sorted.map((t) => this.exportEntriesFor(t.id, t.slug)));
@@ -202,7 +203,7 @@ export class PlatformService {
     const { manifestJson, sha256sums } = buildManifest(contentEntries, key, generatedAt);
     // Index scellé : catalogue de l'export (manifest_digest = sha256 de MANIFEST.json).
     const manifestDigest = createHash('sha256').update(manifestJson).digest('hex');
-    const { indexJson } = buildIndex(
+    const { indexJson, indexDigest } = buildIndex(
       { generatedAt, tenants: sorted.map((t) => t.slug), reports: sorted.length, hasSnapshot: true, snapshotDigest: sealed.digest, manifestDigest },
       key,
     );
@@ -213,8 +214,15 @@ export class PlatformService {
       { name: 'INDEX.json', content: indexJson },
     ];
     const gz = gzipSync(buildTar(entries));
+    // Piste d'audit : enregistre l'export au journal append-only.
+    await this.db.recordExport(actor, indexDigest, sorted.length, manifestDigest);
     const stamp = generatedAt.slice(0, DATE_ONLY_LEN);
     return { gz, filename: `vigie-archive-export-${stamp}.tar.gz` };
+  }
+
+  /** Historique des exports produits (piste d'audit, plus récents d'abord). */
+  exportHistory(): Promise<ExportLogRow[]> {
+    return this.db.exportHistory(RECENT_EXPORTS);
   }
 
   /**

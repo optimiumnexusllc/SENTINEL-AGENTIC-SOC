@@ -2,6 +2,7 @@ import { ConflictException, Controller, ForbiddenException, Get, Header, Post, R
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot } from './platform.service';
+import type { ExportLogRow } from '../db/db.service';
 import { overviewToCsv } from './csv';
 
 type AuthedRequest = Request & { auth: AuthContext };
@@ -46,9 +47,16 @@ export class PlatformController {
   @Header('Content-Type', 'application/gzip')
   async archiveExport(@Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     requirePlatform(req);
-    const { gz, filename } = await this.svc.archiveExport();
+    const { gz, filename } = await this.svc.archiveExport(req.auth.sub);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return new StreamableFile(gz);
+  }
+
+  // Piste d'audit : historique des exports produits (qui a extrait quoi et quand).
+  @Get('compliance/archive-export/history')
+  exportHistory(@Req() req: AuthedRequest): Promise<ExportLogRow[]> {
+    requirePlatform(req);
+    return this.svc.exportHistory();
   }
 
   // ÉMISSION GROUPÉE sous leadership : ré-émet + archive les relevés non archivés.

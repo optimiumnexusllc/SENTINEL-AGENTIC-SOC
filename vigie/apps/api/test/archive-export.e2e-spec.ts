@@ -104,6 +104,18 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       const out = execFileSync('bash', [BATCH, extract, '--key', KEY]).toString();
       expect(out).toContain('Intégrité du transport : OK');
       expect(out).toContain('LOT VÉRIFIÉ');
+
+      // PISTE D'AUDIT : l'export vient d'être journalisé (append-only).
+      const hist = await srv()
+        .get('/v1/platform/compliance/archive-export/history')
+        .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+      expect(hist.status).toBe(HttpStatus.OK);
+      expect(Array.isArray(hist.body)).toBe(true);
+      expect(hist.body.length).toBeGreaterThanOrEqual(1);
+      const last = hist.body[0] as { actor: string; index_digest: string; reports: number };
+      expect(last.actor).toBe('op'); // sub du jeton plateforme
+      expect(last.index_digest).toBe(index.index_digest); // tracé == index de l'archive
+      expect(last.reports).toBeGreaterThanOrEqual(MIN_REPORTS);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -131,5 +143,9 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       .get('/v1/platform/compliance/archive-export/index')
       .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
     expect(idx.status).toBe(HttpStatus.FORBIDDEN);
+    const hist = await srv()
+      .get('/v1/platform/compliance/archive-export/history')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(hist.status).toBe(HttpStatus.FORBIDDEN);
   });
 });

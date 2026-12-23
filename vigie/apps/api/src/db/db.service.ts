@@ -12,6 +12,15 @@ function advisoryKey(name: string): number {
   return Array.from(name).reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), HASH_PRIME) | 0, HASH_SEED);
 }
 
+export interface ExportLogRow {
+  id: string;
+  actor: string;
+  index_digest: string;
+  reports: number;
+  manifest_digest: string | null;
+  at: Date;
+}
+
 export interface ParcMetrics {
   tenants: number;
   issued: number; // tenants ayant émis >= 1 relevé
@@ -79,6 +88,34 @@ export class DbService implements OnModuleDestroy {
       issuances: Number(row.issuances),
       lastAt: row.last_at,
     };
+  }
+
+  /**
+   * Enregistre un export du coffre au journal append-only (piste d'audit
+   * plateforme : qui a extrait quoi et quand). Table globale, hors RLS.
+   */
+  async recordExport(
+    actor: string,
+    indexDigest: string,
+    reports: number,
+    manifestDigest: string | null,
+  ): Promise<ExportLogRow> {
+    const r = await this.writePool.query<ExportLogRow>(
+      `INSERT INTO export_log (actor, index_digest, reports, manifest_digest)
+       VALUES ($1, $2, $3, $4) RETURNING id::text, actor, index_digest, reports, manifest_digest, at`,
+      [actor, indexDigest, reports, manifestDigest],
+    );
+    return r.rows[0];
+  }
+
+  /** Historique des exports (plus récents d'abord). */
+  async exportHistory(limit: number): Promise<ExportLogRow[]> {
+    const r = await this.writePool.query<ExportLogRow>(
+      `SELECT id::text, actor, index_digest, reports, manifest_digest, at
+       FROM export_log ORDER BY at DESC LIMIT $1`,
+      [limit],
+    );
+    return r.rows;
   }
 
   /** Vrai si le nœud PostgreSQL atteint est un STANDBY (en récupération). */

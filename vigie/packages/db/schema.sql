@@ -143,6 +143,19 @@ CREATE TABLE report_issuance (
   at          timestamptz NOT NULL DEFAULT now()
 );
 
+-- -------------------------------------------- journal des exports (append-only, global)
+-- Piste d'audit des exports du coffre (opération PLATEFORME, multi-tenant) : qui a
+-- extrait quoi et quand. Table GLOBALE (sans tenant_id, donc hors RLS) et
+-- append-only (UPDATE/DELETE révoqués) — contrepartie « audit » de l'export.
+CREATE TABLE export_log (
+  id              bigserial PRIMARY KEY,
+  actor           text NOT NULL,     -- identité OIDC qui a produit l'export
+  index_digest    text NOT NULL,     -- empreinte de l'index de l'export (INDEX.json)
+  reports         integer NOT NULL,  -- nombre de relevés inclus
+  manifest_digest text,              -- sha256 de MANIFEST.json (null si aperçu/index seul)
+  at              timestamptz NOT NULL DEFAULT now()
+);
+
 -- ---------------------------------------------------------------- SOAR / playbooks
 -- Exécution gouvernée des playbooks de réponse : « l'IA propose, le code
 -- vérifie ». Un run est créé pour un constat ; chaque action porte une DÉCISION
@@ -301,6 +314,10 @@ GRANT EXECUTE ON FUNCTION parc_archival_metrics() TO vigie_app;
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
 -- report_issuance : append-only également (trace probante d'émission).
 REVOKE UPDATE, DELETE ON report_issuance FROM vigie_app;
+-- export_log : table globale (hors RLS), append-only (piste d'audit des exports).
+GRANT SELECT, INSERT ON export_log TO vigie_app;
+REVOKE UPDATE, DELETE ON export_log FROM vigie_app;
+GRANT USAGE ON SEQUENCE export_log_id_seq TO vigie_app;
 -- audit_log.id est un bigserial : le rôle applicatif doit pouvoir avancer la séquence.
 GRANT USAGE ON SEQUENCE audit_log_id_seq TO vigie_app;
 

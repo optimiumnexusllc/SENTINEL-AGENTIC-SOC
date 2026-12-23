@@ -158,6 +158,28 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- 9) Journal des exports : table GLOBALE (hors RLS) mais APPEND-ONLY. Le rôle
+-- applicatif peut insérer et lire, mais ni modifier ni supprimer (piste d'audit).
+SET ROLE vigie_app;
+INSERT INTO export_log(actor, index_digest, reports, manifest_digest)
+  VALUES ('u-op', 'abc123', 2, 'def456');
+DO $$ BEGIN
+  IF (SELECT count(*) FROM export_log) < 1 THEN
+    RAISE EXCEPTION 'FAIL: export_log non lisible par le rôle applicatif';
+  END IF;
+  BEGIN
+    UPDATE export_log SET reports = 99;
+    RAISE EXCEPTION 'FAIL append-only: UPDATE du journal d''exports accepté';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    DELETE FROM export_log;
+    RAISE EXCEPTION 'FAIL append-only: DELETE du journal d''exports accepté';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (8 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (9 contrôles passés)'
 \echo '================================'

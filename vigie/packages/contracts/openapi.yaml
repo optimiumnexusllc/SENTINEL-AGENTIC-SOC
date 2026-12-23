@@ -397,6 +397,26 @@ paths:
                   seal:            { type: string, nullable: true }
                   signed:          { type: boolean }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/archive-export/history:
+    get:
+      summary: Historique append-only des exports produits (piste d'audit) (rôle plateforme)
+      responses:
+        '200':
+          description: Journal des exports (plus récents d'abord)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:              { type: string }
+                    actor:           { type: string }
+                    index_digest:    { type: string }
+                    reports:         { type: integer }
+                    manifest_digest: { type: string, nullable: true }
+                    at:              { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/archive-export:
     get:
       summary: Export du coffre en archive tar.gz (rôle plateforme)
