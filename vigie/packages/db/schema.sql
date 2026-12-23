@@ -270,6 +270,33 @@ CREATE OR REPLACE FUNCTION purge_ingest_receipts(retention interval)
 $$;
 REVOKE EXECUTE ON FUNCTION purge_ingest_receipts(interval) FROM PUBLIC;
 
+-- Métriques d'archivage du parc (observabilité). SECURITY DEFINER : agrège
+-- TOUS les tenants pour exposer des COMPTES uniquement (jamais de données
+-- tenant) — le rôle applicatif, soumis à la RLS, ne verrait sinon rien. Nourrit
+-- l'endpoint Prometheus /metrics ; une alerte se déclenche si unarchived > 0.
+CREATE OR REPLACE FUNCTION parc_archival_metrics()
+  RETURNS TABLE (
+    tenants bigint, issued bigint, archived bigint, unarchived bigint,
+    never_issued bigint, issuances bigint, last_at timestamptz
+  )
+  LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  WITH last AS (
+    SELECT DISTINCT ON (tenant_id) tenant_id, archived
+    FROM report_issuance ORDER BY tenant_id, at DESC
+  )
+  SELECT
+    (SELECT count(*) FROM tenant),
+    (SELECT count(*) FROM last),
+    (SELECT count(*) FROM last WHERE archived),
+    (SELECT count(*) FROM last WHERE NOT archived),
+    (SELECT count(*) FROM tenant) - (SELECT count(*) FROM last),
+    (SELECT count(*) FROM report_issuance),
+    (SELECT max(at) FROM report_issuance);
+$$;
+-- Exposée au seul rôle applicatif (ne divulgue que des comptes agrégés).
+REVOKE EXECUTE ON FUNCTION parc_archival_metrics() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION parc_archival_metrics() TO vigie_app;
+
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
 -- report_issuance : append-only également (trace probante d'émission).

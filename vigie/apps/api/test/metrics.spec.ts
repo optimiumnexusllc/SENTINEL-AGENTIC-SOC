@@ -1,0 +1,41 @@
+import { renderParcMetrics } from '../src/metrics/metrics';
+import type { ParcMetrics } from '../src/db/db.service';
+
+const TENANTS = 4;
+const ISSUED = 3;
+const ARCHIVED = 2;
+const UNARCHIVED = 1;
+const NEVER = 1;
+const ISSUANCES = 7;
+const MS_PER_SECOND = 1000;
+const LAST_ISO = '2026-12-23T10:00:00.000Z';
+
+const SAMPLE: ParcMetrics = {
+  tenants: TENANTS,
+  issued: ISSUED,
+  archived: ARCHIVED,
+  unarchived: UNARCHIVED,
+  neverIssued: NEVER,
+  issuances: ISSUANCES,
+  lastAt: new Date(LAST_ISO),
+};
+
+const EXPECTED_LAST_SECONDS = Math.floor(Date.parse(LAST_ISO) / MS_PER_SECOND);
+
+describe('Rendu Prometheus de la posture d’archivage', () => {
+  it('expose les compteurs du parc au format d’exposition', () => {
+    const out = renderParcMetrics(SAMPLE);
+    expect(out).toContain('# TYPE vigie_parc_reports_unarchived gauge');
+    expect(out).toContain('vigie_parc_reports_unarchived 1'); // le signal d'alerte
+    expect(out).toContain('vigie_parc_reports_archived 2');
+    expect(out).toContain('vigie_parc_tenants 4');
+    expect(out).toContain('vigie_report_issuance_total 7');
+    expect(out).toContain(`vigie_report_issuance_last_timestamp_seconds ${EXPECTED_LAST_SECONDS}`);
+    expect(out.endsWith('\n')).toBe(true);
+  });
+
+  it('rend 0 pour l’horodatage quand aucune émission n’existe', () => {
+    const out = renderParcMetrics({ ...SAMPLE, issuances: 0, lastAt: null });
+    expect(out).toContain('vigie_report_issuance_last_timestamp_seconds 0');
+  });
+});

@@ -6,6 +6,11 @@ metadata:
     app.kubernetes.io/name: vigie-api
     app.kubernetes.io/component: api
     app.kubernetes.io/part-of: vigie
+  annotations:
+    # Découverte Prometheus : scrape /metrics (posture d'archivage du parc).
+    prometheus.io/scrape: "true"
+    prometheus.io/path: "/metrics"
+    prometheus.io/port: "80"
 spec:
   type: ClusterIP
   selector:

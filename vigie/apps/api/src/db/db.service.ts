@@ -12,6 +12,16 @@ function advisoryKey(name: string): number {
   return Array.from(name).reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), HASH_PRIME) | 0, HASH_SEED);
 }
 
+export interface ParcMetrics {
+  tenants: number;
+  issued: number; // tenants ayant émis >= 1 relevé
+  archived: number; // tenants dont la dernière émission est archivée
+  unarchived: number; // émis mais dernière émission non archivée (signal d'alerte)
+  neverIssued: number;
+  issuances: number; // total de lignes au registre d'émissions
+  lastAt: Date | null; // date de la dernière émission (archivage figé si trop ancienne)
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -42,6 +52,33 @@ export class DbService implements OnModuleDestroy {
   /** Sonde de disponibilité (readiness) : le PRIMAIRE répond-il ? Sans tenant. */
   async ping(): Promise<void> {
     await this.writePool.query('SELECT 1');
+  }
+
+  /**
+   * Métriques d'archivage du parc (comptes agrégés inter-tenant). Via la fonction
+   * SECURITY DEFINER parc_archival_metrics() : ne renvoie que des COMPTES, jamais
+   * de données tenant. Alimente l'endpoint Prometheus /metrics.
+   */
+  async parcMetrics(): Promise<ParcMetrics> {
+    const r = await this.writePool.query<{
+      tenants: string;
+      issued: string;
+      archived: string;
+      unarchived: string;
+      never_issued: string;
+      issuances: string;
+      last_at: Date | null;
+    }>('SELECT * FROM parc_archival_metrics()');
+    const row = r.rows[0];
+    return {
+      tenants: Number(row.tenants),
+      issued: Number(row.issued),
+      archived: Number(row.archived),
+      unarchived: Number(row.unarchived),
+      neverIssued: Number(row.never_issued),
+      issuances: Number(row.issuances),
+      lastAt: row.last_at,
+    };
   }
 
   /** Vrai si le nœud PostgreSQL atteint est un STANDBY (en récupération). */

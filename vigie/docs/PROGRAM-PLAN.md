@@ -674,6 +674,21 @@ contrôle déterministe.
 > rendus + validés par schéma (24 ressources) ; RUNBOOK §10. Capture `cron.png`.
 > L'archivage des relevés devient **continu et automatique**, sans opérateur.
 
+> ✅ **Observabilité de l'automatisation — /metrics + alertes (phase 5)** :
+> endpoint **Prometheus `/metrics`** (public, hors `/v1`, comme les sondes) qui
+> expose la **posture d'archivage du parc** — `vigie_parc_reports_unarchived`
+> (signal d'alerte), `_archived`, `_issued`, `_never_issued`, `vigie_parc_tenants`,
+> `vigie_report_issuance_total`, `_last_timestamp_seconds`. Source **fiable et
+> partagée entre répliques** : fonction SQL **`parc_archival_metrics()` SECURITY
+> DEFINER** qui agrège **inter-tenant** sans jamais exposer de données (que des
+> comptes), là où la RLS rendrait le rôle applicatif aveugle. **Règles d'alerte**
+> (`PrometheusRule`) : `VigieRelevesNonArchives` (unarchived > 0 pendant 2 h) et
+> `VigieArchivageFige` (aucune émission depuis > 24 h) ; annotations de scrape sur
+> le Service. **8e contrôle RLS** (agrégation SECURITY DEFINER vérifiée).
+> **+4 tests API** (rendu pur + e2e `/metrics`) → **141 tests API** (34 suites) ;
+> RLS **8 contrôles** ; 3 overlays validés (25 ressources). Capture `metrics.png`.
+> La supervision de la chaîne de conformité est **bouclée de bout en bout**.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

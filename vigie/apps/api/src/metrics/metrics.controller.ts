@@ -1,0 +1,23 @@
+import { Controller, Get, Header } from '@nestjs/common';
+import { Public } from '../auth/public.decorator';
+import { DbService } from '../db/db.service';
+import { renderParcMetrics } from './metrics';
+
+/**
+ * Endpoint Prometheus de la posture d'archivage du parc. PUBLIC (comme les
+ * sondes de santé) : un scrapeur ne présente pas d'identité, et seules des
+ * métriques AGRÉGÉES (comptes, jamais de données tenant) sont exposées. L'accès
+ * est restreint par NetworkPolicy au namespace de supervision. Les traces et les
+ * métriques applicatives générales partent par ailleurs en OTLP (otel/otel.ts).
+ */
+@Controller()
+export class MetricsController {
+  constructor(private readonly db: DbService) {}
+
+  @Public()
+  @Get('metrics')
+  @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
+  async metrics(): Promise<string> {
+    return renderParcMetrics(await this.db.parcMetrics());
+  }
+}

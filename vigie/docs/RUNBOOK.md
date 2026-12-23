@@ -89,7 +89,7 @@ Détail et options : `vigie/packages/wazuh-migrate/README.md`.
 python3 -I vigie/deploy/validate_manifests.py   # structure des manifests
 python3 -I vigie/deploy/validate_ha.py          # garanties HA
 python3 -I vigie/deploy/policy/validate_policy.py
-runuser -u postgres -- bash vigie/packages/db/run-rls-test.sh   # isolation RLS (7 contrôles)
+runuser -u postgres -- bash vigie/packages/db/run-rls-test.sh   # isolation RLS (8 contrôles)
 ```
 
 ## 8. Vérifier une archive de relevé (côté auditeur)

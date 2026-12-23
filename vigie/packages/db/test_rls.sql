@@ -133,6 +133,31 @@ BEGIN
   END IF;
 END $$;
 
+-- 8) Métriques d'archivage du parc (SECURITY DEFINER) : le rôle applicatif,
+-- normalement aveugle aux autres tenants par la RLS, obtient des COMPTES
+-- agrégés inter-tenant (jamais de données). État : 1 émission (tenant A, non
+-- archivée) subsiste des contrôles précédents.
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE m record;
+BEGIN
+  SELECT * INTO m FROM parc_archival_metrics();
+  IF m.tenants <> 2 THEN
+    RAISE EXCEPTION 'FAIL métriques: tenants=% attendu 2', m.tenants;
+  END IF;
+  IF m.issuances < 1 OR m.issued < 1 THEN
+    RAISE EXCEPTION 'FAIL métriques: agrégat inter-tenant invisible (issuances=%, issued=%)', m.issuances, m.issued;
+  END IF;
+  IF m.unarchived < 1 THEN
+    RAISE EXCEPTION 'FAIL métriques: unarchived=% attendu >=1 (émission non archivée)', m.unarchived;
+  END IF;
+  IF m.last_at IS NULL THEN
+    RAISE EXCEPTION 'FAIL métriques: last_at nul malgré une émission';
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (7 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (8 contrôles passés)'
 \echo '================================'

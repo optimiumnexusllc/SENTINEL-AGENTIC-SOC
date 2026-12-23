@@ -1,0 +1,43 @@
+# Règles d'alerte sur la posture d'archivage du parc, exposée par /metrics.
+# L'opérateur est prévenu si des relevés restent non archivés ou si l'archivage
+# ne progresse plus — la supervision de la chaîne de conformité est bouclée.
+# Prérequis (hors dépôt) : opérateur Prometheus (CRD monitoring.coreos.com).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vigie-archival
+  labels:
+    app.kubernetes.io/part-of: vigie
+    role: alert-rules
+spec:
+  groups:
+    - name: vigie-archival
+      rules:
+        - alert: VigieRelevesNonArchives
+          expr: vigie_parc_reports_unarchived > 0
+          for: 2h
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "Des relevés de conformité ne sont pas archivés"
+            description: >
+              {{ $value }} tenant(s) ont un dernier relevé non archivé depuis plus
+              de 2 h. L'émission groupée planifiée (CronJob vigie-issue-all)
+              devrait les mettre à l'abri ; vérifier son dernier Job et le coffre.
+        - alert: VigieArchivageFige
+          # Aucune émission depuis > 24 h alors que des tenants existent : le
+          # balayage planifié ne progresse plus (CronJob en échec, TSA/coffre KO).
+          expr: >
+            (time() - vigie_report_issuance_last_timestamp_seconds > 86400)
+            and (vigie_parc_tenants > 0)
+            and (vigie_report_issuance_last_timestamp_seconds > 0)
+          for: 1h
+          labels:
+            severity: critical
+            app: vigie
+          annotations:
+            summary: "L'archivage des relevés ne progresse plus"
+            description: >
+              Aucune émission de relevé depuis plus de 24 h. Vérifier le CronJob
+              vigie-issue-all, l'API et la connectivité au coffre/TSA.
