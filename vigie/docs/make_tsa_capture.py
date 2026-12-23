@@ -31,7 +31,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <text x="40" y="80" fill="{CYAN}" font-size="14">Date d'émission probante · Vigie produit la requête standard, la TSA l'horodate · vérifié openssl</text>
 
 {box(40, 120, 360, 170, "1 · Vigie", ["empreinte SHA-256 du releve", "-> TimeStampReq (DER, RFC 3161)", "GET /v1/compliance/report.tsq", "version 1 · sha256 · nonce · certReq"], CYAN)}
-{box(490, 120, 360, 170, "2 · Autorite d'Horodatage", ["POST application/timestamp-query", "la TSA signe {empreinte, heure}", "-> jeton .tsr (TimeStampToken)"], VIOLET)}
+{box(490, 120, 360, 170, "2 · Autorite d'Horodatage", ["GET report.tsr : Vigie POSTe le .tsq", "la TSA signe {empreinte, heure}", "-> jeton .tsr ; 503 si non configuree", "(degradation honnete, pas de faux jeton)"], VIOLET)}
 {box(940, 120, 300, 170, "3 · Archive + verif", ["releve.pdf + releve.tsr", "openssl ts -verify", "-> date attestee, infalsifiable"], GREEN)}
 
 {arrow(400, 205, 490, ".tsq", CYAN)}

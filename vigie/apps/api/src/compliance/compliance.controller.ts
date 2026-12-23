@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, Header, Req, Res, StreamableFile } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Header, Req, Res, ServiceUnavailableException, StreamableFile } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { ComplianceService, type ComplianceMatrix } from './compliance.service';
@@ -51,5 +51,15 @@ export class ComplianceController {
   async timestampQuery(@Req() req: AuthedRequest): Promise<StreamableFile> {
     const tsq = await this.svc.timestampQuery(requireComplianceRead(req));
     return new StreamableFile(tsq);
+  }
+
+  // Jeton d'horodatage RFC 3161 (TimeStampResp) obtenu auprès de la TSA configurée.
+  @Get('report.tsr')
+  @Header('Content-Type', 'application/timestamp-reply')
+  @Header('Content-Disposition', 'attachment; filename="releve-conformite-vigie.tsr"')
+  async timestampToken(@Req() req: AuthedRequest): Promise<StreamableFile> {
+    const tsr = await this.svc.timestampToken(requireComplianceRead(req));
+    if (!tsr) throw new ServiceUnavailableException('horodatage indisponible (TSA non configurée ou injoignable)');
+    return new StreamableFile(tsr);
   }
 }

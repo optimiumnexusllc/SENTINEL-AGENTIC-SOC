@@ -399,6 +399,21 @@ paths:
             application/timestamp-query:
               schema: { type: string, format: binary }
         '403': { $ref: '#/components/responses/Problem' }
+  /compliance/report.tsr:
+    get:
+      summary: Jeton d'horodatage RFC 3161 du relevé (rôle admin ou plateforme)
+      description: >
+        Soumet la requête d'horodatage à la TSA configurée (COMPLIANCE_TSA_URL) et
+        renvoie le jeton (TimeStampResp, DER). 503 si aucune TSA n'est configurée
+        ou si elle est injoignable (jamais de jeton inventé).
+      responses:
+        '200':
+          description: TimeStampResp (DER)
+          content:
+            application/timestamp-reply:
+              schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /compliance/seal:
     get:
       summary: Sceau du relevé courant (empreinte + HMAC) pour vérification

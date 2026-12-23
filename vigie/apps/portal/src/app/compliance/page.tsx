@@ -48,7 +48,12 @@ export default async function CompliancePage(): Promise<ReactElement> {
       <p>
         <a href="/api/compliance-report" download>
           Télécharger le relevé (PDF)
-        </a>
+        </a>{' '}
+        ·{' '}
+        <a href="/api/compliance-tsr" download>
+          Jeton d’horodatage (.tsr)
+        </a>{' '}
+        <small>(si une TSA est configurée)</small>
       </p>
 
       {loadError && (

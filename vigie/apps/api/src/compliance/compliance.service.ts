@@ -6,6 +6,8 @@ import { buildSeal, contentDigest, canonicalContent, type Seal } from './seal';
 import { timestampQuery } from './tsa';
 
 const SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // clé de sceau (OpenBao en prod)
+const TSA_URL_ENV = 'COMPLIANCE_TSA_URL'; // URL de l'Autorité d'Horodatage (OpenBao)
+const TSA_TIMEOUT_MS = 10_000;
 
 export interface SignedReport {
   pdf: Buffer;
@@ -54,6 +56,34 @@ export class ComplianceService {
   async timestampQuery(tenant: string): Promise<Buffer> {
     const digest = contentDigest(canonicalContent(await this.matrix(tenant), tenant));
     return timestampQuery(digest);
+  }
+
+  /**
+   * Soumet la requête d'horodatage à la TSA configurée et renvoie le jeton
+   * RFC 3161 (TimeStampResp, DER). Dégradation HONNÊTE : null si aucune TSA n'est
+   * configurée ou si elle est injoignable (le contrôleur renvoie alors 503, pas
+   * un jeton inventé).
+   */
+  async timestampToken(tenant: string): Promise<Buffer | null> {
+    const url = process.env[TSA_URL_ENV];
+    if (!url) return null;
+    const tsq = await this.timestampQuery(tenant);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TSA_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/timestamp-query', Accept: 'application/timestamp-reply' },
+        body: new Uint8Array(tsq),
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      return Buffer.from(await res.arrayBuffer());
+    } catch {
+      return null; // TSA injoignable / délai dépassé
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** Relevé de conformité du tenant en PDF scellé (données de la matrice). */

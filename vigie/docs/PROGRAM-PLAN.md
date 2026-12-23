@@ -568,6 +568,17 @@ contrôle déterministe.
 > `openssl asn1parse` confirme le DER. **+4 tests API** → **110 tests API** ;
 > OpenAPI à jour. Capture `tsa.png`.
 
+> ✅ **Soumission + archivage automatiques du jeton (phase 5)** :
+> `GET /v1/compliance/report.tsr` **POSTe** la requête à la TSA configurée
+> (`COMPLIANCE_TSA_URL` via OpenBao) et renvoie le **jeton RFC 3161**
+> (TimeStampResp). Dégradation **honnête** : **503** si aucune TSA n'est
+> configurée ou si elle est injoignable (jamais de jeton inventé), avec délai
+> d'abandon (AbortController). Bouton portail « Jeton d'horodatage (.tsr) » + route
+> BFF `/api/compliance-tsr`. **Testé contre une TSA simulée locale** : Vigie
+> soumet bien une requête `application/timestamp-query` (DER) et relaie les octets
+> du jeton ; **503 sans TSA**. **+2 tests API** → **112 tests API** ; portail 92 ;
+> OpenAPI à jour ; `next build` OK. Capture `tsa.png` actualisée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

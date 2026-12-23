@@ -211,6 +211,12 @@ export async function getComplianceReportPdf(token: string): Promise<ArrayBuffer
   return res.arrayBuffer();
 }
 
+export async function getComplianceTsr(token: string): Promise<{ ok: true; token: ArrayBuffer } | { ok: false; status: number }> {
+  const res = await fetch(`${apiBase()}/v1/compliance/report.tsr`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) return { ok: false, status: res.status }; // 503 = TSA non configurée/injoignable
+  return { ok: true, token: await res.arrayBuffer() };
+}
+
 export async function getBillingPlan(token: string): Promise<BillingPlan | null> {
   const res = await fetch(`${apiBase()}/v1/billing/plan`, { headers: authHeaders(token), cache: 'no-store' });
   if (res.status === HTTP_NOT_FOUND) return null; // aucune grille posée pour ce tenant
