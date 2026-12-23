@@ -453,6 +453,18 @@ contrôle déterministe.
 > au lieu d'un switch (hook). **+3 e2e API** → **86 tests API** ; **+2 portail** →
 > **84 tests portail** ; OpenAPI + RLS verts ; `next build` OK. Capture actualisée.
 
+> ✅ **Échéances réglementaires en cours (phase 5)** : `GET /v1/incidents/deadlines`
+> agrège, pour les **incidents non clôturés** du tenant, les étapes de signalement
+> **actives** (en retard / bientôt dues / à venir) calculées par **regtimer**
+> (source unique, non dupliquée ; logique d'évaluation factorisée avec le dossier
+> de notification), triées par urgence puis délai restant. Un regtimer injoignable
+> remonte **503** — aucune échéance masquée (CLAUDE.md §4). Vue portail : volet
+> « Échéances en cours » sous la matrice (/compliance), état coloré + reste en
+> heures/jours ; dégradation honnête si regtimer down. Ferme la boucle
+> **détection → obligation → échéance**. **+1 e2e API** → **87 tests API** ; **+2
+> portail** → **86 tests portail** ; OpenAPI à jour, `next build` OK. Capture
+> `deadlines.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

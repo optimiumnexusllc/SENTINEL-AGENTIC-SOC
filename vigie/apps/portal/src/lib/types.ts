@@ -108,6 +108,24 @@ export interface ComplianceMatrix {
   regimes: RegimeStatus[];
 }
 
+export interface PendingDeadline {
+  incident_ref: string;
+  regime_id: string;
+  regime_label: string;
+  regime_ref: string;
+  step: string;
+  description: string;
+  deadline: string | null;
+  state: DeadlineState;
+  remaining_h?: number;
+}
+
+export interface OpenDeadlines {
+  generated_at: string;
+  open_incidents: number;
+  pending: PendingDeadline[];
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;

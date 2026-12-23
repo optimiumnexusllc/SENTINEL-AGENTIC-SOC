@@ -287,6 +287,38 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /incidents/deadlines:
+    get:
+      summary: Échéances réglementaires en cours (incidents non clôturés du tenant)
+      description: >
+        Agrège, pour les incidents ouverts, les étapes de signalement actives
+        (en retard / bientôt dues / à venir) calculées par regtimer, triées par
+        urgence. 503 si regtimer est indisponible (aucune échéance masquée).
+      responses:
+        '200':
+          description: Échéances en cours
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  generated_at:   { type: string, format: date-time }
+                  open_incidents: { type: integer }
+                  pending:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        incident_ref: { type: string }
+                        regime_id:    { type: string }
+                        regime_label: { type: string }
+                        regime_ref:   { type: string }
+                        step:         { type: string }
+                        description:  { type: string }
+                        deadline:     { type: string, format: date-time, nullable: true }
+                        state:        { type: string, enum: [overdue, due_soon, upcoming] }
+                        remaining_h:  { type: number }
+        '503': { $ref: '#/components/responses/Problem' }
   /compliance/matrix:
     get:
       summary: Matrice de conformité du tenant (régimes applicables selon le profil déclaré)

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { RegTimerClient } from '../regtimer/regtimer.client';
-import type { RegRegime } from '../regtimer/regtimer.types';
+import type { IncidentFacts, RegAssessment, RegRegime, RegStepStatus } from '../regtimer/regtimer.types';
 
 export interface IncidentRow {
   id: string;
@@ -31,12 +31,39 @@ export interface NotificationDossier {
   disclaimer: string;
 }
 
+export interface PendingDeadline {
+  incident_ref: string;
+  regime_id: string;
+  regime_label: string;
+  regime_ref: string;
+  step: string;
+  description: string;
+  deadline: string | null;
+  state: RegStepStatus['state'];
+  remaining_h?: number;
+}
+
+export interface OpenDeadlines {
+  generated_at: string;
+  open_incidents: number;
+  pending: PendingDeadline[];
+}
+
 // Un incident « grave » au sens CRA/NIS2/DORA : bandes de sévérité hautes (§10).
 const SEVERE_BANDS = new Set(['S1', 'S2']);
+
+// Étapes à faire remonter dans « échéances en cours » (le conditionnel n'est pas
+// un compte à rebours actif). Ordre d'urgence par position dans STATE_ORDER.
+const ACTIVE_STATES = new Set<RegStepStatus['state']>(['overdue', 'due_soon', 'upcoming']);
+const STATE_ORDER: readonly RegStepStatus['state'][] = ['overdue', 'due_soon', 'upcoming', 'conditional'];
+const MAX_OPEN_ASSESSED = 50; // borne le nombre d'appels regtimer par requête
 
 const SELECT_INCIDENT =
   `SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk
    FROM incident WHERE id = $1`;
+const SELECT_OPEN_INCIDENTS =
+  `SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk
+   FROM incident WHERE status <> 'closed' ORDER BY created_at DESC LIMIT $1`;
 const SELECT_PROFILE =
   `SELECT is_manufacturer, is_essential_entity, is_financial_entity
    FROM tenant_profile LIMIT 1`; // RLS => au plus la ligne du tenant courant
@@ -75,12 +102,66 @@ export class IncidentsService {
     if (!prepared) return null;
 
     const { incident, profile } = prepared;
-    const severe = SEVERE_BANDS.has(incident.severity);
-    // aware_at (instant de connaissance) ; à défaut, l'ouverture de l'incident.
-    const awareIso = (incident.aware_at ?? incident.created_at).toISOString();
-
     // 2) Délégation au service regtimer (source unique citée).
-    const { assessment } = await this.regtimer.assess({
+    const assessment = await this.assess(incident, profile);
+    return {
+      incident_ref: incident.ref,
+      aware_at: assessment.aware_at,
+      assessed_at: assessment.assessed_at,
+      severity: assessment.severity,
+      applicable_count: assessment.applicable_count,
+      regimes: assessment.regimes,
+      profile_declared: profile !== null,
+      disclaimer: assessment.disclaimer,
+    };
+  }
+
+  /**
+   * Échéances réglementaires EN COURS, agrégées sur les incidents non clôturés
+   * du tenant : étapes actives (en retard / bientôt dues / à venir), triées par
+   * urgence. Délègue à regtimer (source unique). Si regtimer est indisponible,
+   * l'erreur remonte (503) — pas d'échéances masquées (CLAUDE.md §4).
+   */
+  async openDeadlines(tenant: string): Promise<OpenDeadlines> {
+    const prepared = await this.db.withTenantRead(tenant, async (c) => {
+      const inc = await c.query<IncidentRow>(SELECT_OPEN_INCIDENTS, [MAX_OPEN_ASSESSED]);
+      const prof = await c.query<ProfileRow>(SELECT_PROFILE);
+      return { incidents: inc.rows, profile: prof.rows[0] ?? null };
+    });
+
+    const assessments = await Promise.all(prepared.incidents.map((inc) => this.assess(inc, prepared.profile)));
+    const pending = prepared.incidents
+      .flatMap((inc, i) =>
+        assessments[i].regimes.flatMap((r) =>
+          r.steps
+            .filter((s) => ACTIVE_STATES.has(s.status.state) && s.deadline !== null)
+            .map((s) => ({
+              incident_ref: inc.ref,
+              regime_id: r.id,
+              regime_label: r.label,
+              regime_ref: r.ref,
+              step: s.step,
+              description: s.description,
+              deadline: s.deadline,
+              state: s.status.state,
+              remaining_h: s.status.remaining_h,
+            })),
+        ),
+      )
+      .sort((a, b) => {
+        const rank = STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state);
+        if (rank !== 0) return rank;
+        return (a.remaining_h ?? Number.MAX_SAFE_INTEGER) - (b.remaining_h ?? Number.MAX_SAFE_INTEGER);
+      });
+
+    return { generated_at: new Date().toISOString(), open_incidents: prepared.incidents.length, pending };
+  }
+
+  // Faits + délégation regtimer pour un incident donné (partagé par les deux vues).
+  private async assess(incident: IncidentRow, profile: ProfileRow | null): Promise<RegAssessment> {
+    const severe = SEVERE_BANDS.has(incident.severity);
+    const awareIso = (incident.aware_at ?? incident.created_at).toISOString();
+    const facts: IncidentFacts = {
       id: incident.ref,
       aware_at: awareIso,
       severity: incident.severity,
@@ -95,17 +176,8 @@ export class IncidentsService {
         risk_to_rights: incident.personal_data,
         high_risk: incident.high_risk,
       },
-    });
-
-    return {
-      incident_ref: incident.ref,
-      aware_at: assessment.aware_at,
-      assessed_at: assessment.assessed_at,
-      severity: assessment.severity,
-      applicable_count: assessment.applicable_count,
-      regimes: assessment.regimes,
-      profile_declared: profile !== null,
-      disclaimer: assessment.disclaimer,
     };
+    const { assessment } = await this.regtimer.assess(facts);
+    return assessment;
   }
 }

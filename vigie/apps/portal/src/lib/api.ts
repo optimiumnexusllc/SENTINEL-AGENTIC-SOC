@@ -6,6 +6,7 @@ import type {
   ComplianceMatrix,
   CreatedTenant,
   DashboardSummary,
+  OpenDeadlines,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -170,6 +171,12 @@ export async function getComplianceMatrix(token: string): Promise<ComplianceMatr
   const res = await fetch(`${apiBase()}/v1/compliance/matrix`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API conformité a répondu ${res.status}`);
   return (await res.json()) as ComplianceMatrix;
+}
+
+export async function getOpenDeadlines(token: string): Promise<OpenDeadlines> {
+  const res = await fetch(`${apiBase()}/v1/incidents/deadlines`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API échéances a répondu ${res.status}`);
+  return (await res.json()) as OpenDeadlines;
 }
 
 // ---- Facturation (rôle admin ou plateforme) ----

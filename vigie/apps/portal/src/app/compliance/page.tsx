@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
-import { getComplianceMatrix } from '@/lib/api';
+import { getComplianceMatrix, getOpenDeadlines } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
-import type { ComplianceMatrix } from '@/lib/types';
+import type { ComplianceMatrix, OpenDeadlines } from '@/lib/types';
 import { ComplianceMatrixView } from '@/components/ComplianceMatrixView';
+import { DeadlinesPanel } from '@/components/DeadlinesPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,15 @@ export default async function CompliancePage(): Promise<ReactElement> {
     loadError = true; // typiquement 403 (rôle insuffisant) — signalé, jamais masqué
   }
 
+  // Les échéances dépendent de regtimer : un 503 est signalé sans casser la page.
+  let deadlines: OpenDeadlines | null = null;
+  let deadlinesError = false;
+  try {
+    deadlines = await getOpenDeadlines(token);
+  } catch {
+    deadlinesError = true;
+  }
+
   return (
     <section>
       <h1>Conformité réglementaire</h1>
@@ -43,6 +53,15 @@ export default async function CompliancePage(): Promise<ReactElement> {
       )}
 
       {matrix && <ComplianceMatrixView matrix={matrix} />}
+
+      <h2>Échéances en cours</h2>
+      {deadlinesError ? (
+        <p role="status" className="banner banner-warn">
+          Échéances indisponibles : le service de calcul réglementaire (regtimer) est injoignable.
+        </p>
+      ) : (
+        deadlines && <DeadlinesPanel data={deadlines} />
+      )}
     </section>
   );
 }

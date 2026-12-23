@@ -126,6 +126,14 @@ body {
 .regime-off {
   opacity: 0.6;
 }
+.deadline-overdue td:first-child {
+  color: var(--danger, #ef4444);
+  font-weight: 700;
+}
+.deadline-due_soon td:first-child {
+  color: var(--warn, #f59e0b);
+  font-weight: 700;
+}
 .regime .tag {
   display: inline-block;
   padding: 0.05rem 0.4rem;

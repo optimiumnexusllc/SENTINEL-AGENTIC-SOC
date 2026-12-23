@@ -150,4 +150,23 @@ describe('Boucle de notification réglementaire (ingestion -> reg_timer -> dossi
     expect(ids).not.toContain('CRA_art14_incident'); // B n'a pas déclaré être fabricant
     expect(ids).not.toContain('NIS2_art23'); // ni entité essentielle
   });
+
+  it('agrège les échéances en cours des incidents ouverts, triées par urgence', async () => {
+    await ingestAndGetId('inc-agent-a', TENANT_A); // incident ouvert, sévère, RGPD
+    const res = await request(app.getHttpServer())
+      .get('/v1/incidents/deadlines')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.open_incidents).toBeGreaterThanOrEqual(1);
+    expect(res.body.pending.length).toBeGreaterThan(0);
+
+    const first = res.body.pending[0];
+    expect(first.incident_ref).toBeTruthy();
+    expect(first.deadline).toMatch(ISO_DATE_PREFIX);
+    const order = ['overdue', 'due_soon', 'upcoming'];
+    expect(order).toContain(first.state);
+    // Tri par urgence : les rangs d'état sont non décroissants.
+    const ranks = res.body.pending.map((p: { state: string }) => order.indexOf(p.state));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  });
 });

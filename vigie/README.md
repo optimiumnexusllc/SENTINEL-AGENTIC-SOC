@@ -20,6 +20,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Couverture conformité — obligations citées ↔ preuves livrées](docs/screenshots/compliance.png)
 
+![Échéances réglementaires en cours — par urgence](docs/screenshots/deadlines.png)
+
 > **Conformité citable** : la matrice de traçabilité
 > [`docs/COMPLIANCE-MATRIX.md`](docs/COMPLIANCE-MATRIX.md) relie chaque obligation
 > (CRA, NIS2, RGPD, DORA — textes cités depuis EUR‑Lex) à la preuve livrée et
