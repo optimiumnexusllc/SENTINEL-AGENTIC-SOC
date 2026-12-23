@@ -167,3 +167,22 @@ donc connu au moment de l'INSERT, ce qui préserve le caractère append-only (la
 ligne n'est jamais mise à jour après coup). Dégradation **honnête** : coffre non
 configuré → archivage non tenté (`archived=false`) ; configuré mais PUT en échec
 → `archived=false` **et erreur journalisée** — jamais d'archivage feint.
+
+### Vérifier une archive (côté auditeur, sans Vigie)
+
+Le reçu archivé embarque le **sceau complet** (empreinte + HMAC), si bien qu'un
+auditeur prouve l'intégrité d'une archive **sans rejouer la génération** ni
+dépendre de Vigie — avec `openssl` seul :
+
+```bash
+vigie/scripts/verify-archive.sh <dossier-archive> --key <cle-de-sceau> --ca <tsa-ca.pem>
+```
+
+Contrôles exécutés : empreinte du reçu == empreinte imprimée dans le PDF ; sceau
+du reçu == sceau du PDF ; `HMAC-SHA256(empreinte, clé) == sceau` (origine, si
+`--key`) ; `openssl ts -verify -digest … -in releve.tsr` (date, si `--ca`). Toute
+divergence sort en code ≠ 0 (« ARCHIVE REJETÉE »). La même logique est testée en
+primitives pures (`compliance/verify.ts`). Portée **honnête** : ces contrôles
+attestent la cohérence et le scellement des artefacts, pas la posture **vivante**
+du tenant — pour cela, ré-émettre via `POST /v1/compliance/issue` et comparer les
+empreintes.

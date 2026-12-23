@@ -109,8 +109,19 @@ export class ComplianceService {
     const cfg = archiveConfigFromEnv(process.env);
     if (!cfg) return false; // coffre non configuré : non tenté
     const base = `releves/${tenant}/${seal.digest}`;
+    // Le reçu embarque le sceau complet (empreinte + HMAC) : un auditeur peut
+    // vérifier l'intégrité et l'origine hors-ligne, sans rejouer la génération.
     const receipt = Buffer.from(
-      JSON.stringify({ tenant, actor, digest: seal.digest, signed: seal.signed, timestamped, emitted_at: new Date().toISOString() }),
+      JSON.stringify({
+        tenant,
+        actor,
+        algorithm: seal.algorithm,
+        digest: seal.digest,
+        seal: seal.seal,
+        signed: seal.signed,
+        timestamped,
+        emitted_at: new Date().toISOString(),
+      }),
     );
     const puts = await Promise.all([
       archivePut(cfg, `${base}/releve.pdf`, pdf, PDF_CONTENT_TYPE),

@@ -604,6 +604,18 @@ contrôle déterministe.
 > intègres, `5xx → false`. **+4 tests API** → **119 tests API** (28 suites) ;
 > colonne `report_issuance.archived` ; OpenAPI à jour. Capture `archive.png`.
 
+> ✅ **Vérificateur d'archive autonome (phase 5)** : logique pure
+> `compliance/verify.ts` + script auditeur `scripts/verify-archive.sh`
+> (**openssl seul**, ni Node ni Vigie). À partir d'un `releve.pdf` + `receipt.json`
+> (+ `releve.tsr`) archivés, il atteste **sans rejouer la génération** : cohérence
+> empreinte reçu↔PDF, cohérence sceau reçu↔PDF, authenticité
+> `HMAC-SHA256(empreinte, clé) == sceau` (si clé), et horodatage
+> `openssl ts -verify` (si CA). Code ≠ 0 au moindre échec ; **altération détectée**
+> (démontré). Portée **honnête** : atteste cohérence + scellement, pas la posture
+> vivante du tenant. Le reçu embarque désormais le sceau complet. **+6 tests API**
+> → **125 tests API** (29 suites) ; RUNBOOK §8 ; validateur anti-rot OK. Capture
+> `verify.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

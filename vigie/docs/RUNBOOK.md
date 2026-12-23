@@ -89,8 +89,24 @@ Détail et options : `vigie/packages/wazuh-migrate/README.md`.
 python3 -I vigie/deploy/validate_manifests.py   # structure des manifests
 python3 -I vigie/deploy/validate_ha.py          # garanties HA
 python3 -I vigie/deploy/policy/validate_policy.py
-runuser -u postgres -- bash vigie/packages/db/run-rls-test.sh   # isolation RLS (6 contrôles)
+runuser -u postgres -- bash vigie/packages/db/run-rls-test.sh   # isolation RLS (7 contrôles)
 ```
+
+## 8. Vérifier une archive de relevé (côté auditeur)
+
+Prouver l'intégrité d'un relevé archivé (PDF scellé + reçu + jeton `.tsr`) **sans
+Vigie ni rejouer la génération** — avec `openssl` seul :
+
+```bash
+vigie/scripts/verify-archive.sh <dossier-archive> [--key <cle-de-sceau>] [--ca <tsa-ca.pem>]
+```
+
+Le script confronte l'empreinte et le sceau entre le reçu et le PDF, recalcule le
+HMAC si la clé est fournie, et valide l'horodatage RFC 3161 si le jeton et la CA
+sont présents. Il sort en échec (code ≠ 0) au moindre contrôle non concluant.
+Portée honnête : cela atteste la cohérence et le scellement des artefacts, pas la
+posture **vivante** du tenant (pour cela, ré-émettre via `POST /v1/compliance/issue`
+et comparer les empreintes).
 
 ---
 

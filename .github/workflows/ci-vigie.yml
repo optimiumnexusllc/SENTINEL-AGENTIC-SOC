@@ -67,6 +67,23 @@ jobs:
           AUTH_JWT_SECRET: ci-secret
         run: npm --prefix vigie/apps/api run verify
 
+      - name: Vérificateur d'archive — smoke (openssl seul ; conforme=0, altéré≠0)
+        run: |
+          set -e
+          KEY=cle-ci
+          D=$(printf 'contenu-ci' | openssl dgst -sha256 -r | sed 's/ .*//')
+          S=$(printf '%s' "$D" | openssl dgst -sha256 -hmac "$KEY" -r | sed 's/ .*//')
+          mkdir -p /tmp/arch/good
+          printf 'Scellement\nEmpreinte (sha256) : %s\nSceau (hmac-sha256) : %s\n' "$D" "$S" > /tmp/arch/good/releve.pdf
+          printf '{"tenant":"t","actor":"u","algorithm":"sha256 + hmac-sha256","digest":"%s","seal":"%s","signed":true,"timestamped":false,"emitted_at":"2026-01-01T00:00:00Z"}' "$D" "$S" > /tmp/arch/good/receipt.json
+          bash vigie/scripts/verify-archive.sh /tmp/arch/good --key "$KEY"
+          cp -r /tmp/arch/good /tmp/arch/bad
+          sed -i 's/"digest":"[0-9a-f]*"/"digest":"deadbeef"/' /tmp/arch/bad/receipt.json
+          if bash vigie/scripts/verify-archive.sh /tmp/arch/bad --key "$KEY"; then
+            echo "ERREUR : une archive altérée a été acceptée" >&2; exit 1
+          fi
+          echo "smoke vérificateur OK : conforme accepté, altéré rejeté"
+
   deploy-manifests:
     runs-on: ubuntu-latest
     steps:
