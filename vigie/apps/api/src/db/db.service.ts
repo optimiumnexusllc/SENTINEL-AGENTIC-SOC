@@ -1,6 +1,17 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
+// Espace de noms des verrous consultatifs de Vigie (premier int4 de la clé),
+// pour ne pas entrer en collision avec d'autres usages d'advisory locks.
+const ADVISORY_NAMESPACE = 0x7669; // 'vi'
+const HASH_SEED = 0x811c9dc5; // base FNV-1a 32 bits (offset basis)
+const HASH_PRIME = 0x01000193; // premier FNV-1a 32 bits
+
+// Dérive une clé int32 stable à partir d'un nom de verrou (FNV-1a, sans boucle).
+function advisoryKey(name: string): number {
+  return Array.from(name).reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), HASH_PRIME) | 0, HASH_SEED);
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -31,6 +42,49 @@ export class DbService implements OnModuleDestroy {
   /** Sonde de disponibilité (readiness) : le PRIMAIRE répond-il ? Sans tenant. */
   async ping(): Promise<void> {
     await this.writePool.query('SELECT 1');
+  }
+
+  /** Vrai si le nœud PostgreSQL atteint est un STANDBY (en récupération). */
+  async inRecovery(): Promise<boolean> {
+    const r = await this.writePool.query<{ r: boolean }>('SELECT pg_is_in_recovery() AS r');
+    return r.rows[0].r;
+  }
+
+  /** Vrai si un hôte de réplicas en lecture est configuré (actif/actif en lecture). */
+  hasReadReplicas(): boolean {
+    return this.readPool !== this.writePool;
+  }
+
+  /**
+   * Exécute `fn` SOUS LEADERSHIP : pose un verrou consultatif PostgreSQL de
+   * transaction (`pg_try_advisory_xact_lock`) partagé par toutes les répliques
+   * de l'API. Une seule réplique l'obtient à un instant donné ; les autres
+   * voient `ran=false` et s'abstiennent — c'est ainsi qu'un travail SINGLETON
+   * (purge, émission groupée, balayage) ne s'exécute qu'une fois en actif/actif.
+   * Le verrou de transaction est libéré automatiquement au COMMIT/ROLLBACK :
+   * aucun verrou fantôme même si la réplique meurt pendant le travail.
+   */
+  async withLeadership<T>(lockName: string, fn: () => Promise<T>): Promise<{ ran: boolean; result?: T }> {
+    const client = await this.writePool.connect();
+    try {
+      await client.query('BEGIN');
+      const got = await client.query<{ locked: boolean }>(
+        'SELECT pg_try_advisory_xact_lock($1, $2) AS locked',
+        [ADVISORY_NAMESPACE, advisoryKey(lockName)],
+      );
+      if (!got.rows[0].locked) {
+        await client.query('ROLLBACK');
+        return { ran: false };
+      }
+      const result = await fn();
+      await client.query('COMMIT');
+      return { ran: true, result };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   /**

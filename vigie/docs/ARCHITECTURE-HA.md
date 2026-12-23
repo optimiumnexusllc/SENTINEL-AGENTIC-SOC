@@ -67,6 +67,57 @@ décisions SOAR, l'enrôlement et la déclaration de profil par le primaire.
 - **Mise à jour PG** : `primaryUpdateStrategy: unsupervised` applique en rolling
   (standbys d'abord, bascule, puis ex-primaire).
 
+## Clustering applicatif : élection de leader & conscience de rôle
+
+Le tier stateless est actif/actif par nature, mais tout **travail singleton**
+(émission groupée, balayages, futures tâches périodiques internes) ne doit
+s'exécuter **qu'une fois**, quelle que soit la réplique. Vigie fournit une
+**élection de leader** fondée sur les **verrous consultatifs PostgreSQL** —
+aucun composant externe (pas de ZooKeeper/etcd dédié) :
+
+- `DbService.withLeadership(nom, fn)` pose un verrou consultatif de **transaction**
+  (`pg_try_advisory_xact_lock`) partagé par toutes les répliques. Une seule
+  l'obtient ; les autres voient `ran=false` et s'abstiennent. Le verrou est
+  relâché automatiquement au `COMMIT`/`ROLLBACK` — **aucun verrou fantôme** même
+  si la réplique leader meurt pendant le travail.
+- Des verrous de noms différents n'entrent pas en conflit (travaux parallèles).
+
+**Conscience de rôle** — `GET /v1/cluster/status` (rôle admin/plateforme) expose,
+pour supervision HA :
+
+| Champ | Sens |
+| --- | --- |
+| `instance` | identité de la réplique d'API (`POD_NAME`) |
+| `node_role` | `primary` / `standby` — rôle du nœud PostgreSQL atteint (`pg_is_in_recovery()`) |
+| `in_recovery` | le nœud est un standby en récupération |
+| `read_replicas` | des réplicas de lecture sont configurés (actif/actif en lecture) |
+| `leadership_capable` | l'élection de leader (advisory lock) est opérante |
+
+En actif/passif, la région passive renvoie `node_role=standby` tant qu'elle n'est
+pas promue : un outil de supervision distingue sans ambiguïté la région active.
+
+## Topologies de déploiement (overlays Kustomize)
+
+| Overlay | Topologie | Particularités |
+| --- | --- | --- |
+| `overlays/prod` | région unique | 3 répliques API, cluster PG HA |
+| `overlays/active-active` | **actif/actif** multi-zone | répartition **stricte** par zone (`DoNotSchedule`), 6 répliques API, PDB `minAvailable: 2`, identité de pod injectée |
+| `overlays/active-passive` | **actif/passif** inter-région | cluster PG en **mode réplica** (streaming depuis le primaire), API/portail **tièdes**, promotion à la bascule |
+
+Les trois overlays sont rendus (`kustomize build`) et validés par schéma
+(`kubeconform -strict`, CRD CloudNativePG inclus) en intégration continue ; les
+invariants HA sont contrôlés par `deploy/validate_ha.py`.
+
+### Actif/passif inter-région
+
+La région passive réplique en continu via un **cluster CloudNativePG réplica**
+(`spec.replica.enabled: true`, `bootstrap.pg_basebackup` depuis le primaire,
+`externalClusters` pointant `vigie-pg-rw` de la région active). Elle reste en
+**lecture seule** jusqu'à promotion. Les répliques d'API/portail y sont *tièdes*
+(présentes mais minimales) ; le LB global n'y route aucune écriture tant que la
+région est passive. **Bascule** : promouvoir le cluster réplica puis monter les
+répliques (RUNBOOK §9).
+
 ## Prérequis cluster (hors dépôt)
 
 - Opérateur **CloudNativePG** installé.

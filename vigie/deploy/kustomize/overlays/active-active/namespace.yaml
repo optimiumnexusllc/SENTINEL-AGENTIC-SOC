@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vigie-aa
+  labels:
+    app.kubernetes.io/part-of: vigie
+    vigie.optimiumnexus.com/topology: active-active

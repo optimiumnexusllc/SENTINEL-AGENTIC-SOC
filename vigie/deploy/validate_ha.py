@@ -58,6 +58,36 @@ def check_cluster(doc: dict) -> None:
         err(f"Cluster/{name} : enablePodAntiAffinity requis")
 
 
+OVERLAYS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kustomize", "overlays")
+
+
+def load_yaml(path: str) -> list[dict]:
+    with open(path, encoding="utf-8") as fh:
+        return [d for d in yaml.safe_load_all(fh) if isinstance(d, dict)]
+
+
+def check_active_active() -> None:
+    # L'overlay actif/actif impose une répartition STRICTE par zone (DoNotSchedule).
+    path = os.path.join(OVERLAYS, "active-active", "active-active-patches.yaml")
+    if not os.path.exists(path):
+        err("overlay active-active : patch manquant")
+        return
+    txt = open(path, encoding="utf-8").read()
+    if "topology.kubernetes.io/zone" not in txt or "DoNotSchedule" not in txt:
+        err("active-active : répartition stricte par zone (DoNotSchedule) attendue")
+
+
+def check_active_passive() -> None:
+    # L'overlay actif/passif met le cluster PostgreSQL en mode RÉPLICA (streaming).
+    path = os.path.join(OVERLAYS, "active-passive", "kustomization.yaml")
+    if not os.path.exists(path):
+        err("overlay active-passive : kustomization manquante")
+        return
+    txt = open(path, encoding="utf-8").read()
+    if "replica" not in txt or "pg_basebackup" not in txt or "externalClusters" not in txt:
+        err("active-passive : cluster PostgreSQL en mode réplica (streaming) attendu")
+
+
 def main() -> int:
     docs = load_all()
     deployments = [d for d in docs if d.get("kind") == "Deployment"]
@@ -75,6 +105,10 @@ def main() -> int:
         err("aucun Cluster PostgreSQL (CloudNativePG) trouvé")
     if len(hpas) < len(deployments):
         err("chaque Deployment stateless devrait avoir un HPA")
+
+    # Topologies HA (actif/actif multi-zone, actif/passif inter-région).
+    check_active_active()
+    check_active_passive()
 
     if problems:
         print(f"ÉCHEC : {len(problems)} problème(s) :")

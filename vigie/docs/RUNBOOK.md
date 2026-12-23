@@ -108,6 +108,30 @@ Portée honnête : cela atteste la cohérence et le scellement des artefacts, pa
 posture **vivante** du tenant (pour cela, ré-émettre via `POST /v1/compliance/issue`
 et comparer les empreintes).
 
+## 9. Bascule inter-région (actif/passif)
+
+Promouvoir la **région passive** en région active (panne régionale ou exercice) :
+
+```bash
+# 1) État du cluster : rôle du nœud (standby attendu côté passif).
+GET /v1/cluster/status                 # node_role=standby, in_recovery=true
+
+# 2) Promouvoir le cluster PostgreSQL réplica (la région passive devient primaire).
+kubectl cnpg promote vigie-pg -n vigie-passive
+
+# 3) Monter les répliques tièdes à la cible active.
+kubectl scale deploy/vigie-api -n vigie-passive --replicas=6
+kubectl scale deploy/vigie-portal -n vigie-passive --replicas=3
+
+# 4) Basculer le LB global vers la région promue, puis vérifier :
+GET /v1/cluster/status                 # node_role=primary, in_recovery=false
+```
+
+La région passive est décrite par `vigie/deploy/kustomize/overlays/active-passive`
+(cluster PostgreSQL en mode réplica, streaming depuis le primaire). Avant
+promotion, elle est en lecture seule ; `GET /v1/cluster/status` y renvoie
+`node_role=standby`, ce qui permet à la supervision de distinguer les régions.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

@@ -1,0 +1,54 @@
+# Durcissement ACTIF/ACTIF : toutes les zones servent le trafic.
+#  - répartition STRICTE par zone (DoNotSchedule) : équilibre réel entre zones ;
+#  - identité de pod (POD_NAME) exposée à l'API pour /v1/cluster/status ;
+#  - les lectures sont déjà routées vers les réplicas (PG_RO_HOST, base).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vigie-api
+spec:
+  template:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: vigie-api
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: vigie-api
+      containers:
+        - name: api
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vigie-portal
+spec:
+  template:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: vigie-portal
+---
+# Marge de perturbation renforcée : au moins 2 répliques d'API disponibles.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vigie-api
+spec:
+  minAvailable: 2

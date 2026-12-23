@@ -14,6 +14,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Découverte réseau en 3 passes](docs/screenshots/discovery.png)
 
+![Clustering & haute disponibilité — actif/actif et actif/passif](docs/screenshots/ha.png)
+
 ![Drill de reprise après sinistre — RPO=0, RTO mesuré](docs/screenshots/dr.png)
 
 ![Chaîne d'attestation des binaires d'agent](docs/screenshots/supplychain.png)
@@ -55,12 +57,17 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > PostgreSQL + RLS, OIDC/Keycloak), le **portail** (Next.js), l'**ingestion
 > Wazuh** priorisée par le risque, les **notifications réglementaires**
 > (CRA/NIS2/DORA/RGPD), le **moteur SOAR** gouverné (4‑eyes, idempotent), le
-> **CTI**, l'**onboarding self‑service**, la **facturation à l'usage**, la **haute
-> disponibilité** (actif/actif + CloudNativePG) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **83** +
-> portail **79** + isolation RLS **6 contrôles**). Chaque brique est livrée
-> « réelle et testée », jamais factice (principe hérité de l'audit
-> dishonest‑code). Détail et reste à faire : [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).
+> **CTI**, l'**onboarding self‑service**, la **facturation à l'usage**, le
+> **clustering & la haute disponibilité** (actif/actif multi‑zone **et**
+> actif/passif inter‑région, CloudNativePG standby synchrone RPO=0, élection de
+> leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
+> conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
+> → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **130** +
+> portail **92** + isolation RLS **7 contrôles** + overlays HA validés par schéma
+> en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
+> hérité de l'audit dishonest‑code). Détail et reste à faire :
+> [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).
 
 ## Arborescence
 

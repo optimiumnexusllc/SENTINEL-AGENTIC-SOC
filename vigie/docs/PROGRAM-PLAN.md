@@ -627,6 +627,26 @@ contrôle déterministe.
 > API** (29 suites) ; portail 92 ; OpenAPI + CSV (4 colonnes) à jour. Capture
 > `parc.png` actualisée.
 
+> ✅ **Module clustering & haute disponibilité actif/actif + actif/passif
+> (enterprise, phase 3)** : couche de **clustering applicatif** par-dessus les
+> fondations HA existantes (CNPG 3 nœuds, standby synchrone RPO=0, topologySpread,
+> PDB). **Élection de leader** sans composant externe —
+> `DbService.withLeadership(nom, fn)` via `pg_try_advisory_xact_lock` : un travail
+> singleton ne s'exécute qu'une fois en actif/actif, verrou relâché au COMMIT
+> (pas de verrou fantôme). **Conscience de rôle** — `GET /v1/cluster/status`
+> (admin/plateforme) expose `instance`, `node_role` (primary/standby via
+> `pg_is_in_recovery()`), `read_replicas`, `leadership_capable`. **Deux overlays
+> Kustomize** : `active-active` (multi-zone, répartition stricte `DoNotSchedule`,
+> 6 répliques, PDB `minAvailable: 2`) et `active-passive` (cluster PostgreSQL en
+> **mode réplica** streaming inter-région, répliques tièdes, promotion à la
+> bascule — RUNBOOK §9). Les 3 overlays sont **rendus et validés par schéma**
+> (kubeconform strict + CRD CNPG) en CI ; invariants contrôlés par
+> `validate_ha.py` (étendu). **Correctif CI** : gabarit kubeconform cassé
+> (`{{.Kind}}` → `{{.ResourceKind}}`) réparé — la validation CRD fonctionne enfin.
+> **+4 tests API** (élection de leader en contention réelle + endpoint de statut)
+> → **130 tests API** (31 suites) ; RLS **7 contrôles** ; OpenAPI (`/cluster/status`)
+> ; ARCHITECTURE-HA + RUNBOOK §9. Captures `ha.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

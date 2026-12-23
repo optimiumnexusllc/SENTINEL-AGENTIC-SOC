@@ -101,13 +101,16 @@ jobs:
         run: |
           curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz" | tar xz -C /usr/local/bin kustomize
           curl -sSL "https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz" | tar xz -C /usr/local/bin kubeconform
-      - name: Rendu Kustomize + validation de schéma (coeur + CRD CloudNativePG)
+      - name: Rendu Kustomize + validation de schéma (prod + topologies HA actif/actif & actif/passif)
         run: |
-          kustomize build vigie/deploy/kustomize/overlays/prod > /tmp/vigie-prod.yaml
-          kubeconform -strict -summary \
-            -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.Kind}}_{{.Version}}.json' \
-            /tmp/vigie-prod.yaml
+          for ov in prod active-active active-passive; do
+            echo "== overlay $ov =="
+            kustomize build vigie/deploy/kustomize/overlays/$ov > /tmp/vigie-$ov.yaml
+            kubeconform -strict -summary \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+              /tmp/vigie-$ov.yaml
+          done
 
       - name: Politique d'admission — contrôle structurel
         run: python3 -I vigie/deploy/policy/validate_policy.py
@@ -119,7 +122,7 @@ jobs:
         run: |
           kubeconform -strict -summary \
             -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.Kind}}_{{.Version}}.json' \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             vigie/deploy/policy/kyverno/verify-images.yaml \
             vigie/deploy/policy/kyverno/require-digest-pinned.yaml
 

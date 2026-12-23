@@ -23,6 +23,8 @@ import { ComplianceController } from './compliance/compliance.controller';
 import { ComplianceService } from './compliance/compliance.service';
 import { PlatformController } from './platform/platform.controller';
 import { PlatformService } from './platform/platform.service';
+import { ClusterController } from './cluster/cluster.controller';
+import { ClusterService } from './cluster/cluster.service';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -42,6 +44,7 @@ import { DbService } from './db/db.service';
     BillingController,
     ComplianceController,
     PlatformController,
+    ClusterController,
   ],
   providers: [
     DbService,
@@ -56,6 +59,7 @@ import { DbService } from './db/db.service';
     BillingService,
     ComplianceService,
     PlatformService,
+    ClusterService,
   ],
 })
 export class AppModule {}

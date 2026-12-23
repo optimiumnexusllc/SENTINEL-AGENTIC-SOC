@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Topologie ACTIF/ACTIF (une région, plusieurs zones). Toutes les répliques d'API
+# servent le trafic ; les écritures vont au primaire PostgreSQL (mono-writer), les
+# lectures montent en charge sur les réplicas (-ro). Répartition stricte par zone.
+namespace: vigie-aa
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+patches:
+  - path: active-active-patches.yaml
+
+images:
+  - name: ghcr.io/optimiumnexusllc/vigie-api
+    newTag: 0.1.0
+  - name: ghcr.io/optimiumnexusllc/vigie-regtimer
+    newTag: 0.1.0
+  - name: ghcr.io/optimiumnexusllc/vigie-portal
+    newTag: 0.1.0
+
+# Plus de répliques servantes qu'en prod simple (charge répartie sur les zones).
+replicas:
+  - name: vigie-api
+    count: 6
+  - name: vigie-regtimer
+    count: 2
+  - name: vigie-portal
+    count: 3

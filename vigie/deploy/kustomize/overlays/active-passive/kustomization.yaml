@@ -1,0 +1,66 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Topologie ACTIF/PASSIF (reprise inter-région). La région passive réplique en
+# continu depuis le primaire de la région active :
+#  - PostgreSQL : cluster CNPG en mode RÉPLICA (streaming depuis le primaire).
+#    Il reste en lecture seule jusqu'à PROMOTION (bascule). Voir RUNBOOK §9.
+#  - API/portail : répliques TIÈDES (warm standby). Le LB global n'y envoie pas
+#    de trafic d'écriture tant que la région est passive ; GET /v1/cluster/status
+#    y renvoie node_role=standby (in_recovery=true).
+#  - La bascule = promouvoir le cluster réplica puis monter les répliques.
+namespace: vigie-passive
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+patches:
+  # PostgreSQL : transformer le cluster bootstrap en cluster RÉPLICA (streaming).
+  - target:
+      group: postgresql.cnpg.io
+      version: v1
+      kind: Cluster
+      name: vigie-pg
+    patch: |-
+      - op: remove
+        path: /spec/bootstrap/initdb
+      - op: add
+        path: /spec/bootstrap/pg_basebackup
+        value:
+          source: vigie-pg-primary
+      - op: add
+        path: /spec/replica
+        value:
+          enabled: true
+          source: vigie-pg-primary
+      - op: add
+        path: /spec/externalClusters
+        value:
+          - name: vigie-pg-primary
+            connectionParameters:
+              host: vigie-pg-rw.vigie-prod.svc.cluster.local
+              user: streaming_replica
+              dbname: vigie
+              sslmode: require
+            password:
+              name: vigie-pg-primary-replication
+              key: password
+
+images:
+  - name: ghcr.io/optimiumnexusllc/vigie-api
+    newTag: 0.1.0
+  - name: ghcr.io/optimiumnexusllc/vigie-regtimer
+    newTag: 0.1.0
+  - name: ghcr.io/optimiumnexusllc/vigie-portal
+    newTag: 0.1.0
+
+# Répliques tièdes : présentes mais minimales tant que la région est passive.
+# La bascule les monte à la cible active (voir RUNBOOK §9).
+replicas:
+  - name: vigie-api
+    count: 2
+  - name: vigie-regtimer
+    count: 2
+  - name: vigie-portal
+    count: 1

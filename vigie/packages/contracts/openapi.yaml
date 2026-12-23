@@ -298,6 +298,30 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /cluster/status:
+    get:
+      summary: État du cluster — rôle du nœud et élection de leader (admin/plateforme)
+      description: >
+        Conscience du cluster pour supervision HA : identité de la réplique d'API
+        (sans état, actif/actif), rôle du nœud PostgreSQL atteint
+        (primaire/standby — utile en actif/passif), présence de réplicas de
+        lecture, et vérification que l'élection de leader (verrou consultatif)
+        fonctionne (travaux singleton exécutés une seule fois en actif/actif).
+      responses:
+        '200':
+          description: État du cluster
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  instance:            { type: string }
+                  node_role:           { type: string, enum: [primary, standby] }
+                  in_recovery:         { type: boolean }
+                  read_replicas:       { type: boolean }
+                  leadership_capable:  { type: boolean }
+                  at:                  { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance:
     get:
       summary: Tableau de bord conformité du parc (rôle plateforme)
