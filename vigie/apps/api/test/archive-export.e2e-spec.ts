@@ -35,6 +35,7 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     });
     await admin.query(`ALTER ROLE vigie_app WITH LOGIN PASSWORD 'vigie'`);
     await admin.query('TRUNCATE tenant RESTART IDENTITY CASCADE');
+    await admin.query('TRUNCATE export_log RESTART IDENTITY'); // chaîne propre pour cette suite (table globale, hors cascade)
     await admin.query(`INSERT INTO tenant(id, slug, name) VALUES ($1,'exp-alpha','Alpha'),($2,'exp-beta','Beta')`, [TENANT_A, TENANT_B]);
     await admin.query(`INSERT INTO tenant_profile(tenant_id, is_manufacturer) VALUES ($1,true),($2,false)`, [TENANT_A, TENANT_B]);
     await admin.end();
@@ -121,6 +122,37 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     }
   });
 
+  it('vérifie le registre chaîné des exports et détecte une ligne injectée', async () => {
+    // Un export a déjà été produit par le test précédent -> la chaîne est non vide.
+    const ok = await srv()
+      .get('/v1/platform/compliance/export-log/verify')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(ok.status).toBe(HttpStatus.OK);
+    expect(ok.body.ok).toBe(true);
+    expect(ok.body.total).toBeGreaterThanOrEqual(1);
+
+    // Injection directe en base (hors recordExport) -> chaînage rompu, détecté.
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query(
+      `INSERT INTO export_log(actor, index_digest, reports, manifest_digest, prev_hash, entry_hash)
+       VALUES ('pirate','faux',0,NULL,'inconnu','inconnu')`,
+    );
+    await admin.end();
+
+    const broken = await srv()
+      .get('/v1/platform/compliance/export-log/verify')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(broken.status).toBe(HttpStatus.OK);
+    expect(broken.body.ok).toBe(false); // ligne hors chaîne détectée
+    expect(broken.body.reason).toContain('chaînage rompu');
+  });
+
   it('sert un index scellé léger sans générer toute l’archive', async () => {
     const res = await srv()
       .get('/v1/platform/compliance/archive-export/index')
@@ -147,5 +179,9 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       .get('/v1/platform/compliance/archive-export/history')
       .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
     expect(hist.status).toBe(HttpStatus.FORBIDDEN);
+    const vrf = await srv()
+      .get('/v1/platform/compliance/export-log/verify')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(vrf.status).toBe(HttpStatus.FORBIDDEN);
   });
 });

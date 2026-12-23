@@ -800,6 +800,20 @@ contrôle déterministe.
 > porte l'acteur et l'empreinte d'index de l'archive ; 403 sinon). **165 tests
 > API** (39 suites) ; RLS **9 contrôles** ; OpenAPI à jour. Capture `exportlog.png`.
 
+> ✅ **Registre chaîné des exports (phase 5)** : le journal `export_log` est
+> désormais un **registre à chaînage cryptographique** — chaque ligne porte
+> `prev_hash` (empreinte de la précédente) et `entry_hash = sha256(prev_hash ||
+> contenu canonique)`. L'ajout est **sérialisé** par un verrou consultatif
+> (`pg_advisory_xact_lock`) pour ne pas forker la chaîne en concurrence.
+> `GET /v1/platform/compliance/export-log/verify` **recalcule la chaîne** et
+> détecte toute **altération** (empreinte de ligne invalide), **insertion** ou
+> **omission** (chaînage rompu, `broken_at` = id fautif). La piste d'audit
+> devient **vérifiable**, pas seulement append-only au niveau des droits. **+6
+> tests API** (verifyChain pur : intègre, altéré, omission, insertion ; e2e :
+> chaîne ok après export + **détection d'une ligne injectée en SQL direct**) →
+> **171 tests API** (40 suites) ; RLS 9 contrôles ; OpenAPI à jour. Capture
+> `chain.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

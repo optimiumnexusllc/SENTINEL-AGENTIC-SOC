@@ -161,8 +161,8 @@ RESET ROLE;
 -- 9) Journal des exports : table GLOBALE (hors RLS) mais APPEND-ONLY. Le rôle
 -- applicatif peut insérer et lire, mais ni modifier ni supprimer (piste d'audit).
 SET ROLE vigie_app;
-INSERT INTO export_log(actor, index_digest, reports, manifest_digest)
-  VALUES ('u-op', 'abc123', 2, 'def456');
+INSERT INTO export_log(actor, index_digest, reports, manifest_digest, prev_hash, entry_hash)
+  VALUES ('u-op', 'abc123', 2, 'def456', NULL, 'genesis-hash');
 DO $$ BEGIN
   IF (SELECT count(*) FROM export_log) < 1 THEN
     RAISE EXCEPTION 'FAIL: export_log non lisible par le rôle applicatif';

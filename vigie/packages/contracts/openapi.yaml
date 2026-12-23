@@ -417,6 +417,28 @@ paths:
                     manifest_digest: { type: string, nullable: true }
                     at:              { type: string, format: date-time }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/export-log/verify:
+    get:
+      summary: Vérifie le registre chaîné des exports (intégrité de la piste d'audit) (rôle plateforme)
+      description: >
+        Recalcule la chaîne de hachage du journal d'exports et détecte toute
+        altération, insertion ou omission : chaque ligne référence l'empreinte de
+        la précédente et son empreinte doit correspondre au recalcul. La piste
+        d'audit est ainsi vérifiable, pas seulement append-only au niveau des droits.
+      responses:
+        '200':
+          description: Résultat de vérification de la chaîne
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:        { type: boolean }
+                  checked:   { type: integer }
+                  total:     { type: integer }
+                  broken_at: { type: string, nullable: true }
+                  reason:    { type: string, nullable: true }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/archive-export:
     get:
       summary: Export du coffre en archive tar.gz (rôle plateforme)

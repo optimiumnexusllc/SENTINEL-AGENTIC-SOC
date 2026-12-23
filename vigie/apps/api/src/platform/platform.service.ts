@@ -11,6 +11,7 @@ import { archiveConfigFromEnv, archivePut } from '../compliance/archive';
 import { buildTar, type TarEntry } from './tar';
 import { buildManifest } from './manifest';
 import { buildIndex } from './export-index';
+import { verifyChain, type ChainVerifyResult } from './export-chain';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -223,6 +224,11 @@ export class PlatformService {
   /** Historique des exports produits (piste d'audit, plus récents d'abord). */
   exportHistory(): Promise<ExportLogRow[]> {
     return this.db.exportHistory(RECENT_EXPORTS);
+  }
+
+  /** Vérifie l'intégrité du registre chaîné des exports (altération/insertion). */
+  async verifyExportLog(): Promise<ChainVerifyResult> {
+    return verifyChain(await this.db.exportChain());
   }
 
   /**

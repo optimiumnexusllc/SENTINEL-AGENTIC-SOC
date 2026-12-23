@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
@@ -19,6 +20,43 @@ export interface ExportLogRow {
   reports: number;
   manifest_digest: string | null;
   at: Date;
+  prev_hash: string | null;
+  entry_hash: string;
+}
+
+// Ligne du journal chaîné avec `at` normalisé en ISO (base du hash reproductible).
+export interface ExportChainRow {
+  id: string;
+  actor: string;
+  index_digest: string;
+  reports: number;
+  manifest_digest: string | null;
+  at: string;
+  prev_hash: string | null;
+  entry_hash: string;
+}
+
+const EXPORT_LOG_LOCK = advisoryKey('export-log-append'); // sérialise l'ajout à la chaîne
+
+/**
+ * Empreinte d'une ligne du journal d'exports dans le registre chaîné :
+ * sha256(prev_hash || contenu canonique). Déterministe et reproductible — même
+ * primitive au moment de l'ajout et de la vérification.
+ */
+export function exportEntryHash(
+  prevHash: string | null,
+  row: { actor: string; index_digest: string; reports: number; manifest_digest: string | null; at: string },
+): string {
+  const canonical = JSON.stringify({
+    actor: row.actor,
+    index_digest: row.index_digest,
+    reports: row.reports,
+    manifest_digest: row.manifest_digest,
+    at: row.at,
+  });
+  return createHash('sha256')
+    .update(`${prevHash ?? ''}\n${canonical}`, 'utf8')
+    .digest('hex');
 }
 
 export interface ParcMetrics {
@@ -100,22 +138,50 @@ export class DbService implements OnModuleDestroy {
     reports: number,
     manifestDigest: string | null,
   ): Promise<ExportLogRow> {
-    const r = await this.writePool.query<ExportLogRow>(
-      `INSERT INTO export_log (actor, index_digest, reports, manifest_digest)
-       VALUES ($1, $2, $3, $4) RETURNING id::text, actor, index_digest, reports, manifest_digest, at`,
-      [actor, indexDigest, reports, manifestDigest],
-    );
-    return r.rows[0];
+    const client = await this.writePool.connect();
+    try {
+      await client.query('BEGIN');
+      // Sérialise l'ajout à la chaîne : une seule transaction écrit à la fois,
+      // sinon deux exports concurrents liraient le même maillon et la forkeraient.
+      await client.query('SELECT pg_advisory_xact_lock($1, $2)', [ADVISORY_NAMESPACE, EXPORT_LOG_LOCK]);
+      const prev = await client.query<{ entry_hash: string }>('SELECT entry_hash FROM export_log ORDER BY id DESC LIMIT 1');
+      const prevHash = prev.rows[0]?.entry_hash ?? null;
+      const at = new Date().toISOString();
+      const entryHash = exportEntryHash(prevHash, { actor, index_digest: indexDigest, reports, manifest_digest: manifestDigest, at });
+      const r = await client.query<ExportLogRow>(
+        `INSERT INTO export_log (actor, index_digest, reports, manifest_digest, at, prev_hash, entry_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id::text, actor, index_digest, reports, manifest_digest, at, prev_hash, entry_hash`,
+        [actor, indexDigest, reports, manifestDigest, at, prevHash, entryHash],
+      );
+      await client.query('COMMIT');
+      return r.rows[0];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   /** Historique des exports (plus récents d'abord). */
   async exportHistory(limit: number): Promise<ExportLogRow[]> {
     const r = await this.writePool.query<ExportLogRow>(
-      `SELECT id::text, actor, index_digest, reports, manifest_digest, at
+      `SELECT id::text, actor, index_digest, reports, manifest_digest, at, prev_hash, entry_hash
        FROM export_log ORDER BY at DESC LIMIT $1`,
       [limit],
     );
     return r.rows;
+  }
+
+  /** Journal d'exports en ordre chronologique (ascendant), `at` en ISO, pour la
+   *  vérification du chaînage. */
+  async exportChain(): Promise<ExportChainRow[]> {
+    const r = await this.writePool.query<ExportLogRow>(
+      `SELECT id::text, actor, index_digest, reports, manifest_digest, at, prev_hash, entry_hash
+       FROM export_log ORDER BY id ASC`,
+    );
+    return r.rows.map((row) => ({ ...row, at: row.at.toISOString() }));
   }
 
   /** Vrai si le nœud PostgreSQL atteint est un STANDBY (en récupération). */

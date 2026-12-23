@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot } from './platform.service';
 import type { ExportLogRow } from '../db/db.service';
+import type { ChainVerifyResult } from './export-chain';
 import { overviewToCsv } from './csv';
 
 type AuthedRequest = Request & { auth: AuthContext };
@@ -57,6 +58,13 @@ export class PlatformController {
   exportHistory(@Req() req: AuthedRequest): Promise<ExportLogRow[]> {
     requirePlatform(req);
     return this.svc.exportHistory();
+  }
+
+  // Vérifie le registre CHAÎNÉ des exports (détecte altération/insertion/omission).
+  @Get('compliance/export-log/verify')
+  verifyExportLog(@Req() req: AuthedRequest): Promise<ChainVerifyResult> {
+    requirePlatform(req);
+    return this.svc.verifyExportLog();
   }
 
   // ÉMISSION GROUPÉE sous leadership : ré-émet + archive les relevés non archivés.

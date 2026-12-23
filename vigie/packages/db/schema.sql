@@ -153,7 +153,13 @@ CREATE TABLE export_log (
   index_digest    text NOT NULL,     -- empreinte de l'index de l'export (INDEX.json)
   reports         integer NOT NULL,  -- nombre de relevés inclus
   manifest_digest text,              -- sha256 de MANIFEST.json (null si aperçu/index seul)
-  at              timestamptz NOT NULL DEFAULT now()
+  at              timestamptz NOT NULL DEFAULT now(),
+  -- Chaînage cryptographique (registre chaîné) : chaque ligne inclut le hash de
+  -- la précédente. Toute insertion/omission/altération rompt la chaîne, détectée
+  -- par /export-log/verify. L'append-only (droits) empêche d'y toucher ; le
+  -- chaînage rend la piste d'audit VÉRIFIABLE, pas seulement protégée.
+  prev_hash       text,              -- entry_hash de la ligne précédente (null = genèse)
+  entry_hash      text NOT NULL      -- sha256(prev_hash || contenu canonique de la ligne)
 );
 
 -- ---------------------------------------------------------------- SOAR / playbooks
