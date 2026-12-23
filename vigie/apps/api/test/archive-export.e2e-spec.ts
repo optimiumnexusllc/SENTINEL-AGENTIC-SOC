@@ -76,13 +76,19 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       expect(listing).toContain('snapshots/');
       expect(listing).toContain('reports/exp-alpha/releve.pdf');
       expect(listing).toContain('reports/exp-alpha/receipt.json');
+      expect(listing).toContain('MANIFEST.json');
+      expect(listing).toContain('MANIFEST.sha256');
       expect(gunzipSync(res.body as Buffer).length).toBeGreaterThan(0);
 
       const extract = join(dir, 'x');
       mkdirSync(extract);
       execFileSync('tar', ['-xzf', gzPath, '-C', extract]);
-      // RUNNER EN LOT : doit tout vérifier sans erreur (exit 0 -> pas d'exception).
+      // INTÉGRITÉ DU TRANSPORT : sha256sum -c doit passer sur l'arbre extrait.
+      const sums = execFileSync('sha256sum', ['-c', '--quiet', 'MANIFEST.sha256'], { cwd: extract }).toString();
+      expect(sums).toBe(''); // --quiet : aucune ligne = tous OK
+      // RUNNER EN LOT (inclut désormais le pré-contrôle manifeste) : exit 0.
       const out = execFileSync('bash', [BATCH, extract, '--key', KEY]).toString();
+      expect(out).toContain('Intégrité du transport : OK');
       expect(out).toContain('LOT VÉRIFIÉ');
     } finally {
       rmSync(dir, { recursive: true, force: true });

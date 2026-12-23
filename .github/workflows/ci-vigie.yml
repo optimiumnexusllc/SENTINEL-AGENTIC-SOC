@@ -93,6 +93,16 @@ jobs:
           cp -r /tmp/arch/good /tmp/arch/batch/good
           cp -r /tmp/arch/snap /tmp/arch/batch/snap
           bash vigie/scripts/verify-archive-batch.sh /tmp/arch/batch --key "$KEY" --csv /tmp/audit.csv
+          # Intégrité du transport : un MANIFEST.sha256 est pris en compte.
+          ( cd /tmp/arch/batch && find . -type f ! -name 'MANIFEST.sha256' -exec sha256sum {} \; > MANIFEST.sha256 )
+          bash vigie/scripts/verify-archive-batch.sh /tmp/arch/batch --key "$KEY" | grep -q "Intégrité du transport : OK"
+          # Un fichier altéré après manifeste -> transport en échec, lot rejeté.
+          echo tamper >> /tmp/arch/batch/good/releve.pdf
+          if bash vigie/scripts/verify-archive-batch.sh /tmp/arch/batch --key "$KEY"; then
+            echo "ERREUR : transport altéré accepté" >&2; exit 1
+          fi
+          rm -f /tmp/arch/batch/MANIFEST.sha256
+          printf 'Scellement\nEmpreinte (sha256) : %s\nSceau (hmac-sha256) : %s\n' "$D" "$S" > /tmp/arch/batch/good/releve.pdf
           # Lot avec une archive altérée -> code != 0.
           cp -r /tmp/arch/bad /tmp/arch/batch/bad
           if bash vigie/scripts/verify-archive-batch.sh /tmp/arch/batch --key "$KEY"; then

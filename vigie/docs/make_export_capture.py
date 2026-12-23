@@ -33,7 +33,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 
 {box(40, 96, 330, 150, "1 · Collecte (par tenant)", ["relevé scellé report() -> PDF", "+ reçu (empreinte + sceau)", "+ snapshot de posture du parc", "tenants triés -> déterministe"], CYAN)}
 {box(400, 96, 330, 150, "2 · Empaquetage", ["tar USTAR (en-têtes 512o,", "   checksum, from scratch)", "gzip (node:zlib)", "Content-Disposition: attachment"], VIOLET)}
-{box(760, 96, 440, 150, "3 · Arborescence de l'archive", ["reports/&lt;slug&gt;/releve.pdf", "reports/&lt;slug&gt;/receipt.json", "snapshots/&lt;empreinte&gt;/snapshot.json", "(layout attendu par le runner en lot)"], GREEN, GREEN)}
+{box(760, 96, 440, 150, "3 · Arborescence + manifeste", ["reports/&lt;slug&gt;/releve.pdf + receipt.json", "snapshots/&lt;empreinte&gt;/snapshot.json", "MANIFEST.json (sceau) + MANIFEST.sha256", "(layout attendu par le runner en lot)"], GREEN, GREEN)}
 
 {arrow(370, 171, 400, CYAN)}
 {arrow(730, 171, 760, VIOLET)}
@@ -41,8 +41,9 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <rect x="40" y="276" width="1160" height="150" rx="12" fill="{PANEL}" stroke="#223049"/>
 <text x="60" y="304" fill="{INK}" font-size="14" font-weight="700">Côté auditeur — deux commandes</text>
 <text x="60" y="334" fill="{GREEN}" font-size="13" font-family="monospace">curl -H "Authorization: Bearer $TOK" .../archive-export -o export.tar.gz &amp;&amp; tar -xzf export.tar.gz -C ./audit</text>
-<text x="60" y="360" fill="{GREEN}" font-size="13" font-family="monospace">vigie/scripts/verify-archive-batch.sh ./audit --key $KEY --csv audit.csv</text>
-<text x="60" y="396" fill="{AMBER}" font-size="12.5">Prouvé de bout en bout : l'e2e télécharge l'export, l'extrait (tar), et le passe au runner -> « LOT VÉRIFIÉ ».</text>
+<text x="60" y="360" fill="{GREEN}" font-size="13" font-family="monospace">cd audit &amp;&amp; sha256sum -c MANIFEST.sha256   # intégrité du transport, AVANT la crypto</text>
+<text x="60" y="386" fill="{GREEN}" font-size="13" font-family="monospace">vigie/scripts/verify-archive-batch.sh ./audit --key $KEY --csv audit.csv</text>
+<text x="60" y="414" fill="{AMBER}" font-size="12">Défense en profondeur : MANIFEST.sha256 (aucun fichier altéré ni manquant) puis sceaux/horodatage. Prouvé de bout en bout (e2e).</text>
 
 <text x="40" y="484" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — Vigie · platform.service.archiveExport() · platform/tar.ts (USTAR from scratch)</text>
 </svg>'''

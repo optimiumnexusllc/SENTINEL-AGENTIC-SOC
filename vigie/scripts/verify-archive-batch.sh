@@ -41,6 +41,22 @@ fi
 json_val() { { grep -o "\"$2\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$1" || true; } | head -1 | sed 's/.*:[[:space:]]*"\(.*\)"$/\1/'; }
 
 total=0; passed=0; failed=0
+
+# Pré-contrôle d'INTÉGRITÉ DU TRANSPORT (défense en profondeur) : si l'export
+# porte un MANIFEST.sha256, vérifier qu'aucun fichier n'est altéré ni manquant
+# AVANT la vérification cryptographique. Un échec rejette tout le lot.
+if [ -f "$ROOT/MANIFEST.sha256" ]; then
+  if ( cd "$ROOT" && sha256sum -c --quiet MANIFEST.sha256 ) >/dev/null 2>&1; then
+    echo "Intégrité du transport : OK (MANIFEST.sha256 — aucun fichier altéré ni manquant)"
+  else
+    echo "Intégrité du transport : ÉCHEC (MANIFEST.sha256 — fichier altéré ou manquant)"
+    echo "LOT REJETÉ : manifeste d'intégrité non concluant."
+    exit 1
+  fi
+else
+  echo "Intégrité du transport : pas de MANIFEST.sha256 (contrôle ignoré)"
+fi
+
 [ -n "$CSV" ] && echo "type,verdict,digest,date,dossier" > "$CSV"
 
 printf '%-9s  %-9s  %-14s  %-26s  %s\n' "TYPE" "VERDICT" "EMPREINTE" "DATE" "DOSSIER"

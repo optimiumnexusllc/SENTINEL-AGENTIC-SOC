@@ -762,6 +762,19 @@ contrôle déterministe.
 > tests API** (37 suites) ; OpenAPI à jour. Capture `export.png`. Un auditeur
 > récupère et valide un export en **deux commandes**.
 
+> ✅ **Manifeste d'export signé (défense en profondeur, phase 5)** : l'export
+> porte désormais un **`MANIFEST.json`** (empreinte SHA-256 et taille de chaque
+> fichier + **sceau HMAC** de l'ensemble, `platform/manifest.ts` pur) et un
+> **`MANIFEST.sha256`** au format `sha256sum`. Un auditeur contrôle d'abord
+> l'**intégrité du transport** (aucun fichier altéré ni manquant) via
+> `sha256sum -c` AVANT la vérification cryptographique. Le runner en lot
+> **intègre ce pré-contrôle** : il lance `sha256sum -c MANIFEST.sha256` à la
+> racine et rejette le lot si le manifeste n'est pas concluant. Dégradation
+> honnête (sceau null sans clé). **+4 tests API** (manifeste : empreintes,
+> format sha256sum, sceau, déterminisme) + e2e étendu (`sha256sum -c` réel sur
+> l'arbre extrait) → **160 tests API** (38 suites) ; smoke CI étendu (transport
+> altéré rejeté) ; RUNBOOK §8. Capture `export.png` actualisée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

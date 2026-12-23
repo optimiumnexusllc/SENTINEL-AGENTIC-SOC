@@ -121,6 +121,13 @@ Il vérifie chaque archive avec `verify-archive.sh`, imprime un **rapport d'audi
 (type, verdict, empreinte, date, dossier), des totaux, et peut écrire un CSV. Il
 sort en échec (code ≠ 0) si **au moins une** archive du lot est rejetée.
 
+**Défense en profondeur** : l'export de Vigie porte un `MANIFEST.sha256` (format
+`sha256sum`) et un `MANIFEST.json` signé (empreinte par fichier + sceau de
+l'ensemble). Le runner contrôle d'abord l'**intégrité du transport** — aucun
+fichier altéré ni manquant — via `sha256sum -c` AVANT la vérification
+cryptographique, et rejette le lot si le manifeste n'est pas concluant. On peut
+aussi le vérifier à la main : `cd <racine> && sha256sum -c MANIFEST.sha256`.
+
 Portée honnête : cela atteste la cohérence et le scellement des artefacts, pas la
 posture **vivante** du tenant (pour cela, ré-émettre via `POST /v1/compliance/issue`
 et comparer les empreintes).

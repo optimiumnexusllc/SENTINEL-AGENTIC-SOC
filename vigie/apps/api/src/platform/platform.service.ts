@@ -8,6 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { contentDigest, sealDigest } from '../compliance/seal';
 import { archiveConfigFromEnv, archivePut } from '../compliance/archive';
 import { buildTar, type TarEntry } from './tar';
+import { buildManifest } from './manifest';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -187,12 +188,22 @@ export class PlatformService {
         snapshot: sealed.snapshot,
       }),
     );
-    const entries: TarEntry[] = [
+    const contentEntries: TarEntry[] = [
       ...perTenant.flat(),
       { name: `snapshots/${sealed.digest}/snapshot.json`, content: snapshotJson },
     ];
+    // Manifeste d'intégrité du transport (empreintes par fichier + sceau),
+    // ajouté AUX entrées de contenu : un auditeur fait `sha256sum -c` AVANT la
+    // vérification cryptographique (défense en profondeur).
+    const generatedAt = new Date().toISOString();
+    const { manifestJson, sha256sums } = buildManifest(contentEntries, process.env[SNAPSHOT_SIGNING_KEY_ENV], generatedAt);
+    const entries: TarEntry[] = [
+      ...contentEntries,
+      { name: 'MANIFEST.json', content: manifestJson },
+      { name: 'MANIFEST.sha256', content: sha256sums },
+    ];
     const gz = gzipSync(buildTar(entries));
-    const stamp = new Date().toISOString().slice(0, DATE_ONLY_LEN);
+    const stamp = generatedAt.slice(0, DATE_ONLY_LEN);
     return { gz, filename: `vigie-archive-export-${stamp}.tar.gz` };
   }
 
