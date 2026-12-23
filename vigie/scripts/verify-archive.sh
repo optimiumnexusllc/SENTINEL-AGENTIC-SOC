@@ -28,76 +28,87 @@ if [ -z "$DIR" ] || [ ! -d "$DIR" ]; then
   exit 2
 fi
 
-PDF="$DIR/releve.pdf"; RECEIPT="$DIR/receipt.json"; TSR="$DIR/releve.tsr"
-[ -f "$PDF" ]     || { echo "FAIL: releve.pdf absent dans $DIR" >&2; exit 1; }
-[ -f "$RECEIPT" ] || { echo "FAIL: receipt.json absent dans $DIR" >&2; exit 1; }
-
 fail=0
 ok()   { echo "  [OK]   $1"; }
 bad()  { echo "  [FAIL] $1"; fail=1; }
 skip() { echo "  [SKIP] $1"; }
 
-# Empreinte/sceau du reçu (JSON) — extraction sans dépendance (grep/sed simples).
-json_str() { { grep -o "\"$1\"[[:space:]]*:[[:space:]]*\"[0-9a-fA-F]*\"" "$RECEIPT" || true; } | head -1 | sed 's/.*"\([0-9a-fA-F]*\)"$/\1/'; }
-R_DIGEST="$(json_str digest)"
-R_SEAL="$(json_str seal)"
+# Extrait une valeur hex de clé $2 dans le fichier JSON $1 (sans dépendance).
+json_str() { { grep -o "\"$2\"[[:space:]]*:[[:space:]]*\"[0-9a-fA-F]*\"" "$1" || true; } | head -1 | sed 's/.*"\([0-9a-fA-F]*\)"$/\1/'; }
 
-# Texte du PDF : pdftotext si disponible, sinon lecture brute (flux non compressé).
-PDF_TEXT=""
-if command -v pdftotext >/dev/null 2>&1; then
-  PDF_TEXT="$(pdftotext -layout "$PDF" - 2>/dev/null || true)"
-fi
-# Repli : flux PDF non compressé (généré par pdf.ts) → texte directement lisible.
-if ! printf '%s' "$PDF_TEXT" | grep -q 'Empreinte (sha256)'; then
-  PDF_TEXT="$(cat "$PDF")"
-fi
-hex_after() { { printf '%s' "$PDF_TEXT" | grep -o "$1[0-9a-f]*" || true; } | head -1 | sed "s/.*: //"; }
-P_DIGEST="$(hex_after 'Empreinte (sha256) : ')"
-P_SEAL="$(hex_after 'Sceau (hmac-sha256) : ')"
+# Validation RFC 3161 d'un jeton $1 pour l'empreinte $2 (si jeton et CA présents).
+check_tsr() {
+  if [ ! -f "$1" ]; then skip "aucun jeton d'horodatage ($1 absent)";
+  elif [ -z "$CA" ]; then skip "jeton présent mais CA de la TSA non fournie (--ca) : date non vérifiée";
+  elif openssl ts -verify -digest "$2" -in "$1" -CAfile "$CA" >/dev/null 2>&1; then
+    ok "jeton RFC 3161 valide pour l'empreinte (date attestée par la TSA)";
+  else bad "jeton RFC 3161 invalide pour cette empreinte/CA"; fi
+}
+
+# Authenticité du sceau : HMAC-SHA256(empreinte $1, clé) == sceau $2 (si clé).
+check_hmac() {
+  if [ -z "$KEY" ]; then skip "clé de sceau non fournie (--key) : origine non vérifiée";
+  elif [ -z "$2" ]; then skip "artefact non scellé : rien à vérifier avec la clé";
+  else
+    RECOMP="$(printf '%s' "$1" | openssl dgst -sha256 -hmac "$KEY" -r | sed 's/ .*//')"
+    [ "$RECOMP" = "$2" ] && ok "HMAC-SHA256(empreinte, clé) == sceau (origine attestée)" \
+      || bad "HMAC recalculé != sceau (clé erronée ou altération)"
+  fi
+}
 
 echo "Vérification de l'archive : $DIR"
 
-# 1) Cohérence de l'empreinte entre le reçu et le PDF.
-if [ -n "$R_DIGEST" ] && [ "$R_DIGEST" = "$P_DIGEST" ]; then
-  ok "empreinte du reçu == empreinte du PDF ($R_DIGEST)"
+if [ -f "$DIR/snapshot.json" ]; then
+  # ======== Mode SNAPSHOT (posture d'archivage du parc) ========
+  echo "  (type : instantané de posture)"
+  SNAP="$DIR/snapshot.json"; TSR="$DIR/snapshot.tsr"
+  S_DIGEST="$(json_str "$SNAP" digest)"
+  S_SEAL="$(json_str "$SNAP" seal)"
+  [ -n "$S_DIGEST" ] && ok "empreinte présente dans snapshot.json ($S_DIGEST)" || bad "empreinte absente de snapshot.json"
+  # La re-canonicalisation du contenu (clés ordonnées, tenants triés) est faite
+  # par le vérificateur TS, qui ne peut être reproduit fidèlement en shell seul.
+  skip "recalcul de l'empreinte depuis le contenu : via le vérificateur TS (verify.ts / verifySnapshot)"
+  check_hmac "$S_DIGEST" "$S_SEAL"
+  check_tsr "$TSR" "$S_DIGEST"
 else
-  bad "empreinte incohérente (reçu=$R_DIGEST, PDF=$P_DIGEST)"
-fi
+  # ======== Mode RELEVÉ (PDF scellé) ========
+  PDF="$DIR/releve.pdf"; RECEIPT="$DIR/receipt.json"; TSR="$DIR/releve.tsr"
+  [ -f "$PDF" ]     || { echo "FAIL: ni snapshot.json ni releve.pdf dans $DIR" >&2; exit 1; }
+  [ -f "$RECEIPT" ] || { echo "FAIL: receipt.json absent dans $DIR" >&2; exit 1; }
+  R_DIGEST="$(json_str "$RECEIPT" digest)"
+  R_SEAL="$(json_str "$RECEIPT" seal)"
 
-# 2) Cohérence du sceau entre le reçu et le PDF.
-if [ -z "$R_SEAL" ]; then
-  skip "reçu non scellé (aucun sceau à comparer)"
-elif [ "$R_SEAL" = "$P_SEAL" ]; then
-  ok "sceau du reçu == sceau du PDF"
-else
-  bad "sceau incohérent entre reçu et PDF"
-fi
-
-# 3) Authenticité du sceau : HMAC-SHA256(empreinte, clé) == sceau (si clé fournie).
-if [ -z "$KEY" ]; then
-  skip "clé de sceau non fournie (--key) : origine non vérifiée"
-elif [ -z "$R_SEAL" ]; then
-  skip "reçu non scellé : rien à vérifier avec la clé"
-else
-  RECOMP="$(printf '%s' "$R_DIGEST" | openssl dgst -sha256 -hmac "$KEY" -r | sed 's/ .*//')"
-  if [ "$RECOMP" = "$R_SEAL" ]; then
-    ok "HMAC-SHA256(empreinte, clé) == sceau (origine attestée)"
-  else
-    bad "HMAC recalculé != sceau (clé erronée ou altération)"
+  # Texte du PDF : pdftotext si disponible, sinon lecture brute (flux non compressé).
+  PDF_TEXT=""
+  if command -v pdftotext >/dev/null 2>&1; then
+    PDF_TEXT="$(pdftotext -layout "$PDF" - 2>/dev/null || true)"
   fi
-fi
-
-# 4) Horodatage RFC 3161 (si jeton présent et CA fournie).
-if [ ! -f "$TSR" ]; then
-  skip "aucun jeton d'horodatage (releve.tsr absent)"
-elif [ -z "$CA" ]; then
-  skip "jeton présent mais CA de la TSA non fournie (--ca) : date non vérifiée"
-else
-  if openssl ts -verify -digest "$R_DIGEST" -in "$TSR" -CAfile "$CA" >/dev/null 2>&1; then
-    ok "jeton RFC 3161 valide pour l'empreinte (date attestée par la TSA)"
-  else
-    bad "jeton RFC 3161 invalide pour cette empreinte/CA"
+  if ! printf '%s' "$PDF_TEXT" | grep -q 'Empreinte (sha256)'; then
+    PDF_TEXT="$(cat "$PDF")"
   fi
+  hex_after() { { printf '%s' "$PDF_TEXT" | grep -o "$1[0-9a-f]*" || true; } | head -1 | sed "s/.*: //"; }
+  P_DIGEST="$(hex_after 'Empreinte (sha256) : ')"
+  P_SEAL="$(hex_after 'Sceau (hmac-sha256) : ')"
+
+  # 1) Cohérence de l'empreinte entre le reçu et le PDF.
+  if [ -n "$R_DIGEST" ] && [ "$R_DIGEST" = "$P_DIGEST" ]; then
+    ok "empreinte du reçu == empreinte du PDF ($R_DIGEST)"
+  else
+    bad "empreinte incohérente (reçu=$R_DIGEST, PDF=$P_DIGEST)"
+  fi
+
+  # 2) Cohérence du sceau entre le reçu et le PDF.
+  if [ -z "$R_SEAL" ]; then
+    skip "reçu non scellé (aucun sceau à comparer)"
+  elif [ "$R_SEAL" = "$P_SEAL" ]; then
+    ok "sceau du reçu == sceau du PDF"
+  else
+    bad "sceau incohérent entre reçu et PDF"
+  fi
+
+  # 3) Authenticité du sceau, puis 4) horodatage.
+  check_hmac "$R_DIGEST" "$R_SEAL"
+  check_tsr "$TSR" "$R_DIGEST"
 fi
 
 echo "--------------------------------"

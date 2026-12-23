@@ -82,7 +82,13 @@ jobs:
           if bash vigie/scripts/verify-archive.sh /tmp/arch/bad --key "$KEY"; then
             echo "ERREUR : une archive altérée a été acceptée" >&2; exit 1
           fi
-          echo "smoke vérificateur OK : conforme accepté, altéré rejeté"
+          # Type snapshot : empreinte + sceau HMAC (snapshot.json).
+          mkdir -p /tmp/arch/snap
+          SD=$(printf 'snap-ci' | openssl dgst -sha256 -r | sed 's/ .*//')
+          SS=$(printf '%s' "$SD" | openssl dgst -sha256 -hmac "$KEY" -r | sed 's/ .*//')
+          printf '{"algorithm":"sha256 + hmac-sha256","digest":"%s","seal":"%s","signed":true,"snapshot":{"generated_at":"2026-01-01T00:00:00Z"}}' "$SD" "$SS" > /tmp/arch/snap/snapshot.json
+          bash vigie/scripts/verify-archive.sh /tmp/arch/snap --key "$KEY"
+          echo "smoke vérificateur OK : relevé + snapshot acceptés, altéré rejeté"
 
   deploy-manifests:
     runs-on: ubuntu-latest

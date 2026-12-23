@@ -28,16 +28,16 @@ def check(x, y, label, color):
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
 <text x="40" y="52" fill="{INK}" font-size="24" font-weight="700">Vérification d'archive, côté auditeur (openssl seul)</text>
-<text x="40" y="80" fill="{CYAN}" font-size="14">verify-archive.sh : prouve l'intégrité d'un relevé archivé SANS Vigie ni rejeu de la génération</text>
+<text x="40" y="80" fill="{CYAN}" font-size="14">verify-archive.sh : prouve l'intégrité d'un RELEVÉ ou d'un SNAPSHOT archivé SANS Vigie ni rejeu de la génération</text>
 
-{box(40, 118, 360, 180, "Entrées (coffre WORM)", ["releve.pdf   (relevé scellé)", "receipt.json (empreinte + sceau)", "releve.tsr   (jeton RFC 3161, option)", "--key &lt;cle&gt;  --ca &lt;tsa-ca.pem&gt;  (option)"], CYAN)}
+{box(40, 118, 360, 180, "Entrées (coffre WORM)", ["RELEVÉ : releve.pdf + receipt.json", "SNAPSHOT : snapshot.json (posture)", "+ .tsr (jeton RFC 3161, option)", "--key &lt;cle&gt;  --ca &lt;tsa-ca.pem&gt;  (option)"], CYAN)}
 
 <rect x="470" y="118" width="770" height="180" rx="12" fill="{PANEL}" stroke="{GREEN}"/>
 <text x="488" y="148" fill="{INK}" font-size="15" font-weight="700">Contrôles</text>
-{check(488, 182, "empreinte du reçu == empreinte imprimée dans le PDF", GREEN)}
-{check(488, 212, "sceau du reçu == sceau imprimé dans le PDF", GREEN)}
+{check(488, 182, "RELEVÉ : empreinte reçu == PDF  ·  SNAPSHOT : empreinte recalculée (verify.ts)", GREEN)}
+{check(488, 212, "RELEVÉ : sceau reçu == sceau imprimé dans le PDF", GREEN)}
 {check(488, 242, "HMAC-SHA256(empreinte, clé) == sceau  (origine attestée, si --key)", GREEN)}
-{check(488, 272, "openssl ts -verify -digest … -in releve.tsr  (date, si --ca)", GREEN)}
+{check(488, 272, "openssl ts -verify -digest … -in .tsr  (date, si --ca)", GREEN)}
 
 <rect x="40" y="330" width="1200" height="120" rx="12" fill="{PANEL}" stroke="#223049"/>
 <text x="60" y="360" fill="{INK}" font-size="15" font-weight="700">Verdict</text>
@@ -45,7 +45,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <text x="60" y="410" fill="{RED}" font-size="13">Empreinte/sceau divergent, ou HMAC faux -> code ≠ 0 : « ARCHIVE REJETÉE ». Altération détectée (testé).</text>
 <text x="60" y="436" fill="{AMBER}" font-size="13">Portée honnête : atteste la cohérence et le scellement, PAS la posture vivante du tenant (ré-émettre pour cela).</text>
 
-<text x="40" y="500" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — Vigie · scripts/verify-archive.sh · compliance/verify.ts (logique pure, 6 tests)</text>
+<text x="40" y="500" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — Vigie · scripts/verify-archive.sh (relevé + snapshot) · compliance/verify.ts : verifyArchive + verifySnapshot</text>
 <text x="40" y="522" fill="{SUB}" font-size="12">Clé symétrique : seul le détenteur recalcule le HMAC ; sans clé, le contrôle d'origine est honnêtement « SKIP ».</text>
 </svg>'''
 

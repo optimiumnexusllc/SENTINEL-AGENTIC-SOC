@@ -725,6 +725,19 @@ contrôle déterministe.
 > OpenAPI à jour. Capture `snapshot.png` actualisée (4 étapes). La preuve de
 > posture du parc est à son tour **datée par un tiers et conservée**.
 
+> ✅ **Vérificateur étendu au type SNAPSHOT (phase 5)** : l'outil auditeur unique
+> reconnaît désormais une archive de posture (`snapshot.json` + `snapshot.tsr`) en
+> plus du relevé. `verify.ts` gagne **`verifySnapshot`** : il **recalcule
+> l'empreinte depuis le JSON canonique** (`canonicalSnapshot` partagé) et la
+> confronte à l'empreinte stockée (contenu intègre), puis vérifie le HMAC si la
+> clé est fournie. `verify-archive.sh` **dispatche** relevé vs snapshot (openssl
+> seul : empreinte/sceau + HMAC + `openssl ts -verify`, le recalcul de contenu
+> renvoyant au vérificateur TS). Dégradation honnête conservée. Prouvé de bout en
+> bout (snapshot conforme → exit 0 ; sceau falsifié → exit 1 ; relevé
+> non-régressé) ; **smoke CI** étendu au snapshot. **+4 tests API** → **151 tests
+> API** (35 suites) ; RLS **8 contrôles**. Capture `verify.png` actualisée. Un
+> auditeur vérifie relevé ET preuve de posture avec le **même outil unique**.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

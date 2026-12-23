@@ -101,9 +101,14 @@ Vigie ni rejouer la génération** — avec `openssl` seul :
 vigie/scripts/verify-archive.sh <dossier-archive> [--key <cle-de-sceau>] [--ca <tsa-ca.pem>]
 ```
 
-Le script confronte l'empreinte et le sceau entre le reçu et le PDF, recalcule le
-HMAC si la clé est fournie, et valide l'horodatage RFC 3161 si le jeton et la CA
-sont présents. Il sort en échec (code ≠ 0) au moindre contrôle non concluant.
+Le script reconnaît DEUX types d'archive. **Relevé** (`releve.pdf` + `receipt.json`)
+: il confronte l'empreinte et le sceau entre le reçu et le PDF. **Snapshot** de
+posture (`snapshot.json`) : il vérifie l'empreinte et le sceau de l'instantané ;
+le recalcul de l'empreinte depuis le contenu canonique est assuré par le
+vérificateur TS (`verify.ts` / `verifySnapshot`). Dans les deux cas, il recalcule
+le HMAC si la clé est fournie, et valide l'horodatage RFC 3161 si le jeton
+(`.tsr`) et la CA sont présents. Il sort en échec (code ≠ 0) au moindre contrôle
+non concluant.
 Portée honnête : cela atteste la cohérence et le scellement des artefacts, pas la
 posture **vivante** du tenant (pour cela, ré-émettre via `POST /v1/compliance/issue`
 et comparer les empreintes).

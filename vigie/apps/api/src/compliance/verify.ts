@@ -8,7 +8,8 @@
 // Honnête sur sa portée : ceci atteste que les artefacts archivés sont cohérents
 // entre eux et scellés par l'instance détentrice de la clé. Cela n'atteste PAS
 // que l'empreinte reflète la posture VIVANTE du tenant (ré-émettre pour cela).
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { canonicalSnapshot, type ArchivalSnapshot } from '../platform/snapshot';
 
 const EMPREINTE_LABEL = 'Empreinte (sha256) : ';
 const SCEAU_LABEL = 'Sceau (hmac-sha256) : ';
@@ -93,6 +94,43 @@ export function verifyArchive(input: { pdfText: string; receipt: ArchivedReceipt
     if (receipt.seal === null) return { name: 'sceau_hmac', status: 'skipped', detail: 'reçu non scellé' };
     const recomputed = createHmac('sha256', key).update(receipt.digest, 'utf8').digest('hex');
     return check('sceau_hmac', hexEqual(recomputed, receipt.seal),
+      'HMAC-SHA256(empreinte, clé) == sceau (origine attestée)', 'HMAC recalculé != sceau (clé erronée ou altération)');
+  })();
+  checks.push(hmacCheck);
+
+  return { ok: checks.every((c) => c.status !== 'fail'), checks };
+}
+
+// Document d'instantané archivé (snapshot.json) : empreinte, sceau et contenu.
+export interface SealedSnapshotDoc {
+  digest: string;
+  seal: string | null;
+  snapshot: ArchivalSnapshot;
+}
+
+/**
+ * Vérifie une archive de type SNAPSHOT (posture d'archivage du parc), côté
+ * auditeur. Contrairement au relevé, il n'y a qu'un artefact : on RECALCULE
+ * l'empreinte depuis le JSON canonique et on la confronte à l'empreinte stockée
+ * (preuve que le contenu n'a pas été modifié), puis on vérifie le HMAC si la clé
+ * est fournie. La date (jeton .tsr) se valide par `openssl ts -verify`.
+ */
+export function verifySnapshot(input: { sealed: SealedSnapshotDoc; key?: string }): VerifyResult {
+  const { sealed, key } = input;
+  const checks: VerifyCheck[] = [];
+
+  const recomputed = createHash('sha256').update(canonicalSnapshot(sealed.snapshot), 'utf8').digest('hex');
+  checks.push(
+    check('empreinte_recalculee', hexEqual(recomputed, sealed.digest),
+      'empreinte recalculée == empreinte stockée (contenu intègre)',
+      `divergence: recalculée=${recomputed} stockée=${sealed.digest}`),
+  );
+
+  const hmacCheck = ((): VerifyCheck => {
+    if (!key) return { name: 'sceau_hmac', status: 'skipped', detail: 'clé de sceau non fournie' };
+    if (sealed.seal === null) return { name: 'sceau_hmac', status: 'skipped', detail: 'instantané non scellé' };
+    const expected = createHmac('sha256', key).update(sealed.digest, 'utf8').digest('hex');
+    return check('sceau_hmac', hexEqual(expected, sealed.seal),
       'HMAC-SHA256(empreinte, clé) == sceau (origine attestée)', 'HMAC recalculé != sceau (clé erronée ou altération)');
   })();
   checks.push(hmacCheck);
