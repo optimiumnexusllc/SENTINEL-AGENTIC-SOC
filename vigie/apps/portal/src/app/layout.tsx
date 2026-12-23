@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { AuthStatus } from '@/components/AuthStatus';
+import { DeadlineBell } from '@/components/DeadlineBell';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }): React
             <a href="/compliance">Conformité</a>
           </nav>
           <span className="header-spacer" />
+          <DeadlineBell />
           <AuthStatus />
         </header>
         <main id="contenu">{children}</main>

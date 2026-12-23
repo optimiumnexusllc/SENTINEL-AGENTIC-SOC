@@ -3,7 +3,7 @@ import { getComplianceMatrix, getOpenDeadlines } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import type { ComplianceMatrix, OpenDeadlines } from '@/lib/types';
 import { ComplianceMatrixView } from '@/components/ComplianceMatrixView';
-import { DeadlinesPanel } from '@/components/DeadlinesPanel';
+import { LiveDeadlines } from '@/components/LiveDeadlines';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,7 +60,7 @@ export default async function CompliancePage(): Promise<ReactElement> {
           Échéances indisponibles : le service de calcul réglementaire (regtimer) est injoignable.
         </p>
       ) : (
-        deadlines && <DeadlinesPanel data={deadlines} />
+        deadlines && <LiveDeadlines data={deadlines} />
       )}
     </section>
   );

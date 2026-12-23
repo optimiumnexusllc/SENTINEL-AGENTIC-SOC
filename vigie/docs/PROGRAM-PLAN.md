@@ -465,6 +465,18 @@ contrôle déterministe.
 > portail** → **86 tests portail** ; OpenAPI à jour, `next build` OK. Capture
 > `deadlines.png`.
 
+> ✅ **Compte à rebours vivant + pastille d'alerte (phase 5, portail)** : helpers
+> **purs** `lib/countdown` (`hoursUntil`, `stateOf`, `remainingLabel`,
+> `summarize`) ; **route BFF** `/api/deadlines` (le jeton de session reste côté
+> serveur ; regtimer injoignable → `{unavailable:true}`) ; composant client
+> `DeadlineBell` dans la navigation (pastille ⚠ colorée dès qu'une échéance est en
+> retard ou bientôt due, sondage 60 s, silencieuse sinon) ; `LiveDeadlines`
+> recalcule état et reste **depuis le timestamp d'échéance à la seconde** —
+> l'opérateur voit l'urgence sans ouvrir ni recharger la page. Premier composant
+> client du portail, introduit proprement (`DeadlinesPanel` statique retiré, code
+> mort évité). **+4 tests portail** → **90 tests portail** ; `next build` OK
+> (`/api/deadlines` + `/compliance`). Capture `deadlines.png` actualisée (pastille).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
