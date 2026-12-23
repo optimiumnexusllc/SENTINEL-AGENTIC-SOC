@@ -52,6 +52,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Export probant scellé — posture d'archivage du parc à un instant T](docs/screenshots/snapshot.png)
 
+![Vérification en lot d'un export du coffre — rapport d'audit](docs/screenshots/batch.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une

@@ -738,6 +738,16 @@ contrôle déterministe.
 > API** (35 suites) ; RLS **8 contrôles**. Capture `verify.png` actualisée. Un
 > auditeur vérifie relevé ET preuve de posture avec le **même outil unique**.
 
+> ✅ **Runner de vérification en lot (phase 5)** : `scripts/verify-archive-batch.sh`
+> parcourt un **export du coffre WORM** (relevés et snapshots mêlés, repérés par
+> `snapshot.json` / `receipt.json`), vérifie chaque archive avec
+> `verify-archive.sh`, et produit un **rapport d'audit** (type, verdict,
+> empreinte, date, dossier) + totaux, avec sortie **CSV** optionnelle. Sort en
+> échec (code ≠ 0) si **au moins une** archive du lot est rejetée. Prouvé de bout
+> en bout (lot mixte de 4 : 2 relevés + 2 snapshots dont 1 falsifié → lot rejeté,
+> code 1 ; lot sain → code 0) ; **smoke CI** étendu au lot. RUNBOOK §8. Captures
+> `batch.png`. Un auditeur valide un export entier **en une passe**.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

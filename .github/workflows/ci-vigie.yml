@@ -88,7 +88,17 @@ jobs:
           SS=$(printf '%s' "$SD" | openssl dgst -sha256 -hmac "$KEY" -r | sed 's/ .*//')
           printf '{"algorithm":"sha256 + hmac-sha256","digest":"%s","seal":"%s","signed":true,"snapshot":{"generated_at":"2026-01-01T00:00:00Z"}}' "$SD" "$SS" > /tmp/arch/snap/snapshot.json
           bash vigie/scripts/verify-archive.sh /tmp/arch/snap --key "$KEY"
-          echo "smoke vérificateur OK : relevé + snapshot acceptés, altéré rejeté"
+          # Vérification EN LOT : lot mixte (relevé + snapshot conformes) -> code 0.
+          mkdir -p /tmp/arch/batch
+          cp -r /tmp/arch/good /tmp/arch/batch/good
+          cp -r /tmp/arch/snap /tmp/arch/batch/snap
+          bash vigie/scripts/verify-archive-batch.sh /tmp/arch/batch --key "$KEY" --csv /tmp/audit.csv
+          # Lot avec une archive altérée -> code != 0.
+          cp -r /tmp/arch/bad /tmp/arch/batch/bad
+          if bash vigie/scripts/verify-archive-batch.sh /tmp/arch/batch --key "$KEY"; then
+            echo "ERREUR : un lot contenant une archive altérée a été accepté" >&2; exit 1
+          fi
+          echo "smoke vérificateur OK : relevé + snapshot + lot acceptés, altérés rejetés"
 
   deploy-manifests:
     runs-on: ubuntu-latest

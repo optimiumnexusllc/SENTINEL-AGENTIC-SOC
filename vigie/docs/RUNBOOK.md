@@ -109,6 +109,18 @@ vérificateur TS (`verify.ts` / `verifySnapshot`). Dans les deux cas, il recalcu
 le HMAC si la clé est fournie, et valide l'horodatage RFC 3161 si le jeton
 (`.tsr`) et la CA sont présents. Il sort en échec (code ≠ 0) au moindre contrôle
 non concluant.
+
+Pour auditer **tout un export du coffre** en une passe (relevés et snapshots
+mêlés), utiliser le runner en lot :
+
+```bash
+vigie/scripts/verify-archive-batch.sh <racine-export> [--key <cle>] [--ca <tsa-ca.pem>] [--csv audit.csv]
+```
+
+Il vérifie chaque archive avec `verify-archive.sh`, imprime un **rapport d'audit**
+(type, verdict, empreinte, date, dossier), des totaux, et peut écrire un CSV. Il
+sort en échec (code ≠ 0) si **au moins une** archive du lot est rejetée.
+
 Portée honnête : cela atteste la cohérence et le scellement des artefacts, pas la
 posture **vivante** du tenant (pour cela, ré-émettre via `POST /v1/compliance/issue`
 et comparer les empreintes).
