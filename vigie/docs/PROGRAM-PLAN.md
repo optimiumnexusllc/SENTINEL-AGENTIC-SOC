@@ -512,6 +512,19 @@ contrôle déterministe.
 > n'existe plus (anti‑rot), branché au job `deploy-manifests`. Capture
 > `runbook.png`.
 
+> ✅ **Export PDF du relevé de conformité (phase 5)** : `GET /v1/compliance/report.pdf`
+> (rôle admin ou plateforme) renvoie un **vrai PDF** archivable/signable, dérivé
+> de la matrice (profil, régimes applicables cités, échéances, avertissement).
+> Générateur PDF **minimal mais valide écrit from scratch** (`compliance/pdf.ts`,
+> **sans dépendance** : polices standard Helvetica, texte échappé, pagination,
+> xref correct, flux non compressé) — renvoyé via `StreamableFile` (binaire, pas
+> de sérialisation JSON). Bouton portail + route BFF `/api/compliance-report` (le
+> jeton reste côté serveur). **Prouvé** : le PDF s'ouvre et se rend correctement
+> (vérifié à l'œil), `file` le reconnaît comme PDF 1.4. **+3 tests API** (unités du
+> générateur : en-tête, pages, échappement, pagination multi‑pages ; e2e endpoint
+> binaire) → **92 tests API** ; OpenAPI à jour ; `next build` OK. Capture
+> `pdf.png` = **rendu réel** du générateur (régénérable via `make_pdf_capture.sh`).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

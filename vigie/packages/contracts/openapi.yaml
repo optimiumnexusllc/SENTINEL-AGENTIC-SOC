@@ -357,6 +357,17 @@ paths:
                         state:        { type: string, enum: [overdue, due_soon, upcoming] }
                         remaining_h:  { type: number }
         '503': { $ref: '#/components/responses/Problem' }
+  /compliance/report.pdf:
+    get:
+      summary: Relevé de conformité du tenant en PDF (rôle admin ou plateforme)
+      description: Document archivable/signable, dérivé de la matrice (déterministe).
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/Problem' }
   /compliance/matrix:
     get:
       summary: Matrice de conformité du tenant (régimes applicables selon le profil déclaré)

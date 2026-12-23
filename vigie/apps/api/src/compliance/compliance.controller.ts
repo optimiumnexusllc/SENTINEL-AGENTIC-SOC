@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, Req } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Header, Req, StreamableFile } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { ComplianceService, type ComplianceMatrix } from './compliance.service';
@@ -24,5 +24,14 @@ export class ComplianceController {
   @Get('matrix')
   matrix(@Req() req: AuthedRequest): Promise<ComplianceMatrix> {
     return this.svc.matrix(requireComplianceRead(req));
+  }
+
+  // Relevé PDF téléchargeable (archivable / signable hors ligne).
+  @Get('report.pdf')
+  @Header('Content-Type', 'application/pdf')
+  @Header('Content-Disposition', 'attachment; filename="releve-conformite-vigie.pdf"')
+  async report(@Req() req: AuthedRequest): Promise<StreamableFile> {
+    const pdf = await this.svc.report(requireComplianceRead(req));
+    return new StreamableFile(pdf); // flux binaire brut (pas de sérialisation JSON)
   }
 }

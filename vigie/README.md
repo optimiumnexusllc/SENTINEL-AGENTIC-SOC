@@ -26,6 +26,10 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Runbook d'exploitation — procédures reliées aux artefacts](docs/screenshots/runbook.png)
 
+| Export PDF du relevé de conformité (rendu réel) |
+| --- |
+| ![Relevé PDF](docs/screenshots/pdf.png) |
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une

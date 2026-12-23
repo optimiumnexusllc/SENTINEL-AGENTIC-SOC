@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AdminService, type TenantProfile } from '../admin/admin.service';
 import { REGIMES, type Regime, type RegimeTrigger } from './regimes';
+import { buildPdf, type PdfBlock } from './pdf';
 
 export interface RegimeStatus extends Regime {
   applicable: boolean;
@@ -33,6 +34,37 @@ export class ComplianceService {
       },
       regimes: REGIMES.map((r) => ({ ...r, applicable: isApplicable(r.trigger, profile) })),
     };
+  }
+
+  /** Relevé de conformité du tenant en PDF (données de la matrice ; déterministe). */
+  async report(tenant: string): Promise<Buffer> {
+    const m = await this.matrix(tenant);
+    const applicable = m.regimes.filter((r) => r.applicable);
+    const header: PdfBlock[] = [
+      { kind: 'h1', text: 'Releve de conformite - Vigie' },
+      { kind: 'p', text: `Tenant (claim) : ${tenant}` },
+      { kind: 'p', text: `Genere le : ${new Date().toISOString()}` },
+      {
+        kind: 'p',
+        text: `Profil declare : ${m.declared ? 'oui' : 'non'} | fabricant=${m.profile.is_manufacturer} | entite essentielle=${m.profile.is_essential_entity} | entite financiere=${m.profile.is_financial_entity}`,
+      },
+      { kind: 'h2', text: `Regimes applicables (${applicable.length})` },
+    ];
+    const regimeBlocks: PdfBlock[] = applicable.flatMap((r) => [
+      { kind: 'p', text: `- ${r.framework} ${r.article} : ${r.title}` },
+      { kind: 'p', text: `  Base : ${r.basis}` },
+      { kind: 'p', text: `  Echeances : ${r.deadlines.map((d) => `${d.label} (${d.within})`).join(' ; ')}` },
+      { kind: 'p', text: `  Source : ${r.url}` },
+    ]);
+    const footer: PdfBlock[] = [
+      { kind: 'spacer' },
+      {
+        kind: 'p',
+        text: 'Matrice de tracabilite technique - ni certification ni avis juridique. Le declenchement depend du profil declare du tenant. Textes cites depuis EUR-Lex.',
+      },
+      { kind: 'p', text: 'OPTIMIUM NEXUS LLC - Vigie, edition enterprise.' },
+    ];
+    return buildPdf({ blocks: [...header, ...regimeBlocks, ...footer] });
   }
 }
 

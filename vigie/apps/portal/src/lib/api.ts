@@ -199,6 +199,12 @@ export async function getUsage(token: string, period: string): Promise<UsageStat
   return (await res.json()) as UsageStatement;
 }
 
+export async function getComplianceReportPdf(token: string): Promise<ArrayBuffer> {
+  const res = await fetch(`${apiBase()}/v1/compliance/report.pdf`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API relevé PDF a répondu ${res.status}`);
+  return res.arrayBuffer();
+}
+
 export async function getBillingPlan(token: string): Promise<BillingPlan | null> {
   const res = await fetch(`${apiBase()}/v1/billing/plan`, { headers: authHeaders(token), cache: 'no-store' });
   if (res.status === HTTP_NOT_FOUND) return null; // aucune grille posée pour ce tenant

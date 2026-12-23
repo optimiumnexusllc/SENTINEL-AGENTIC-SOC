@@ -45,6 +45,11 @@ export default async function CompliancePage(): Promise<ReactElement> {
         Régimes applicables à ce tenant, dérivés de son profil déclaré. Les échéances sont citées depuis les textes
         (EUR‑Lex). Traçabilité technique — ni certification ni avis juridique.
       </p>
+      <p>
+        <a href="/api/compliance-report" download>
+          Télécharger le relevé (PDF)
+        </a>
+      </p>
 
       {loadError && (
         <p role="alert" className="banner banner-warn">

@@ -82,4 +82,21 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     const res = await srv().get('/v1/compliance/matrix').set('Authorization', `Bearer ${await token(TENANT_DECL, ['analyst'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
+
+  it('exporte un relevé PDF valide du tenant', async () => {
+    const res = await srv()
+      .get('/v1/compliance/report.pdf')
+      .set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.headers['content-type']).toContain('application/pdf');
+    const body = res.body as Buffer;
+    expect(body.subarray(0, '%PDF-'.length).toString('latin1')).toBe('%PDF-');
+    expect(body.toString('latin1')).toContain('Releve de conformite');
+  });
 });
