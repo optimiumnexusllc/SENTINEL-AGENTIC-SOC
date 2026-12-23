@@ -174,9 +174,20 @@ export class ComplianceService {
    * un jeton inventé).
    */
   async timestampToken(tenant: string): Promise<Buffer | null> {
+    const digest = contentDigest(canonicalContent(await this.matrix(tenant), tenant));
+    return this.timestampDigest(digest);
+  }
+
+  /**
+   * Soumet UNE empreinte quelconque à la TSA et renvoie le jeton RFC 3161 (DER),
+   * ou null (aucune TSA configurée, ou injoignable). Primitive générique
+   * réutilisée par le relevé ET l'instantané probant du parc. Dégradation
+   * honnête : jamais de jeton inventé.
+   */
+  async timestampDigest(digestHex: string): Promise<Buffer | null> {
     const url = process.env[TSA_URL_ENV];
     if (!url) return null;
-    const tsq = await this.timestampQuery(tenant);
+    const tsq = timestampQuery(digestHex);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TSA_TIMEOUT_MS);
     try {

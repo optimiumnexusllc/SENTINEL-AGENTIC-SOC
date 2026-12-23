@@ -339,10 +339,12 @@ paths:
               schema:
                 type: object
                 properties:
-                  algorithm: { type: string }
-                  digest:    { type: string, description: empreinte sha256 (hex) du contenu canonique }
-                  seal:      { type: string, nullable: true, description: HMAC-sha256 (null si non scellé) }
-                  signed:    { type: boolean }
+                  algorithm:   { type: string }
+                  digest:      { type: string, description: empreinte sha256 (hex) du contenu canonique }
+                  seal:        { type: string, nullable: true, description: HMAC-sha256 (null si non scellé) }
+                  signed:      { type: boolean }
+                  timestamped: { type: boolean, description: jeton RFC 3161 obtenu pour l'empreinte }
+                  archived:    { type: boolean, description: instantané + jeton poussés au coffre WORM }
                   snapshot:
                     type: object
                     properties:

@@ -713,6 +713,18 @@ contrôle déterministe.
 > sceau vérifiable, altération détectée, e2e scellé) → **146 tests API** (35
 > suites) ; OpenAPI à jour. Capture `snapshot.png`.
 
+> ✅ **Horodatage + archivage de l'instantané probant (phase 5)** : l'export de
+> posture (`archival-snapshot`) soumet désormais son empreinte à la **TSA
+> (RFC 3161)** et pousse `snapshot.json` + `snapshot.tsr` au **coffre WORM**
+> (`snapshots/<empreinte>/`). Primitive d'horodatage **factorisée** —
+> `ComplianceService.timestampDigest(empreinte)` est générique (réutilisée par le
+> relevé et l'instantané) — et client S3 réutilisé. Réponse enrichie de
+> `timestamped` / `archived`. Dégradation **honnête** : TSA absente → `null` ;
+> coffre absent/en échec → `archived=false` + erreur journalisée. **+1 test API**
+> (horodatage contre une fausse TSA locale) → **147 tests API** (35 suites) ;
+> OpenAPI à jour. Capture `snapshot.png` actualisée (4 étapes). La preuve de
+> posture du parc est à son tour **datée par un tiers et conservée**.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

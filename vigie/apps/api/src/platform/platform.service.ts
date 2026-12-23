@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ComplianceService } from '../compliance/compliance.service';
 import { ClusterService } from '../cluster/cluster.service';
 import { IncidentsService } from '../incidents/incidents.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { DbService } from '../db/db.service';
 import { contentDigest, sealDigest } from '../compliance/seal';
+import { archiveConfigFromEnv, archivePut } from '../compliance/archive';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -40,6 +41,8 @@ const MAX_TENANTS = 200; // borne le fan-out de la vue plateforme
 const ISSUE_ALL_LOCK = 'platform-compliance-issue-all'; // verrou de leadership
 const EMPTY_TOTALS = { candidates: 0, issued: 0, archived: 0, failed: 0 };
 const SNAPSHOT_SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // même clé de sceau (OpenBao)
+const SNAPSHOT_JSON_CONTENT_TYPE = 'application/json';
+const SNAPSHOT_TSR_CONTENT_TYPE = 'application/timestamp-reply';
 
 export interface TenantIssueResult {
   tenant: string;
@@ -48,6 +51,16 @@ export interface TenantIssueResult {
   issued: boolean;
   archived: boolean;
   error: string | null; // dégradation honnête par tenant
+}
+
+export interface SealedSnapshot {
+  snapshot: ArchivalSnapshot;
+  algorithm: string;
+  digest: string;
+  seal: string | null;
+  signed: boolean;
+  timestamped: boolean; // jeton RFC 3161 obtenu
+  archived: boolean; // poussé au coffre WORM
 }
 
 export interface IssueAllReport {
@@ -68,6 +81,8 @@ export interface IssueAllReport {
  */
 @Injectable()
 export class PlatformService {
+  private readonly log = new Logger(PlatformService.name);
+
   constructor(
     private readonly tenants: TenantsService,
     private readonly compliance: ComplianceService,
@@ -84,7 +99,7 @@ export class PlatformService {
    * infalsifiable de l'état d'archivage. Dégrade honnêtement : sceau null si
    * aucune clé configurée.
    */
-  async archivalSnapshot(): Promise<{ snapshot: ArchivalSnapshot; algorithm: string; digest: string; seal: string | null; signed: boolean }> {
+  async archivalSnapshot(): Promise<SealedSnapshot> {
     const m = await this.db.parcMetrics();
     const all = (await this.tenants.list()).slice(0, MAX_TENANTS);
     const assessed = await Promise.all(all.map((t) => this.archivalOf(t.id, t.slug)));
@@ -105,7 +120,48 @@ export class PlatformService {
     const canonical = canonicalSnapshot(snapshot);
     const digest = contentDigest(canonical);
     const seal = sealDigest(digest, process.env[SNAPSHOT_SIGNING_KEY_ENV]);
-    return { snapshot, algorithm: 'sha256 + hmac-sha256', digest, seal, signed: seal !== null };
+    const sealed: SealedSnapshot = {
+      snapshot,
+      algorithm: 'sha256 + hmac-sha256',
+      digest,
+      seal,
+      signed: seal !== null,
+      timestamped: false,
+      archived: false,
+    };
+    // Horodatage RFC 3161 de l'empreinte (même primitive que le relevé).
+    const tsr = await this.compliance.timestampDigest(digest);
+    sealed.timestamped = tsr !== null;
+    // Archivage WORM de l'instantané scellé + son jeton (même client S3).
+    sealed.archived = await this.archiveSnapshot(digest, sealed, tsr);
+    return sealed;
+  }
+
+  /**
+   * Pousse l'instantané scellé (JSON auto-porteur) et son jeton d'horodatage vers
+   * le coffre WORM. false si non configuré (non tenté) ; false + erreur
+   * journalisée en cas d'échec — jamais d'archivage feint (CLAUDE.md §4).
+   */
+  private async archiveSnapshot(digest: string, sealed: SealedSnapshot, tsr: Buffer | null): Promise<boolean> {
+    const cfg = archiveConfigFromEnv(process.env);
+    if (!cfg) return false;
+    const base = `snapshots/${digest}`;
+    const body = Buffer.from(
+      JSON.stringify({
+        algorithm: sealed.algorithm,
+        digest: sealed.digest,
+        seal: sealed.seal,
+        signed: sealed.signed,
+        snapshot: sealed.snapshot,
+      }),
+    );
+    const puts = await Promise.all([
+      archivePut(cfg, `${base}/snapshot.json`, body, SNAPSHOT_JSON_CONTENT_TYPE),
+      ...(tsr ? [archivePut(cfg, `${base}/snapshot.tsr`, tsr, SNAPSHOT_TSR_CONTENT_TYPE)] : []),
+    ]);
+    const ok = puts.every((p) => p);
+    if (!ok) this.log.error('archivage de l’instantané de posture incomplet (coffre configuré mais PUT en échec)');
+    return ok;
   }
 
   // Renvoie la ligne tenant si son dernier relevé n'est PAS archivé, sinon null.

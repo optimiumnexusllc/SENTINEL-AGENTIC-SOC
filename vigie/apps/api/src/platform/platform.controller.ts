@@ -1,9 +1,8 @@
 import { ConflictException, Controller, ForbiddenException, Get, Header, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { PlatformService, type IssueAllReport, type PlatformComplianceOverview } from './platform.service';
+import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot } from './platform.service';
 import { overviewToCsv } from './csv';
-import type { ArchivalSnapshot } from './snapshot';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -26,10 +25,7 @@ export class PlatformController {
   // Instantané PROBANT scellé de la posture d'archivage du parc (preuve datée).
   // Empreinte et sceau aussi exposés en en-têtes, comme le relevé de conformité.
   @Get('compliance/archival-snapshot')
-  async archivalSnapshot(
-    @Req() req: AuthedRequest,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<{ snapshot: ArchivalSnapshot; algorithm: string; digest: string; seal: string | null; signed: boolean }> {
+  async archivalSnapshot(@Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<SealedSnapshot> {
     requirePlatform(req);
     const sealed = await this.svc.archivalSnapshot();
     res.setHeader('X-Content-Digest', sealed.digest);

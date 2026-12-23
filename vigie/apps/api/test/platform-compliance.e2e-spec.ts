@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Pool } from 'pg';
@@ -166,6 +167,8 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
       .set('Authorization', `Bearer ${await token(['platform'])}`);
     expect(res.status).toBe(HttpStatus.OK);
     expect(res.body.signed).toBe(true); // COMPLIANCE_SIGNING_KEY posée en beforeAll
+    expect(res.body.timestamped).toBe(false); // pas de TSA configurée ici
+    expect(res.body.archived).toBe(false); // pas de coffre S3 configuré ici
     // Sceau = HMAC de l'empreinte, vérifiable par un auditeur avec la clé.
     const expected = createHmac('sha256', 'cle-de-sceau-de-test').update(res.body.digest, 'utf8').digest('hex');
     expect(res.body.seal).toBe(expected);
@@ -176,6 +179,28 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
     const ids = (res.body.snapshot.unarchived_tenants as Array<{ id: string }>).map((t) => t.id);
     expect(ids).toContain(TENANT_A);
     expect(res.body.snapshot.metrics.unarchived).toBeGreaterThanOrEqual(1);
+  });
+
+  it('horodate l’instantané quand une TSA est configurée (timestamped=true)', async () => {
+    // Fausse TSA locale : accuse réception avec un corps DER factice.
+    const tsa = createServer((req, res) => {
+      res.writeHead(HttpStatus.OK, { 'Content-Type': 'application/timestamp-reply' });
+      res.end(Buffer.from('3003020100', 'hex')); // SEQUENCE DER minimal
+    });
+    await new Promise<void>((r) => tsa.listen(0, '127.0.0.1', r));
+    const { port } = tsa.address() as import('node:net').AddressInfo;
+    process.env.COMPLIANCE_TSA_URL = `http://127.0.0.1:${port}/tsa`;
+    try {
+      const res = await srv()
+        .get('/v1/platform/compliance/archival-snapshot')
+        .set('Authorization', `Bearer ${await token(['platform'])}`);
+      expect(res.status).toBe(HttpStatus.OK);
+      expect(res.body.timestamped).toBe(true); // jeton obtenu de la fausse TSA
+      expect(res.body.archived).toBe(false); // toujours pas de coffre S3
+    } finally {
+      delete process.env.COMPLIANCE_TSA_URL;
+      await new Promise<void>((r) => tsa.close(() => r()));
+    }
   });
 
   it('exporte la posture du parc en CSV (rôle plateforme)', async () => {
