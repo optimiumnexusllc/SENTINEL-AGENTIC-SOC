@@ -4,8 +4,10 @@ import { ClusterService } from '../cluster/cluster.service';
 import { IncidentsService } from '../incidents/incidents.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { DbService } from '../db/db.service';
+import { gzipSync } from 'node:zlib';
 import { contentDigest, sealDigest } from '../compliance/seal';
 import { archiveConfigFromEnv, archivePut } from '../compliance/archive';
+import { buildTar, type TarEntry } from './tar';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -43,6 +45,7 @@ const EMPTY_TOTALS = { candidates: 0, issued: 0, archived: 0, failed: 0 };
 const SNAPSHOT_SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // même clé de sceau (OpenBao)
 const SNAPSHOT_JSON_CONTENT_TYPE = 'application/json';
 const SNAPSHOT_TSR_CONTENT_TYPE = 'application/timestamp-reply';
+const DATE_ONLY_LEN = 10; // longueur de 'AAAA-MM-JJ' dans un ISO-8601
 
 export interface TenantIssueResult {
   tenant: string;
@@ -162,6 +165,47 @@ export class PlatformService {
     const ok = puts.every((p) => p);
     if (!ok) this.log.error('archivage de l’instantané de posture incomplet (coffre configuré mais PUT en échec)');
     return ok;
+  }
+
+  /**
+   * EXPORT du coffre : empaquette, pour un auditeur, les relevés scellés de
+   * chaque tenant (releve.pdf + receipt.json) et l'instantané de posture du parc
+   * (snapshot.json), en une archive tar.gz prête à passer au runner de
+   * vérification en lot (verify-archive-batch.sh). Déterministe (tenants triés).
+   */
+  async archiveExport(): Promise<{ gz: Buffer; filename: string }> {
+    const all = (await this.tenants.list()).slice(0, MAX_TENANTS);
+    const sorted = [...all].sort((a, b) => a.slug.localeCompare(b.slug));
+    const perTenant = await Promise.all(sorted.map((t) => this.exportEntriesFor(t.id, t.slug)));
+    const sealed = await this.archivalSnapshot();
+    const snapshotJson = Buffer.from(
+      JSON.stringify({
+        algorithm: sealed.algorithm,
+        digest: sealed.digest,
+        seal: sealed.seal,
+        signed: sealed.signed,
+        snapshot: sealed.snapshot,
+      }),
+    );
+    const entries: TarEntry[] = [
+      ...perTenant.flat(),
+      { name: `snapshots/${sealed.digest}/snapshot.json`, content: snapshotJson },
+    ];
+    const gz = gzipSync(buildTar(entries));
+    const stamp = new Date().toISOString().slice(0, DATE_ONLY_LEN);
+    return { gz, filename: `vigie-archive-export-${stamp}.tar.gz` };
+  }
+
+  // Entrées tar d'un tenant : son relevé scellé (PDF) + le reçu (empreinte/sceau).
+  private async exportEntriesFor(id: string, slug: string): Promise<TarEntry[]> {
+    const { pdf, seal } = await this.compliance.report(id);
+    const receipt = Buffer.from(
+      JSON.stringify({ tenant: id, algorithm: seal.algorithm, digest: seal.digest, seal: seal.seal, signed: seal.signed }),
+    );
+    return [
+      { name: `reports/${slug}/releve.pdf`, content: pdf },
+      { name: `reports/${slug}/receipt.json`, content: receipt },
+    ];
   }
 
   // Renvoie la ligne tenant si son dernier relevé n'est PAS archivé, sinon null.

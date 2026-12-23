@@ -748,6 +748,20 @@ contrôle déterministe.
 > code 1 ; lot sain → code 0) ; **smoke CI** étendu au lot. RUNBOOK §8. Captures
 > `batch.png`. Un auditeur valide un export entier **en une passe**.
 
+> ✅ **Export du coffre en tar.gz (phase 5)** :
+> `GET /v1/platform/compliance/archive-export` (rôle plateforme) empaquette les
+> relevés scellés de chaque tenant (`reports/<slug>/releve.pdf` + `receipt.json`)
+> et l'instantané de posture (`snapshots/<empreinte>/snapshot.json`) en une
+> archive **tar.gz déterministe** (tenants triés). **Encodeur tar USTAR écrit
+> from scratch** (`platform/tar.ts`, en-têtes 512 o + checksum, zéro dépendance,
+> dans la lignée de pdf.ts/tsa.ts) + gzip (`node:zlib`). L'arborescence est
+> exactement celle attendue par le **runner de vérification en lot**. **Prouvé de
+> bout en bout** : un e2e télécharge l'export, l'**extrait** (tar système) et le
+> passe à `verify-archive-batch.sh` → « LOT VÉRIFIÉ ». **+5 tests API** (encodeur
+> tar : round-trip, alignement 512, checksum valide ; e2e export + 403) → **156
+> tests API** (37 suites) ; OpenAPI à jour. Capture `export.png`. Un auditeur
+> récupère et valide un export en **deux commandes**.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

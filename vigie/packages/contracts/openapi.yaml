@@ -370,6 +370,21 @@ paths:
                             last_signed:      { type: boolean, nullable: true }
                             last_timestamped: { type: boolean, nullable: true }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/archive-export:
+    get:
+      summary: Export du coffre en archive tar.gz (rôle plateforme)
+      description: >
+        Empaquette les relevés scellés de chaque tenant (reports/<slug>/releve.pdf
+        + receipt.json) et l'instantané de posture du parc
+        (snapshots/<empreinte>/snapshot.json) en une archive tar.gz déterministe,
+        prête à passer au runner de vérification en lot (verify-archive-batch.sh).
+      responses:
+        '200':
+          description: Archive tar.gz
+          content:
+            application/gzip:
+              schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/issue-all:
     post:
       summary: Émission groupée sous leadership — ré-émet et archive les relevés non archivés (rôle plateforme)

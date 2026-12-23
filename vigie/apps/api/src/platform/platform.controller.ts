@@ -1,4 +1,4 @@
-import { ConflictException, Controller, ForbiddenException, Get, Header, Post, Req, Res } from '@nestjs/common';
+import { ConflictException, Controller, ForbiddenException, Get, Header, Post, Req, Res, StreamableFile } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot } from './platform.service';
@@ -31,6 +31,17 @@ export class PlatformController {
     res.setHeader('X-Content-Digest', sealed.digest);
     if (sealed.seal !== null) res.setHeader('X-Compliance-Seal', sealed.seal);
     return sealed;
+  }
+
+  // EXPORT du coffre (tar.gz) : relevés scellés + snapshot, prêt pour le runner
+  // de vérification en lot (verify-archive-batch.sh). Flux binaire.
+  @Get('compliance/archive-export')
+  @Header('Content-Type', 'application/gzip')
+  async archiveExport(@Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    requirePlatform(req);
+    const { gz, filename } = await this.svc.archiveExport();
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return new StreamableFile(gz);
   }
 
   // ÉMISSION GROUPÉE sous leadership : ré-émet + archive les relevés non archivés.
