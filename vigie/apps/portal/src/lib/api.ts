@@ -186,6 +186,12 @@ export async function getPlatformCompliance(token: string): Promise<PlatformComp
   return (await res.json()) as PlatformComplianceOverview;
 }
 
+export async function getPlatformComplianceCsv(token: string): Promise<string> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance.csv`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API CSV parc a répondu ${res.status}`);
+  return res.text();
+}
+
 // ---- Facturation (rôle admin ou plateforme) ----
 
 export function usagePath(period: string): string {

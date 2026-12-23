@@ -32,6 +32,11 @@ export default async function PlatformPage(): Promise<ReactElement> {
     <section>
       <h1>Conformité du parc</h1>
       <p>Posture réglementaire agrégée par tenant (vue plateforme). Les échéances dépendent du service regtimer.</p>
+      <p>
+        <a href="/api/platform-compliance.csv" download>
+          Exporter en CSV
+        </a>
+      </p>
 
       {loadError && (
         <p role="alert" className="banner banner-warn">

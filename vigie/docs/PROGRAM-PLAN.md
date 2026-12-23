@@ -547,6 +547,16 @@ contrôle déterministe.
 > OpenAPI à jour ; doc de vérification (SUPPLY‑CHAIN). Capture `pdf.png` actualisée
 > (section Scellement).
 
+> ✅ **Export CSV de la posture du parc (phase 5, plateforme)** :
+> `GET /v1/platform/compliance.csv` (rôle plateforme) sérialise la **même
+> agrégation** que `/platform/compliance` en **CSV RFC 4180** (sérialiseur pur
+> `csv.ts`, échappement virgule/guillemet/saut de ligne **sans regex**, nulls →
+> champs vides). Bouton portail « Exporter en CSV » + route BFF
+> `/api/platform-compliance.csv` (jeton côté serveur). Pour tableaux de bord
+> externes / revues GRC. **+3 tests API** (sérialiseur pur : en‑tête, échappement,
+> nulls ; e2e content‑type + contenu) → **106 tests API** ; **portail 92** ;
+> OpenAPI à jour ; `next build` OK. Capture `parc.png` actualisée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -81,4 +81,13 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
     const res = await srv().get('/v1/platform/compliance').set('Authorization', `Bearer ${await token(['admin'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
+
+  it('exporte la posture du parc en CSV (rôle plateforme)', async () => {
+    const res = await srv().get('/v1/platform/compliance.csv').set('Authorization', `Bearer ${await token(['platform'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.headers['content-type']).toContain('text/csv');
+    const text = res.text as string;
+    expect(text.split('\r\n')[0]).toBe('id,slug,name,declared,applicable_regimes,overdue,due_soon,deadlines_available');
+    expect(text).toContain(TENANT_A); // le tenant déclaré figure dans l'export
+  });
 });

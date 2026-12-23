@@ -20,7 +20,7 @@ ROWS = [
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
 <text x="40" y="52" fill="{INK}" font-size="24" font-weight="700">Conformité du parc — vue plateforme</text>
-<text x="40" y="80" fill="{CYAN}" font-size="14">Posture réglementaire agrégée par tenant · profil · régimes applicables · échéances</text>
+<text x="40" y="80" fill="{CYAN}" font-size="14">Posture agrégée par tenant · profil · régimes · échéances · export JSON et CSV (RFC 4180)</text>
 
 <!-- tuiles de totaux -->
 <rect x="40" y="104" width="270" height="70" rx="12" fill="{PANEL}" stroke="#223049"/>

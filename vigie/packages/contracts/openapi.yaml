@@ -325,6 +325,17 @@ paths:
                         due_soon:            { type: integer, nullable: true }
                         deadlines_available: { type: boolean }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance.csv:
+    get:
+      summary: Posture du parc en CSV (RFC 4180 ; rôle plateforme)
+      description: Même agrégation que /platform/compliance, pour tableaux de bord / revues GRC.
+      responses:
+        '200':
+          description: CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/Problem' }
   /incidents/deadlines:
     get:
       summary: Échéances réglementaires en cours (incidents non clôturés du tenant)
