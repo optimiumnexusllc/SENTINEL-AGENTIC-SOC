@@ -370,6 +370,33 @@ paths:
                             last_signed:      { type: boolean, nullable: true }
                             last_timestamped: { type: boolean, nullable: true }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/archive-export/index:
+    get:
+      summary: Index scellé de l'export (catalogue léger, sans générer l'archive) (rôle plateforme)
+      description: >
+        Catalogue scellé d'un export : tenants inclus, nombre de relevés, présence
+        du snapshot et son empreinte, période. Scellé (empreinte + HMAC). Permet
+        de cataloguer un export sans le produire. manifest_digest est null ici
+        (présent dans l'INDEX.json embarqué dans l'archive complète).
+      responses:
+        '200':
+          description: Index scellé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  algorithm:       { type: string }
+                  generated_at:    { type: string, format: date-time }
+                  reports:         { type: integer }
+                  tenants:         { type: array, items: { type: string } }
+                  has_snapshot:    { type: boolean }
+                  snapshot_digest: { type: string }
+                  manifest_digest: { type: string, nullable: true }
+                  index_digest:    { type: string }
+                  seal:            { type: string, nullable: true }
+                  signed:          { type: boolean }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/archive-export:
     get:
       summary: Export du coffre en archive tar.gz (rôle plateforme)

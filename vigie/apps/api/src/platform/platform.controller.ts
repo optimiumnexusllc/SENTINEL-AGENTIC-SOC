@@ -33,6 +33,13 @@ export class PlatformController {
     return sealed;
   }
 
+  // APERÇU LÉGER : l'index scellé de l'export (catalogue), sans générer l'archive.
+  @Get('compliance/archive-export/index')
+  archiveIndex(@Req() req: AuthedRequest): Promise<Record<string, unknown>> {
+    requirePlatform(req);
+    return this.svc.archiveIndex();
+  }
+
   // EXPORT du coffre (tar.gz) : relevés scellés + snapshot, prêt pour le runner
   // de vérification en lot (verify-archive-batch.sh). Flux binaire.
   @Get('compliance/archive-export')

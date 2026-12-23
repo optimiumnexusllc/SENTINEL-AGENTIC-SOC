@@ -4,11 +4,13 @@ import { ClusterService } from '../cluster/cluster.service';
 import { IncidentsService } from '../incidents/incidents.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { DbService } from '../db/db.service';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { contentDigest, sealDigest } from '../compliance/seal';
 import { archiveConfigFromEnv, archivePut } from '../compliance/archive';
 import { buildTar, type TarEntry } from './tar';
 import { buildManifest } from './manifest';
+import { buildIndex } from './export-index';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -196,15 +198,47 @@ export class PlatformService {
     // ajouté AUX entrées de contenu : un auditeur fait `sha256sum -c` AVANT la
     // vérification cryptographique (défense en profondeur).
     const generatedAt = new Date().toISOString();
-    const { manifestJson, sha256sums } = buildManifest(contentEntries, process.env[SNAPSHOT_SIGNING_KEY_ENV], generatedAt);
+    const key = process.env[SNAPSHOT_SIGNING_KEY_ENV];
+    const { manifestJson, sha256sums } = buildManifest(contentEntries, key, generatedAt);
+    // Index scellé : catalogue de l'export (manifest_digest = sha256 de MANIFEST.json).
+    const manifestDigest = createHash('sha256').update(manifestJson).digest('hex');
+    const { indexJson } = buildIndex(
+      { generatedAt, tenants: sorted.map((t) => t.slug), reports: sorted.length, hasSnapshot: true, snapshotDigest: sealed.digest, manifestDigest },
+      key,
+    );
     const entries: TarEntry[] = [
       ...contentEntries,
       { name: 'MANIFEST.json', content: manifestJson },
       { name: 'MANIFEST.sha256', content: sha256sums },
+      { name: 'INDEX.json', content: indexJson },
     ];
     const gz = gzipSync(buildTar(entries));
     const stamp = generatedAt.slice(0, DATE_ONLY_LEN);
     return { gz, filename: `vigie-archive-export-${stamp}.tar.gz` };
+  }
+
+  /**
+   * APERÇU LÉGER : l'index scellé de l'export SANS générer toute l'archive —
+   * catalogue (tenants, nombre de relevés, présence du snapshot, empreinte du
+   * snapshot), scellé. `manifest_digest` est null (l'archive n'est pas construite).
+   * Permet de cataloguer un export sans le produire ni le télécharger.
+   */
+  async archiveIndex(): Promise<Record<string, unknown>> {
+    const all = (await this.tenants.list()).slice(0, MAX_TENANTS);
+    const sorted = [...all].sort((a, b) => a.slug.localeCompare(b.slug));
+    const sealed = await this.archivalSnapshot();
+    const { indexJson } = buildIndex(
+      {
+        generatedAt: new Date().toISOString(),
+        tenants: sorted.map((t) => t.slug),
+        reports: sorted.length,
+        hasSnapshot: true,
+        snapshotDigest: sealed.digest,
+        manifestDigest: null,
+      },
+      process.env[SNAPSHOT_SIGNING_KEY_ENV],
+    );
+    return JSON.parse(indexJson.toString()) as Record<string, unknown>;
   }
 
   // Entrées tar d'un tenant : son relevé scellé (PDF) + le reçu (empreinte/sceau).

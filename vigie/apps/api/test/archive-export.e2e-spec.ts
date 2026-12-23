@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash, createHmac } from 'node:crypto';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -15,6 +16,7 @@ const TENANT_A = 'a0a0a0a0-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'b0b0b0b0-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PLATFORM_TENANT = 'c0c0c0c0-cccc-4ccc-8ccc-cccccccccccc';
 const KEY = 'cle-de-sceau-de-test';
+const MIN_REPORTS = 2;
 const BATCH = resolve(__dirname, '../../../scripts/verify-archive-batch.sh');
 
 describe('Export du coffre (tar.gz) vérifiable en lot', () => {
@@ -80,12 +82,24 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       expect(listing).toContain('MANIFEST.sha256');
       expect(gunzipSync(res.body as Buffer).length).toBeGreaterThan(0);
 
+      expect(listing).toContain('INDEX.json');
       const extract = join(dir, 'x');
       mkdirSync(extract);
       execFileSync('tar', ['-xzf', gzPath, '-C', extract]);
       // INTÉGRITÉ DU TRANSPORT : sha256sum -c doit passer sur l'arbre extrait.
       const sums = execFileSync('sha256sum', ['-c', '--quiet', 'MANIFEST.sha256'], { cwd: extract }).toString();
       expect(sums).toBe(''); // --quiet : aucune ligne = tous OK
+
+      // INDEX scellé : sceau vérifiable + manifest_digest == sha256(MANIFEST.json).
+      const index = JSON.parse(readFileSync(join(extract, 'INDEX.json'), 'utf8')) as {
+        index_digest: string; seal: string; manifest_digest: string; tenants: string[]; has_snapshot: boolean;
+      };
+      expect(index.seal).toBe(createHmac('sha256', KEY).update(index.index_digest, 'utf8').digest('hex'));
+      const manifestSha = createHash('sha256').update(readFileSync(join(extract, 'MANIFEST.json'))).digest('hex');
+      expect(index.manifest_digest).toBe(manifestSha);
+      expect(index.tenants).toContain('exp-alpha');
+      expect(index.has_snapshot).toBe(true);
+
       // RUNNER EN LOT (inclut désormais le pré-contrôle manifeste) : exit 0.
       const out = execFileSync('bash', [BATCH, extract, '--key', KEY]).toString();
       expect(out).toContain('Intégrité du transport : OK');
@@ -95,10 +109,27 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     }
   });
 
+  it('sert un index scellé léger sans générer toute l’archive', async () => {
+    const res = await srv()
+      .get('/v1/platform/compliance/archive-export/index')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.reports).toBeGreaterThanOrEqual(MIN_REPORTS); // deux tenants
+    expect(res.body.tenants).toContain('exp-alpha');
+    expect(res.body.has_snapshot).toBe(true);
+    expect(res.body.manifest_digest).toBeNull(); // aperçu : archive non construite
+    // Sceau vérifiable par un auditeur avec la clé.
+    expect(res.body.seal).toBe(createHmac('sha256', KEY).update(res.body.index_digest, 'utf8').digest('hex'));
+  });
+
   it('réserve l’export au rôle plateforme (403 sinon)', async () => {
     const res = await srv()
       .get('/v1/platform/compliance/archive-export')
       .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
+    const idx = await srv()
+      .get('/v1/platform/compliance/archive-export/index')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(idx.status).toBe(HttpStatus.FORBIDDEN);
   });
 });

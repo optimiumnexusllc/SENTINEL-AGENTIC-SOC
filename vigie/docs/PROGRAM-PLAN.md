@@ -775,6 +775,19 @@ contrôle déterministe.
 > l'arbre extrait) → **160 tests API** (38 suites) ; smoke CI étendu (transport
 > altéré rejeté) ; RUNBOOK §8. Capture `export.png` actualisée.
 
+> ✅ **Index d'export signé (phase 5)** : l'archive porte désormais un
+> **`INDEX.json`** scellé (catalogue : nombre de relevés, tenants inclus,
+> présence du snapshot + son empreinte, `manifest_digest == sha256(MANIFEST.json)`,
+> `index_digest` + sceau HMAC, `platform/export-index.ts` pur). Un endpoint
+> **léger** `GET /v1/platform/compliance/archive-export/index` renvoie **ce seul
+> index sans générer toute l'archive** (`manifest_digest` null en aperçu), pour
+> cataloguer un export sans le produire. Chaîne d'intégrité :
+> **INDEX → MANIFEST → fichiers**, chaque maillon scellé. Dégradation honnête
+> (sceau null sans clé). **+5 tests API** (index pur + e2e : endpoint léger scellé,
+> INDEX embarqué dont le sceau et `manifest_digest` sont vérifiés sur l'archive
+> téléchargée, 403) → **165 tests API** (39 suites) ; OpenAPI à jour. Capture
+> `index.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
