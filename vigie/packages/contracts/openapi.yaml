@@ -287,6 +287,48 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /compliance/matrix:
+    get:
+      summary: Matrice de conformité du tenant (régimes applicables selon le profil déclaré)
+      description: >
+        Dérive de façon déterministe, à partir du profil déclaré du tenant, les
+        régimes réglementaires applicables (CRA, NIS2, DORA, RGPD) et leurs
+        échéances citées (EUR-Lex). Rôle admin ou plateforme.
+      responses:
+        '200':
+          description: Matrice
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  declared: { type: boolean }
+                  profile:
+                    type: object
+                    properties:
+                      is_manufacturer:     { type: boolean }
+                      is_essential_entity: { type: boolean }
+                      is_financial_entity: { type: boolean }
+                  regimes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:         { type: string }
+                        framework:  { type: string }
+                        article:    { type: string }
+                        title:      { type: string }
+                        url:        { type: string, format: uri }
+                        applicable: { type: boolean }
+                        basis:      { type: string }
+                        deadlines:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              label:  { type: string }
+                              within: { type: string }
+        '403': { $ref: '#/components/responses/Problem' }
   /billing/usage:
     get:
       summary: Relevé d'usage du tenant pour un mois (rôle admin ou plateforme)

@@ -20,8 +20,8 @@ ROWS = [
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
-<text x="40" y="52" fill="{INK}" font-size="24" font-weight="700">Couverture conformité — obligations citées ↔ preuves livrées</text>
-<text x="40" y="80" fill="{CYAN}" font-size="14">CRA · NIS2 · RGPD · DORA — textes cités depuis EUR‑Lex (Ansvar) · chaque preuve testée en CI</text>
+<text x="40" y="52" fill="{INK}" font-size="24" font-weight="700">Conformité — matrice in‑produit (régimes dérivés du profil déclaré)</text>
+<text x="40" y="80" fill="{CYAN}" font-size="14">GET /v1/compliance/matrix + vue portail · CRA · NIS2 · RGPD · DORA — échéances citées EUR‑Lex · testé</text>
 
 <text x="60" y="128" fill="{SUB}" font-size="13" letter-spacing="1">OBLIGATION</text>
 <text x="330" y="128" fill="{SUB}" font-size="13" letter-spacing="1">EXIGENCE (RÉSUMÉ)</text>

@@ -1,0 +1,85 @@
+import { HttpStatus, INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Pool } from 'pg';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { setupOidc, type OidcHarness } from './helpers/oidc-test';
+
+const TENANT_DECL = 'd1d1d1d1-dddd-4ddd-8ddd-dddddddddddd'; // fabricant + entité essentielle
+const TENANT_BARE = 'd2d2d2d2-dddd-4ddd-8ddd-dddddddddddd'; // non déclaré
+
+interface Regime {
+  id: string;
+  applicable: boolean;
+}
+
+describe('Matrice de conformité in-produit (dérivée du profil déclaré)', () => {
+  let app: INestApplication;
+  let oidc: OidcHarness;
+
+  beforeAll(async () => {
+    oidc = await setupOidc();
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query(`ALTER ROLE vigie_app WITH LOGIN PASSWORD 'vigie'`);
+    await admin.query('TRUNCATE tenant RESTART IDENTITY CASCADE');
+    await admin.query(`INSERT INTO tenant(id, slug, name) VALUES ($1,'cmpl-a','A'), ($2,'cmpl-b','B')`, [TENANT_DECL, TENANT_BARE]);
+    await admin.query(
+      `INSERT INTO tenant_profile(tenant_id, is_manufacturer, is_essential_entity, is_financial_entity)
+       VALUES ($1, true, true, false)`,
+      [TENANT_DECL],
+    );
+    await admin.end();
+
+    process.env.PGUSER = 'vigie_app';
+    process.env.PGPASSWORD = 'vigie';
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  const srv = (): ReturnType<typeof request> => request(app.getHttpServer());
+  const token = (tenant: string, roles: string[]): Promise<string> => oidc.sign({ sub: `u-${tenant}`, tenant, roles });
+  const byId = (regimes: Regime[]): Record<string, boolean> =>
+    Object.fromEntries(regimes.map((r) => [r.id, r.applicable]));
+
+  it('dérive les régimes applicables du profil déclaré (fabricant + essentielle)', async () => {
+    const res = await srv().get('/v1/compliance/matrix').set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.declared).toBe(true);
+    const applic = byId(res.body.regimes);
+    expect(applic['cra-14']).toBe(true); // fabricant
+    expect(applic['nis2-23']).toBe(true); // entité essentielle
+    expect(applic['dora-19']).toBe(false); // pas entité financière
+    expect(applic['gdpr-33']).toBe(true); // profil déclaré
+    // échéances citées présentes (non inventées)
+    const cra = res.body.regimes.find((r: { id: string }) => r.id === 'cra-14');
+    expect(cra.url).toContain('eli/reg/2024/2847');
+    expect(cra.deadlines.map((d: { within: string }) => d.within)).toContain('≤ 24 h');
+  });
+
+  it('ne présume aucun régime de profil applicable tant que non déclaré', async () => {
+    const res = await srv().get('/v1/compliance/matrix').set('Authorization', `Bearer ${await token(TENANT_BARE, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.declared).toBe(false);
+    const applic = byId(res.body.regimes);
+    expect(applic['cra-14']).toBe(false);
+    expect(applic['nis2-23']).toBe(false);
+    expect(applic['gdpr-33']).toBe(false);
+  });
+
+  it('réserve la lecture au rôle admin ou plateforme (403 sinon)', async () => {
+    const res = await srv().get('/v1/compliance/matrix').set('Authorization', `Bearer ${await token(TENANT_DECL, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+});

@@ -20,7 +20,8 @@ export default function RootLayout({ children }: { children: ReactNode }): React
           <nav aria-label="Navigation principale">
             <a href="/vulnerabilities">Vulnérabilités</a> <a href="/incidents">Incidents</a>{' '}
             <a href="/playbooks">Réponse</a> <a href="/admin">Administration</a>{' '}
-            <a href="/onboarding">Onboarding</a> <a href="/billing">Facturation</a>
+            <a href="/onboarding">Onboarding</a> <a href="/billing">Facturation</a>{' '}
+            <a href="/compliance">Conformité</a>
           </nav>
           <span className="header-spacer" />
           <AuthStatus />

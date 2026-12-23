@@ -86,6 +86,28 @@ export interface BillingPlan {
   updated_at: string;
 }
 
+export interface RegimeDeadline {
+  label: string;
+  within: string;
+}
+
+export interface RegimeStatus {
+  id: string;
+  framework: string;
+  article: string;
+  title: string;
+  url: string;
+  applicable: boolean;
+  basis: string;
+  deadlines: RegimeDeadline[];
+}
+
+export interface ComplianceMatrix {
+  declared: boolean;
+  profile: { is_manufacturer: boolean; is_essential_entity: boolean; is_financial_entity: boolean };
+  regimes: RegimeStatus[];
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;

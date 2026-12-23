@@ -3,6 +3,7 @@ import type { ProfileFlags } from './admin-form';
 import type {
   Agent,
   BillingPlan,
+  ComplianceMatrix,
   CreatedTenant,
   DashboardSummary,
   Incident,
@@ -161,6 +162,14 @@ export async function createTenant(
   });
   if (isOk(res.status)) return { ok: true, tenant: (await res.json()) as CreatedTenant };
   return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+// ---- Conformité (rôle admin ou plateforme) ----
+
+export async function getComplianceMatrix(token: string): Promise<ComplianceMatrix> {
+  const res = await fetch(`${apiBase()}/v1/compliance/matrix`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API conformité a répondu ${res.status}`);
+  return (await res.json()) as ComplianceMatrix;
 }
 
 // ---- Facturation (rôle admin ou plateforme) ----

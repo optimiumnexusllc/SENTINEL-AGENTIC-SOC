@@ -119,6 +119,22 @@ body {
   padding-top: 1rem;
   margin-top: 1rem;
 }
+.regime-on {
+  border-left: 3px solid var(--ok, #22c55e);
+  padding-left: 0.75rem;
+}
+.regime-off {
+  opacity: 0.6;
+}
+.regime .tag {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.3rem;
+  background: var(--accent, #7c3aed);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
 
 .stack {
   display: flex;

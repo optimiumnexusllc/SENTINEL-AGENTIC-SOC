@@ -443,6 +443,16 @@ contrôle déterministe.
 > juridique**, déclenchement selon le profil déclaré du tenant. Capture
 > `compliance.png`.
 
+> ✅ **Matrice de conformité in‑produit (phase 5)** : `GET /v1/compliance/matrix`
+> (rôle admin ou plateforme) **dérive de façon déterministe**, depuis le profil
+> déclaré du tenant, les régimes applicables (CRA 14, NIS2 23, DORA 19, RGPD 33)
+> et leurs **échéances citées** (données `regimes.ts`, URLs EUR‑Lex ; le calcul
+> par incident reste au service regtimer, non dupliqué). Un tenant **non déclaré**
+> ne voit aucun régime de profil présumé applicable. Vue portail `/compliance`
+> (régimes applicables mis en avant, échéances, liens EUR‑Lex). Table de dispatch
+> au lieu d'un switch (hook). **+3 e2e API** → **86 tests API** ; **+2 portail** →
+> **84 tests portail** ; OpenAPI + RLS verts ; `next build` OK. Capture actualisée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
