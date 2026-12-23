@@ -135,12 +135,16 @@ export interface TenantComplianceRow {
   overdue: number | null;
   due_soon: number | null;
   deadlines_available: boolean;
+  last_issued_at: string | null;
+  last_signed: boolean | null;
+  last_timestamped: boolean | null;
+  last_archived: boolean | null;
 }
 
 export interface PlatformComplianceOverview {
   generated_at: string;
   tenants: TenantComplianceRow[];
-  totals: { tenants: number; declared: number; overdue: number; due_soon: number };
+  totals: { tenants: number; declared: number; overdue: number; due_soon: number; issued: number; archived: number };
 }
 
 export interface UsageLineItem {

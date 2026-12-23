@@ -18,6 +18,10 @@ interface Row {
   applicable_regimes: number;
   overdue: number | null;
   deadlines_available: boolean;
+  last_issued_at: string | null;
+  last_signed: boolean | null;
+  last_timestamped: boolean | null;
+  last_archived: boolean | null;
 }
 
 describe('Tableau de bord conformité du parc (plateforme)', () => {
@@ -25,6 +29,7 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
   let oidc: OidcHarness;
 
   beforeAll(async () => {
+    process.env.COMPLIANCE_SIGNING_KEY = 'cle-de-sceau-de-test'; // OpenBao en prod
     oidc = await setupOidc();
     const admin = new Pool({
       host: process.env.PGHOST,
@@ -52,10 +57,12 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
 
   afterAll(async () => {
     await app?.close();
+    delete process.env.COMPLIANCE_SIGNING_KEY;
   });
 
   const srv = (): ReturnType<typeof request> => request(app.getHttpServer());
   const token = (roles: string[]): Promise<string> => oidc.sign({ sub: 'op', tenant: PLATFORM_TENANT, roles });
+  const adminOf = (tenant: string): Promise<string> => oidc.sign({ sub: `u-${tenant}`, tenant, roles: ['admin'] });
 
   it('agrège profil, régimes applicables et échéances par tenant', async () => {
     const res = await srv().get('/v1/platform/compliance').set('Authorization', `Bearer ${await token(['platform'])}`);
@@ -77,6 +84,30 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
     expect(res.body.totals.overdue).toBe(0);
   });
 
+  it('expose la posture d’archivage par tenant (jamais émis -> null ; après émission -> renseigné)', async () => {
+    // Avant toute émission : aucune posture.
+    const before = await srv().get('/v1/platform/compliance').set('Authorization', `Bearer ${await token(['platform'])}`);
+    const aBefore = (before.body.tenants as Row[]).find((r) => r.id === TENANT_A)!;
+    expect(aBefore.last_issued_at).toBeNull();
+    expect(aBefore.last_archived).toBeNull();
+    expect(before.body.totals.issued).toBe(0);
+    expect(before.body.totals.archived).toBe(0);
+
+    // A émet un relevé (admin du tenant A).
+    const issue = await srv().post('/v1/compliance/issue').set('Authorization', `Bearer ${await adminOf(TENANT_A)}`);
+    expect(issue.status).toBe(HttpStatus.CREATED);
+
+    // La vue plateforme reflète la dernière émission : scellée, non horodatée, non archivée.
+    const after = await srv().get('/v1/platform/compliance').set('Authorization', `Bearer ${await token(['platform'])}`);
+    const aAfter = (after.body.tenants as Row[]).find((r) => r.id === TENANT_A)!;
+    expect(typeof aAfter.last_issued_at).toBe('string');
+    expect(aAfter.last_signed).toBe(true); // clé de sceau posée
+    expect(aAfter.last_timestamped).toBe(false); // pas de TSA
+    expect(aAfter.last_archived).toBe(false); // pas de coffre S3
+    expect(after.body.totals.issued).toBe(1);
+    expect(after.body.totals.archived).toBe(0);
+  });
+
   it('réserve la vue au rôle plateforme (403 sinon)', async () => {
     const res = await srv().get('/v1/platform/compliance').set('Authorization', `Bearer ${await token(['admin'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
@@ -87,7 +118,9 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
     expect(res.status).toBe(HttpStatus.OK);
     expect(res.headers['content-type']).toContain('text/csv');
     const text = res.text as string;
-    expect(text.split('\r\n')[0]).toBe('id,slug,name,declared,applicable_regimes,overdue,due_soon,deadlines_available');
+    expect(text.split('\r\n')[0]).toBe(
+      'id,slug,name,declared,applicable_regimes,overdue,due_soon,deadlines_available,last_issued_at,last_signed,last_timestamped,last_archived',
+    );
     expect(text).toContain(TENANT_A); // le tenant déclaré figure dans l'export
   });
 });

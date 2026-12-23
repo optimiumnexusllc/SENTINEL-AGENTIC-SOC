@@ -616,6 +616,17 @@ contrôle déterministe.
 > → **125 tests API** (29 suites) ; RUNBOOK §8 ; validateur anti-rot OK. Capture
 > `verify.png`.
 
+> ✅ **Posture d'archivage au niveau plateforme (phase 5)** :
+> `GET /v1/platform/compliance` (+ `.csv`) agrège désormais, par tenant, l'état de
+> la **dernière émission** (`last_issued_at`, `last_signed`, `last_timestamped`,
+> `last_archived`) et deux totaux (`issued`, `archived`). Un opérateur repère d'un
+> coup d'œil les tenants dont le dernier relevé n'est **pas mis à l'abri** («
+> Non archivé », signalé en rouge dans la table du parc) ou **jamais émis**.
+> Dégradation **honnête** conservée : `null` si jamais émis, échéances toujours
+> dégradées par tenant si regtimer indisponible. **+1 test API** → **126 tests
+> API** (29 suites) ; portail 92 ; OpenAPI + CSV (4 colonnes) à jour. Capture
+> `parc.png` actualisée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

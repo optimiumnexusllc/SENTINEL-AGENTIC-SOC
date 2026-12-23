@@ -11,6 +11,19 @@ function rowClass(r: TenantComplianceRow): string {
   return '';
 }
 
+// Posture d'archivage de la dernière émission, en clair pour l'opérateur.
+function archiveLabel(r: TenantComplianceRow): string {
+  if (r.last_issued_at === null) return 'Jamais émis';
+  if (r.last_archived === true) return 'Archivé';
+  return 'Non archivé';
+}
+
+function archiveClass(r: TenantComplianceRow): string {
+  if (r.last_issued_at === null) return 'parc-due';
+  if (r.last_archived === true) return '';
+  return 'parc-overdue'; // émis mais pas mis à l'abri : à signaler
+}
+
 /** Vue plateforme : posture de conformité agrégée par tenant. */
 export function ParcComplianceTable({ data }: { data: PlatformComplianceOverview }): ReactElement {
   if (data.tenants.length === 0) {
@@ -21,7 +34,8 @@ export function ParcComplianceTable({ data }: { data: PlatformComplianceOverview
       <p>
         <strong>{data.totals.tenants}</strong> tenant(s) · <strong>{data.totals.declared}</strong> déclaré(s) ·{' '}
         <strong>{data.totals.overdue}</strong> échéance(s) en retard · <strong>{data.totals.due_soon}</strong> bientôt
-        due(s).
+        due(s) · <strong>{data.totals.archived}</strong>/<strong>{data.totals.issued}</strong> dernier(s) relevé(s)
+        archivé(s).
       </p>
       <table className="data-table">
         <caption>Posture de conformité du parc</caption>
@@ -32,6 +46,7 @@ export function ParcComplianceTable({ data }: { data: PlatformComplianceOverview
             <th scope="col">Régimes applicables</th>
             <th scope="col">En retard</th>
             <th scope="col">Bientôt dues</th>
+            <th scope="col">Archivage</th>
           </tr>
         </thead>
         <tbody>
@@ -42,6 +57,7 @@ export function ParcComplianceTable({ data }: { data: PlatformComplianceOverview
               <td>{r.applicable_regimes}</td>
               <td>{r.deadlines_available ? count(r.overdue) : 'n/d'}</td>
               <td>{r.deadlines_available ? count(r.due_soon) : 'n/d'}</td>
+              <td className={archiveClass(r)}>{archiveLabel(r)}</td>
             </tr>
           ))}
         </tbody>

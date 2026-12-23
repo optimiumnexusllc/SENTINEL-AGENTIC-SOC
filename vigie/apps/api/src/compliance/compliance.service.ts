@@ -133,6 +133,17 @@ export class ComplianceService {
     return ok;
   }
 
+  /** Dernière émission enregistrée pour le tenant, ou null si aucun relevé émis. */
+  lastIssuance(tenant: string): Promise<IssuanceReceipt | null> {
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const r = await c.query<IssuanceReceipt>(
+        `SELECT id::text, actor, digest, signed, timestamped, archived, at
+         FROM report_issuance ORDER BY at DESC LIMIT 1`,
+      );
+      return r.rows[0] ?? null;
+    });
+  }
+
   /** Historique des relevés émis pour le tenant (append-only, plus récents d'abord). */
   issuances(tenant: string): Promise<IssuanceReceipt[]> {
     return this.db.withTenantRead(tenant, async (c: PoolClient) => {

@@ -13,6 +13,10 @@ const COLUMNS = [
   'overdue',
   'due_soon',
   'deadlines_available',
+  'last_issued_at',
+  'last_signed',
+  'last_timestamped',
+  'last_archived',
 ] as const;
 
 const ROW_SEP = '\r\n';
@@ -30,7 +34,20 @@ function cell(value: string | number | boolean | null): string {
 }
 
 function rowOf(r: TenantComplianceRow): string {
-  return [r.id, r.slug, r.name, r.declared, r.applicable_regimes, r.overdue, r.due_soon, r.deadlines_available]
+  return [
+    r.id,
+    r.slug,
+    r.name,
+    r.declared,
+    r.applicable_regimes,
+    r.overdue,
+    r.due_soon,
+    r.deadlines_available,
+    r.last_issued_at,
+    r.last_signed,
+    r.last_timestamped,
+    r.last_archived,
+  ]
     .map(cell)
     .join(',');
 }

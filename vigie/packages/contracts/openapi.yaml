@@ -322,6 +322,8 @@ paths:
                       declared: { type: integer }
                       overdue:  { type: integer }
                       due_soon: { type: integer }
+                      issued:   { type: integer, description: tenants ayant émis ≥ 1 relevé }
+                      archived: { type: integer, description: tenants dont la dernière émission est archivée }
                   tenants:
                     type: array
                     items:
@@ -335,6 +337,10 @@ paths:
                         overdue:             { type: integer, nullable: true }
                         due_soon:            { type: integer, nullable: true }
                         deadlines_available: { type: boolean }
+                        last_issued_at:      { type: string, format: date-time, nullable: true, description: dernière émission (null si jamais émis) }
+                        last_signed:         { type: boolean, nullable: true }
+                        last_timestamped:    { type: boolean, nullable: true }
+                        last_archived:       { type: boolean, nullable: true, description: dernière émission poussée au coffre WORM }
         '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance.csv:
     get:
