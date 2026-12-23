@@ -700,6 +700,19 @@ contrôle déterministe.
 > portail** (calcul pur + composant accessible) → **100 tests portail** ; `next
 > build` OK. Capture `health.png`. Ferme la boucle côté expérience opérateur.
 
+> ✅ **Export probant scellé de la posture du parc (phase 5)** :
+> `GET /v1/platform/compliance/archival-snapshot` (rôle plateforme) produit un
+> **instantané daté et scellé** de l'état d'archivage : métriques agrégées
+> (`parc_archival_metrics`) + liste des tenants dont le dernier relevé n'est pas
+> archivé, **canonicalisés** (clés ordonnées, tenants triés → empreinte
+> reproductible) puis **scellés** (empreinte sha256 + HMAC, **mêmes primitives
+> que le relevé**, clé OpenBao). Empreinte et sceau aussi en en-têtes
+> (`X-Content-Digest`, `X-Compliance-Seal`). Dégradation honnête (sceau null sans
+> clé). Donne à un auditeur une **preuve datée infalsifiable** de la posture
+> d'archivage à un instant T. **+5 tests API** (canonicalisation déterministe,
+> sceau vérifiable, altération détectée, e2e scellé) → **146 tests API** (35
+> suites) ; OpenAPI à jour. Capture `snapshot.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

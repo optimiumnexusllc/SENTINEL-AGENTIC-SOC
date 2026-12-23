@@ -322,6 +322,52 @@ paths:
                   leadership_capable:  { type: boolean }
                   at:                  { type: string, format: date-time }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/archival-snapshot:
+    get:
+      summary: Instantané probant scellé de la posture d'archivage du parc (rôle plateforme)
+      description: >
+        Preuve datée de l'état d'archivage à un instant T : métriques agrégées du
+        parc + liste des tenants dont le dernier relevé n'est pas archivé, le tout
+        canonicalisé puis scellé (empreinte sha256 + HMAC, mêmes primitives que le
+        relevé). L'empreinte et le sceau sont aussi exposés en en-têtes
+        (X-Content-Digest, X-Compliance-Seal). Sceau null si aucune clé configurée.
+      responses:
+        '200':
+          description: Instantané scellé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  algorithm: { type: string }
+                  digest:    { type: string, description: empreinte sha256 (hex) du contenu canonique }
+                  seal:      { type: string, nullable: true, description: HMAC-sha256 (null si non scellé) }
+                  signed:    { type: boolean }
+                  snapshot:
+                    type: object
+                    properties:
+                      generated_at: { type: string, format: date-time }
+                      metrics:
+                        type: object
+                        properties:
+                          tenants:      { type: integer }
+                          issued:       { type: integer }
+                          archived:     { type: integer }
+                          unarchived:   { type: integer }
+                          never_issued: { type: integer }
+                          issuances:    { type: integer }
+                          last_at:      { type: string, format: date-time, nullable: true }
+                      unarchived_tenants:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:               { type: string, format: uuid }
+                            slug:             { type: string }
+                            last_issued_at:   { type: string, format: date-time, nullable: true }
+                            last_signed:      { type: boolean, nullable: true }
+                            last_timestamped: { type: boolean, nullable: true }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/issue-all:
     post:
       summary: Émission groupée sous leadership — ré-émet et archive les relevés non archivés (rôle plateforme)

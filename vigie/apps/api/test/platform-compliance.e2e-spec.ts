@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Pool } from 'pg';
@@ -156,6 +157,25 @@ describe('Tableau de bord conformité du parc (plateforme)', () => {
   it('réserve l’émission groupée au rôle plateforme (403 sinon)', async () => {
     const res = await srv().post('/v1/platform/compliance/issue-all').set('Authorization', `Bearer ${await token(['admin'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('produit un instantané probant scellé de la posture d’archivage', async () => {
+    // Après les tests précédents, des tenants ont émis sans archiver (pas de S3).
+    const res = await srv()
+      .get('/v1/platform/compliance/archival-snapshot')
+      .set('Authorization', `Bearer ${await token(['platform'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.signed).toBe(true); // COMPLIANCE_SIGNING_KEY posée en beforeAll
+    // Sceau = HMAC de l'empreinte, vérifiable par un auditeur avec la clé.
+    const expected = createHmac('sha256', 'cle-de-sceau-de-test').update(res.body.digest, 'utf8').digest('hex');
+    expect(res.body.seal).toBe(expected);
+    // Empreinte et sceau aussi en en-têtes (comme le relevé).
+    expect(res.headers['x-content-digest']).toBe(res.body.digest);
+    expect(res.headers['x-compliance-seal']).toBe(res.body.seal);
+    // La liste des non-archivés contient A (émis, non archivé) ; métriques cohérentes.
+    const ids = (res.body.snapshot.unarchived_tenants as Array<{ id: string }>).map((t) => t.id);
+    expect(ids).toContain(TENANT_A);
+    expect(res.body.snapshot.metrics.unarchived).toBeGreaterThanOrEqual(1);
   });
 
   it('exporte la posture du parc en CSV (rôle plateforme)', async () => {

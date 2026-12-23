@@ -3,6 +3,9 @@ import { ComplianceService } from '../compliance/compliance.service';
 import { ClusterService } from '../cluster/cluster.service';
 import { IncidentsService } from '../incidents/incidents.service';
 import { TenantsService } from '../tenants/tenants.service';
+import { DbService } from '../db/db.service';
+import { contentDigest, sealDigest } from '../compliance/seal';
+import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
   id: string;
@@ -36,6 +39,7 @@ export interface PlatformComplianceOverview {
 const MAX_TENANTS = 200; // borne le fan-out de la vue plateforme
 const ISSUE_ALL_LOCK = 'platform-compliance-issue-all'; // verrou de leadership
 const EMPTY_TOTALS = { candidates: 0, issued: 0, archived: 0, failed: 0 };
+const SNAPSHOT_SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // même clé de sceau (OpenBao)
 
 export interface TenantIssueResult {
   tenant: string;
@@ -69,7 +73,47 @@ export class PlatformService {
     private readonly compliance: ComplianceService,
     private readonly incidents: IncidentsService,
     private readonly cluster: ClusterService,
+    private readonly db: DbService,
   ) {}
+
+  /**
+   * Instantané PROBANT de la posture d'archivage du parc, à un instant T :
+   * métriques agrégées (via parc_archival_metrics) + liste des tenants dont le
+   * dernier relevé n'est pas archivé, le tout SCELLÉ (empreinte sha256 + HMAC,
+   * mêmes primitives que le relevé). Fournit à un auditeur une preuve datée et
+   * infalsifiable de l'état d'archivage. Dégrade honnêtement : sceau null si
+   * aucune clé configurée.
+   */
+  async archivalSnapshot(): Promise<{ snapshot: ArchivalSnapshot; algorithm: string; digest: string; seal: string | null; signed: boolean }> {
+    const m = await this.db.parcMetrics();
+    const all = (await this.tenants.list()).slice(0, MAX_TENANTS);
+    const assessed = await Promise.all(all.map((t) => this.archivalOf(t.id, t.slug)));
+    const unarchived = assessed.filter((t): t is UnarchivedTenant => t !== null);
+    const snapshot: ArchivalSnapshot = {
+      generated_at: new Date().toISOString(),
+      metrics: {
+        tenants: m.tenants,
+        issued: m.issued,
+        archived: m.archived,
+        unarchived: m.unarchived,
+        never_issued: m.neverIssued,
+        issuances: m.issuances,
+        last_at: m.lastAt === null ? null : m.lastAt.toISOString(),
+      },
+      unarchived_tenants: unarchived,
+    };
+    const canonical = canonicalSnapshot(snapshot);
+    const digest = contentDigest(canonical);
+    const seal = sealDigest(digest, process.env[SNAPSHOT_SIGNING_KEY_ENV]);
+    return { snapshot, algorithm: 'sha256 + hmac-sha256', digest, seal, signed: seal !== null };
+  }
+
+  // Renvoie la ligne tenant si son dernier relevé n'est PAS archivé, sinon null.
+  private async archivalOf(id: string, slug: string): Promise<UnarchivedTenant | null> {
+    const last = await this.compliance.lastIssuance(id);
+    if (last === null || last.archived) return null;
+    return { id, slug, last_issued_at: last.at, last_signed: last.signed, last_timestamped: last.timestamped };
+  }
 
   /**
    * ÉMISSION GROUPÉE sous LEADERSHIP : ré-émet (et archive) le relevé de chaque
