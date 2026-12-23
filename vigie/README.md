@@ -24,6 +24,13 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Conformité du parc — vue plateforme multi-tenant](docs/screenshots/parc.png)
 
+![Runbook d'exploitation — procédures reliées aux artefacts](docs/screenshots/runbook.png)
+
+> **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
+> supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
+> réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une
+> référence n'existe plus.
+
 > **Conformité citable** : la matrice de traçabilité
 > [`docs/COMPLIANCE-MATRIX.md`](docs/COMPLIANCE-MATRIX.md) relie chaque obligation
 > (CRA, NIS2, RGPD, DORA — textes cités depuis EUR‑Lex) à la preuve livrée et

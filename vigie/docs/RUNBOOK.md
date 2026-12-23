@@ -1,0 +1,98 @@
+# Vigie — Runbook d'exploitation
+
+Procédures d'exploitation reliées aux scripts et manifests **réellement livrés**.
+Chaque chemin et commande cité ici est vérifié par `docs/validate_runbook.py`
+(exécuté en CI) : ce runbook ne peut pas référencer un artefact inexistant.
+
+> Convention : les commandes sont données depuis la racine du dépôt. Les secrets
+> (identifiants DB, jetons) proviennent d'**OpenBao**, jamais du dépôt.
+
+## 1. Reprise après sinistre (bascule PostgreSQL)
+
+En production, **CloudNativePG** (`vigie/deploy/kustomize/base/db-cluster.yaml`,
+3 instances dont 1 standby **synchrone**) orchestre la bascule. La garantie
+RPO=0 se **rejoue** à la demande :
+
+```bash
+runuser -u postgres -- bash vigie/deploy/dr/dr-drill.sh
+```
+
+Le drill monte un primaire + un standby synchrone, provoque un sinistre, promeut
+le standby et vérifie qu'aucune transaction committée n'est perdue (sort en
+erreur sinon). Détail : `vigie/deploy/dr/README.md`.
+
+## 2. Vérifier l'intégrité de la chaîne d'approvisionnement
+
+Avant d'installer un binaire d'agent sur un hôte :
+
+```bash
+vigie/scripts/verify-binary.sh <binaire> <bundle.cosign> <SHA256SUMS>
+```
+
+Reconstruire les binaires de façon reproductible (mêmes octets) :
+
+```bash
+vigie/scripts/build-binaries.sh
+```
+
+En cluster, l'admission est **contraignante** (Kyverno) :
+`vigie/deploy/policy/kyverno/verify-images.yaml` (signature + provenance SLSA +
+SBOM) et `vigie/deploy/policy/kyverno/require-digest-pinned.yaml` (épinglage par
+digest). Contrôle structurel : `python3 -I vigie/deploy/policy/validate_policy.py`.
+
+## 3. Répondre à un incident (SOAR, 4-eyes)
+
+L'IA propose, le code vérifie : les actions à effet passent une garde
+déterministe (`vigie/apps/api/src/soar/soar.service.ts`). Un répondeur approuve
+ou rejette ; l'opération est **idempotente** (rejouer la même décision ne la
+réapplique pas, une décision contraire est un conflit) :
+
+```
+POST /v1/playbook-runs/{id}/actions/{actionId}/approve   # rôle responder
+POST /v1/playbook-runs/{id}/actions/{actionId}/reject    # rôle responder
+```
+
+## 4. Suivre les échéances réglementaires
+
+Échéances en cours (incidents ouverts, par urgence) et posture du parc :
+
+```
+GET /v1/incidents/deadlines        # tenant courant (admin/analyst)
+GET /v1/platform/compliance        # parc entier (rôle plateforme)
+```
+
+Ces échéances sont calculées par le service **regtimer**
+(`vigie/apps/regtimer`). S'il est indisponible, l'API renvoie 503 (échéances
+jamais masquées) et la vue plateforme dégrade par tenant.
+
+## 5. Purge du registre d'idempotence
+
+La rétention des reçus d'ingestion est automatique
+(`vigie/deploy/kustomize/base/ingest-retention-cronjob.yaml`, purge quotidienne).
+Purge manuelle (connexion de maintenance, rôle BYPASSRLS) :
+
+```sql
+SELECT purge_ingest_receipts(interval '30 days');
+```
+
+## 6. Migrer une installation Wazuh existante
+
+```bash
+vigie/packages/wazuh-migrate/bin/cli.ts   # vigie-wazuh-migrate (audit + migration)
+```
+
+Détail et options : `vigie/packages/wazuh-migrate/README.md`.
+
+## 7. Valider le déploiement avant application
+
+```bash
+python3 -I vigie/deploy/validate_manifests.py   # structure des manifests
+python3 -I vigie/deploy/validate_ha.py          # garanties HA
+python3 -I vigie/deploy/policy/validate_policy.py
+runuser -u postgres -- bash vigie/packages/db/run-rls-test.sh   # isolation RLS (6 contrôles)
+```
+
+---
+
+*Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
+`docs/validate_runbook.py` en intégration continue.*

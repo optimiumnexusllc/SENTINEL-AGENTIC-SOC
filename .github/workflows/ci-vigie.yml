@@ -95,6 +95,9 @@ jobs:
       - name: Politique d'admission — contrôle structurel
         run: python3 -I vigie/deploy/policy/validate_policy.py
 
+      - name: Runbook — anti-rot (chemins + endpoints existants)
+        run: python3 -I vigie/docs/validate_runbook.py
+
       - name: Politique d'admission — schéma CRD Kyverno
         run: |
           kubeconform -strict -summary \

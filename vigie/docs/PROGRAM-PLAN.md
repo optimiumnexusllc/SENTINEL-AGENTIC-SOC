@@ -502,6 +502,16 @@ contrôle déterministe.
 > **+2 portail** → **92 tests portail** ; OpenAPI à jour ; `next build` OK.
 > Capture `parc.png`.
 
+> ✅ **Runbook d'exploitation vérifié (phase 5)** : `docs/RUNBOOK.md` relie chaque
+> procédure (reprise DR via `dr-drill.sh`/CloudNativePG, vérification
+> supply‑chain `verify-binary.sh` + admission Kyverno, réponse SOAR 4‑eyes,
+> échéances `/v1/incidents/deadlines` et `/v1/platform/compliance`, purge
+> d'idempotence, migration Wazuh, validations avant déploiement) à un **script ou
+> endpoint réel**. Principe no‑dishonest‑docs appliqué à l'ops : le validateur
+> `docs/validate_runbook.py` **casse la CI** si un chemin ou un endpoint cité
+> n'existe plus (anti‑rot), branché au job `deploy-manifests`. Capture
+> `runbook.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
