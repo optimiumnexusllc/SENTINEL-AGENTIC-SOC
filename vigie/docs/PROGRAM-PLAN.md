@@ -557,6 +557,17 @@ contrôle déterministe.
 > nulls ; e2e content‑type + contenu) → **106 tests API** ; **portail 92** ;
 > OpenAPI à jour ; `next build` OK. Capture `parc.png` actualisée.
 
+> ✅ **Horodatage RFC 3161 du relevé (phase 5)** : `GET /v1/compliance/report.tsq`
+> renvoie une **requête d'horodatage standard** (TimeStampReq, DER) de l'empreinte
+> du relevé — encodeur ASN.1/DER **minimal écrit from scratch** (`tsa.ts`, sans
+> dépendance : SEQUENCE/INTEGER/OID/OCTET STRING/BOOLEAN, OID SHA‑256, nonce,
+> certReq). **Pas de fausse TSA** : Vigie produit les octets exacts à poster ;
+> l'échange avec l'Autorité d'Horodatage et la vérification du jeton `.tsr` sont
+> opérationnels (SUPPLY‑CHAIN). **Validé par OpenSSL** : `openssl ts -query -text`
+> affiche « Version 1 · sha256 · Nonce · Certificate required: yes » et
+> `openssl asn1parse` confirme le DER. **+4 tests API** → **110 tests API** ;
+> OpenAPI à jour. Capture `tsa.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

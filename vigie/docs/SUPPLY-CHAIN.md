@@ -119,3 +119,23 @@ curl -s -H "Authorization: Bearer <jeton>" https://<api>/v1/compliance/seal
 
 Comparer le `digest` renvoyé à l'empreinte imprimée dans le PDF archivé : s'ils
 diffèrent, le contenu réglementaire du tenant a changé depuis l'émission.
+
+### Horodatage RFC 3161 (date d'émission probante)
+
+Vigie produit la **requête d'horodatage** standard (RFC 3161) de l'empreinte du
+relevé ; l'échange avec une Autorité d'Horodatage (TSA) est opérationnel :
+
+```bash
+# 1) Obtenir la requête d'horodatage (DER) de l'empreinte courante :
+curl -s -H "Authorization: Bearer <jeton>" https://<api>/v1/compliance/report.tsq -o releve.tsq
+
+# 2) La soumettre à une TSA (ex. FreeTSA, ou la TSA interne) :
+curl -s -H "Content-Type: application/timestamp-query" --data-binary @releve.tsq <TSA_URL> -o releve.tsr
+
+# 3) Archiver releve.pdf + releve.tsr, puis vérifier la date :
+openssl ts -verify -in releve.tsr -queryfile releve.tsq -CAfile <tsa-ca.pem>
+```
+
+Le jeton `.tsr` prouve que l'empreinte du relevé existait à la date attestée par
+la TSA. La requête produite est conforme (vérifiée par `openssl ts -query -text`
+et `openssl asn1parse`).

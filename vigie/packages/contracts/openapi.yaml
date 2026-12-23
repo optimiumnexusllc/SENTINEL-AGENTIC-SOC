@@ -385,6 +385,20 @@ paths:
             application/pdf:
               schema: { type: string, format: binary }
         '403': { $ref: '#/components/responses/Problem' }
+  /compliance/report.tsq:
+    get:
+      summary: Requête d'horodatage RFC 3161 du relevé (DER ; rôle admin ou plateforme)
+      description: >
+        Octets à soumettre à une Autorité d'Horodatage (Content-Type
+        application/timestamp-query) pour dater l'empreinte du relevé. La réponse
+        (.tsr) est archivée avec le PDF et vérifiable par `openssl ts -verify`.
+      responses:
+        '200':
+          description: TimeStampReq (DER)
+          content:
+            application/timestamp-query:
+              schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/Problem' }
   /compliance/seal:
     get:
       summary: Sceau du relevé courant (empreinte + HMAC) pour vérification

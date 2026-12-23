@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { AdminService, type TenantProfile } from '../admin/admin.service';
 import { REGIMES, type Regime, type RegimeTrigger } from './regimes';
 import { buildPdf, type PdfBlock } from './pdf';
-import { buildSeal, type Seal } from './seal';
+import { buildSeal, contentDigest, canonicalContent, type Seal } from './seal';
+import { timestampQuery } from './tsa';
 
 const SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // clé de sceau (OpenBao en prod)
 
@@ -47,6 +48,12 @@ export class ComplianceService {
   /** Sceau du relevé courant (empreinte + HMAC), pour vérification par un auditeur. */
   async seal(tenant: string): Promise<Seal> {
     return buildSeal(await this.matrix(tenant), tenant, process.env[SIGNING_KEY_ENV]);
+  }
+
+  /** Requête d'horodatage RFC 3161 (DER) pour l'empreinte du relevé courant. */
+  async timestampQuery(tenant: string): Promise<Buffer> {
+    const digest = contentDigest(canonicalContent(await this.matrix(tenant), tenant));
+    return timestampQuery(digest);
   }
 
   /** Relevé de conformité du tenant en PDF scellé (données de la matrice). */

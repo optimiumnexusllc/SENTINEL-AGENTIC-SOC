@@ -123,4 +123,20 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
       });
     expect(pdfRes.headers['x-content-digest']).toBe(`sha256:${sealRes.body.digest}`);
   });
+
+  it('fournit une requête d’horodatage RFC 3161 (DER)', async () => {
+    const DER_SEQUENCE = 0x30;
+    const res = await srv()
+      .get('/v1/compliance/report.tsq')
+      .set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.headers['content-type']).toContain('application/timestamp-query');
+    expect((res.body as Buffer)[0]).toBe(DER_SEQUENCE); // DER : SEQUENCE
+  });
 });

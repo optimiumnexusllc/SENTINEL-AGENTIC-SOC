@@ -43,4 +43,13 @@ export class ComplianceController {
   seal(@Req() req: AuthedRequest): Promise<Seal> {
     return this.svc.seal(requireComplianceRead(req));
   }
+
+  // Requête d'horodatage RFC 3161 (DER) à soumettre à une TSA pour dater le relevé.
+  @Get('report.tsq')
+  @Header('Content-Type', 'application/timestamp-query')
+  @Header('Content-Disposition', 'attachment; filename="releve-conformite-vigie.tsq"')
+  async timestampQuery(@Req() req: AuthedRequest): Promise<StreamableFile> {
+    const tsq = await this.svc.timestampQuery(requireComplianceRead(req));
+    return new StreamableFile(tsq);
+  }
 }
