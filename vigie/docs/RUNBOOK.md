@@ -305,6 +305,28 @@ Au portail, le panneau *Intégrité de la piste d'audit* affiche ce verdict et p
 *Télécharger le rapport de posture (.md)* — un document autoportant (verdict,
 constats, état de la chaîne) à joindre à un dossier d'audit.
 
+## 15. Fraîcheur du renseignement (CTI)
+
+Le signal CTI (KEV / exploité / EPSS) pilote le score de priorité (§7). Un signal
+**périmé** (> 7 jours ; EPSS est réévalué quotidiennement, KEV fréquemment)
+dégrade la confiance dans la priorisation.
+
+Lire la fraîcheur d'une CVE :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$VIGIE_API/v1/cti/CVE-2026-1337" | jq '{present, stale, age_seconds, as_of}'
+```
+
+- `present=false` → aucun renseignement pour cette CVE (valeurs neutres) ;
+- `stale=true` → signal présent mais périmé : rafraîchir via `POST /cti`.
+
+Au recalcul des priorités, la réponse porte `stale_cti` : le nombre de priorités
+reposant sur un renseignement périmé. **Le score n'est pas modifié** (un KEV vrai
+le reste probablement) — l'écart est *signalé* (réponse, bandeau portail, journal
+d'audit), jamais appliqué en silence (CLAUDE.md §4/§5). Rafraîchir le CTI puis
+relancer `POST /vulnerabilities/recompute`.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

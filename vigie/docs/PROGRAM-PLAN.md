@@ -1004,6 +1004,20 @@ contrôle déterministe.
 > `LogIntegrity` (posture) → portail **118**. RLS **10/10**. COMPLIANCE-CHAIN §3/§5,
 > RUNBOOK §14. Capture `compliance-posture.png`.
 
+> ✅ **Gouvernance de fraîcheur du renseignement (CTI)** : le signal CTI
+> (KEV/exploité/EPSS) pilote le score de priorité (§7) ; un signal **périmé**
+> dégradait la décision sans que personne ne le voie. Désormais `GET /cti/{cve}`
+> expose `as_of` / `age_seconds` / `stale` (+ `present` pour distinguer absence et
+> péremption), seuil **7 j** (module pur `cti/cti-freshness.ts`). Le recalcul
+> `POST /vulnerabilities/recompute` remonte `stale_cti` (nb de priorités reposant
+> sur un renseignement périmé) — **sans modifier le score** (un KEV vrai le reste),
+> l'écart est signalé (réponse, bandeau portail *Vulnérabilités*, journal d'audit),
+> jamais appliqué en silence (CLAUDE.md §4/§5). Contrat OpenAPI à jour. Tests :
+> `cti-freshness.spec` **6** (frais/périmé/borne/absent/plancher/illisible) + e2e
+> (fraîcheur exposée, CVE inconnue, `stale_cti` sur signal antédaté) → API **197** ;
+> portail **118** (recompute `staleCti` + bandeau). RLS **10/10**. RUNBOOK §15.
+> Capture `cti-freshness.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

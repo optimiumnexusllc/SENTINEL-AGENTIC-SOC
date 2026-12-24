@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { DbService } from '../db/db.service';
 import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
+import { isCtiStale } from '../cti/cti-freshness';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -56,35 +57,51 @@ export class VulnerabilitiesController {
    */
   @Post('recompute')
   @HttpCode(HttpStatus.OK)
-  async recompute(@Req() req: AuthedRequest): Promise<{ recomputed: number; changed: number }> {
+  async recompute(
+    @Req() req: AuthedRequest,
+  ): Promise<{ recomputed: number; changed: number; stale_cti: number }> {
     if (!req.auth.roles.includes(RESPONDER_ROLE)) throw new ForbiddenException(`rôle '${RESPONDER_ROLE}' requis`);
     const tenant = req.auth.tenant;
+    // Horodatage figé pour tout le recompute : la péremption est déterministe
+    // (toutes les CVE évaluées contre le même instant).
+    const nowMs = Date.now();
     return this.db.withTenant(tenant, async (c) => {
       const rows = (await c.query<RescoreRow>(RESCORE_SELECT)).rows;
-      const totals = await rows.reduce<Promise<{ recomputed: number; changed: number }>>(async (prev, v) => {
-        const acc = await prev;
-        const cti = v.cve
-          ? (await c.query<{ kev: boolean; exploited: boolean; epss: string | null }>(
-              'SELECT kev, exploited, epss FROM cti_signal WHERE cve = $1',
-              [v.cve],
-            )).rows[0]
-          : undefined;
-        const { score, band } = priorityScore({
-          cvss: v.cvss != null ? Number(v.cvss) : null,
-          kev: cti?.kev ?? false,
-          exploited: cti?.exploited ?? false,
-          epss: cti?.epss != null ? Number(cti.epss) : null,
-          criticality: v.criticality ?? undefined,
-          exposure: v.exposure ?? undefined,
-          componentActive: v.active ?? undefined,
-        });
-        await c.query(
-          `UPDATE vulnerability SET score = $1, band = $2, kev = $3, epss = $4,
-             sla_due = now() + make_interval(days => $5) WHERE id = $6`,
-          [score, band, cti?.kev ?? false, cti?.epss != null ? Number(cti.epss) : null, SLA_DAYS[band], v.id],
-        );
-        return { recomputed: acc.recomputed + 1, changed: acc.changed + (band !== v.band ? 1 : 0) };
-      }, Promise.resolve({ recomputed: 0, changed: 0 }));
+      const totals = await rows.reduce<Promise<{ recomputed: number; changed: number; stale_cti: number }>>(
+        async (prev, v) => {
+          const acc = await prev;
+          const cti = v.cve
+            ? (await c.query<{ kev: boolean; exploited: boolean; epss: string | null; updated_at: Date }>(
+                'SELECT kev, exploited, epss, updated_at FROM cti_signal WHERE cve = $1',
+                [v.cve],
+              )).rows[0]
+            : undefined;
+          const { score, band } = priorityScore({
+            cvss: v.cvss != null ? Number(v.cvss) : null,
+            kev: cti?.kev ?? false,
+            exploited: cti?.exploited ?? false,
+            epss: cti?.epss != null ? Number(cti.epss) : null,
+            criticality: v.criticality ?? undefined,
+            exposure: v.exposure ?? undefined,
+            componentActive: v.active ?? undefined,
+          });
+          // Le score garde le signal (un KEV vrai le reste probablement) ; on
+          // COMPTE les priorités reposant sur un renseignement périmé pour le
+          // signaler honnêtement, sans altérer le score en silence.
+          const stale = cti !== undefined && isCtiStale(cti.updated_at.toISOString(), nowMs);
+          await c.query(
+            `UPDATE vulnerability SET score = $1, band = $2, kev = $3, epss = $4,
+               sla_due = now() + make_interval(days => $5) WHERE id = $6`,
+            [score, band, cti?.kev ?? false, cti?.epss != null ? Number(cti.epss) : null, SLA_DAYS[band], v.id],
+          );
+          return {
+            recomputed: acc.recomputed + 1,
+            changed: acc.changed + (band !== v.band ? 1 : 0),
+            stale_cti: acc.stale_cti + (stale ? 1 : 0),
+          };
+        },
+        Promise.resolve({ recomputed: 0, changed: 0, stale_cti: 0 }),
+      );
       await c.query(
         `INSERT INTO audit_log (tenant_id, actor, action, target, detail) VALUES ($1, $2, 'vuln_recompute', 'vulnerability', $3::jsonb)`,
         [tenant, req.auth.sub, JSON.stringify(totals)],

@@ -312,14 +312,23 @@ export class DbService implements OnModuleDestroy {
     );
   }
 
-  async getCti(cve: string): Promise<{ kev: boolean; exploited: boolean; epss: number | null } | null> {
-    const r = await this.writePool.query<{ kev: boolean; exploited: boolean; epss: string | null }>(
-      'SELECT kev, exploited, epss FROM cti_signal WHERE cve = $1',
-      [cve],
-    );
+  async getCti(
+    cve: string,
+  ): Promise<{ kev: boolean; exploited: boolean; epss: number | null; updated_at: string } | null> {
+    const r = await this.writePool.query<{
+      kev: boolean;
+      exploited: boolean;
+      epss: string | null;
+      updated_at: Date;
+    }>('SELECT kev, exploited, epss, updated_at FROM cti_signal WHERE cve = $1', [cve]);
     if (r.rows.length === 0) return null;
     const row = r.rows[0];
-    return { kev: row.kev, exploited: row.exploited, epss: row.epss === null ? null : Number(row.epss) };
+    return {
+      kev: row.kev,
+      exploited: row.exploited,
+      epss: row.epss === null ? null : Number(row.epss),
+      updated_at: row.updated_at.toISOString(),
+    };
   }
 
   /**

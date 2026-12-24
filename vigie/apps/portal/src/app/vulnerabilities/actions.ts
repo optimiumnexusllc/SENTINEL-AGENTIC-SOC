@@ -10,5 +10,9 @@ export async function recomputeAction(): Promise<void> {
   if (!token) redirect('/api/auth/signin?callbackUrl=/vulnerabilities');
   const res = await recomputeVulnerabilities(token);
   revalidatePath('/vulnerabilities');
-  redirect(res.ok ? `/vulnerabilities?recompute=ok&changed=${res.changed}` : `/vulnerabilities?recompute=${res.reason}`);
+  redirect(
+    res.ok
+      ? `/vulnerabilities?recompute=ok&changed=${res.changed}&stale=${res.staleCti}`
+      : `/vulnerabilities?recompute=${res.reason}`,
+  );
 }

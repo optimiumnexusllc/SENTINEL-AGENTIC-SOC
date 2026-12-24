@@ -80,7 +80,7 @@ export async function listVulnerabilities(token: string, band?: Band): Promise<V
 }
 
 export type RecomputeResult =
-  | { ok: true; recomputed: number; changed: number }
+  | { ok: true; recomputed: number; changed: number; staleCti: number }
   | { ok: false; reason: MutationReason };
 
 export async function recomputeVulnerabilities(token: string): Promise<RecomputeResult> {
@@ -90,8 +90,8 @@ export async function recomputeVulnerabilities(token: string): Promise<Recompute
     cache: 'no-store',
   });
   if (res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX) {
-    const body = (await res.json()) as { recomputed: number; changed: number };
-    return { ok: true, recomputed: body.recomputed, changed: body.changed };
+    const body = (await res.json()) as { recomputed: number; changed: number; stale_cti: number };
+    return { ok: true, recomputed: body.recomputed, changed: body.changed, staleCti: body.stale_cti };
   }
   return { ok: false, reason: reasonForStatus(res.status) };
 }

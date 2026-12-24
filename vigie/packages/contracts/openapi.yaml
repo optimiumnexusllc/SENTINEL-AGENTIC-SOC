@@ -219,6 +219,7 @@ paths:
                 properties:
                   recomputed: { type: integer }
                   changed:    { type: integer, description: nb de vulnérabilités ayant changé de bande }
+                  stale_cti:  { type: integer, description: nb de priorités reposant sur un renseignement CTI périmé (> 7 j) — le score n'est pas modifié, l'écart est signalé }
         '403': { $ref: '#/components/responses/Problem' }
   /cti:
     post:
@@ -241,10 +242,29 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
   /cti/{cve}:
     get:
-      summary: Lire le signal CTI d'une CVE
+      summary: Lire le signal CTI d'une CVE (avec sa fraîcheur)
+      description: >
+        Renvoie le signal (KEV / exploité / EPSS) enrichi de sa fraîcheur.
+        present=false si aucun renseignement n'existe pour cette CVE (valeurs
+        neutres). stale=true si le signal est présent mais périmé (âge > 7 j) :
+        à rafraîchir avant de s'y fier pour une décision. Un signal absent n'est
+        pas « périmé » (stale=false, age_seconds=null).
       parameters: [ { name: cve, in: path, required: true, schema: { type: string } } ]
       responses:
-        '200': { description: OK }
+        '200':
+          description: Signal CTI et fraîcheur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kev:         { type: boolean }
+                  exploited:   { type: boolean }
+                  epss:        { type: number, nullable: true }
+                  present:     { type: boolean, description: un renseignement existe pour cette CVE }
+                  as_of:       { type: string, format: date-time, nullable: true }
+                  age_seconds: { type: integer, nullable: true }
+                  stale:       { type: boolean, description: présent mais périmé (âge > seuil de 7 j) }
   /incidents:
     get:
       summary: Lister les incidents du tenant

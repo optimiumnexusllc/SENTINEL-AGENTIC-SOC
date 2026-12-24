@@ -97,4 +97,43 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     expect(rec.status).toBe(HttpStatus.OK);
     expect(rec.body.recomputed).toBe(0);
   });
+
+  it('expose la fraîcheur du signal : présent et frais après écriture', async () => {
+    await srv().post('/v1/cti').set('Authorization', `Bearer ${await token(TENANT_A, ['cti'])}`).send({ cve: CVE, kev: true });
+    const res = await srv().get(`/v1/cti/${CVE}`).set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.present).toBe(true);
+    expect(res.body.kev).toBe(true);
+    expect(res.body.stale).toBe(false);
+    expect(typeof res.body.age_seconds).toBe('number');
+    expect(res.body.as_of).not.toBeNull();
+  });
+
+  it('CVE sans renseignement : present=false, non périmé, âge null', async () => {
+    const res = await srv().get('/v1/cti/CVE-2026-INCONNU').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.present).toBe(false);
+    expect(res.body.stale).toBe(false);
+    expect(res.body.age_seconds).toBeNull();
+    expect(res.body.as_of).toBeNull();
+  });
+
+  it('recompute signale les priorités reposant sur un renseignement périmé (stale_cti)', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    // Antidate le signal de 30 jours -> au-delà du seuil de 7 j.
+    await admin.query(`UPDATE cti_signal SET updated_at = now() - interval '30 days' WHERE cve = $1`, [CVE]);
+    await admin.end();
+
+    const rec = await srv().post('/v1/vulnerabilities/recompute').set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(rec.status).toBe(HttpStatus.OK);
+    expect(rec.body.stale_cti).toBeGreaterThanOrEqual(1);
+    // Le signal périmé ne casse pas le score : KEV+Internet reste P1.
+    expect(await bandOf()).toBe('P1');
+  });
 });

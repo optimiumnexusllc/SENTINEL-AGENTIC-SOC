@@ -35,12 +35,22 @@ export default async function VulnerabilitiesPage({
   }
   const sp = await searchParams;
   const msg = typeof sp.recompute === 'string' ? RECOMPUTE_MSG[sp.recompute] : undefined;
+  const staleCount = typeof sp.stale === 'string' ? Number.parseInt(sp.stale, 10) : 0;
+  const staleWarning =
+    sp.recompute === 'ok' && Number.isFinite(staleCount) && staleCount > 0
+      ? `${staleCount} priorité(s) reposent sur un renseignement CTI périmé (> 7 j) — à rafraîchir.`
+      : undefined;
   const canRecompute = session.roles?.includes(RESPONDER) ?? false;
   const items = await listVulnerabilities(token);
   return (
     <section>
       <h1>Vulnérabilités</h1>
       {msg && <p role="status">{msg}</p>}
+      {staleWarning && (
+        <p role="status" className="banner banner-warn">
+          {staleWarning}
+        </p>
+      )}
       {canRecompute && (
         <form action={recomputeAction} className="stack">
           <button type="submit">Recalculer les priorités (CTI courant)</button>

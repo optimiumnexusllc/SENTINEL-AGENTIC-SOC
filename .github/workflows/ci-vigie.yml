@@ -161,6 +161,29 @@ jobs:
           print('posture OK — verdict', enum)
           PY
 
+      - name: Contrat CTI — fraîcheur exposée + stale_cti (smoke)
+        run: |
+          python3 - <<'PY'
+          import yaml
+          d = yaml.safe_load(open('vigie/packages/contracts/openapi.yaml'))
+          cti = d['paths']['/cti/{cve}']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          need = {'kev', 'exploited', 'epss', 'present', 'as_of', 'age_seconds', 'stale'}
+          assert need <= set(cti), f'champs CTI manquants: {need - set(cti)}'
+          rec = d['paths']['/vulnerabilities/recompute']['post']['responses']['200']['content']['application/json']['schema']['properties']
+          assert 'stale_cti' in rec, 'recompute.stale_cti absent'
+          print('CTI OK — fraîcheur + stale_cti au contrat')
+          PY
+
+      - name: README Vigie — captures de galerie présentes (anti-rot)
+        run: |
+          doc=vigie/README.md
+          miss=0
+          for img in $(grep -oE 'docs/screenshots/[A-Za-z0-9._-]+\.png' "$doc" | sort -u); do
+            test -f "vigie/$img" || { echo "capture manquante: $img"; miss=1; }
+          done
+          [ "$miss" = 0 ] && echo "toutes les captures de galerie existent"
+          exit "$miss"
+
       - name: Doc chaîne probante — captures référencées présentes (anti-rot)
         run: |
           doc=vigie/docs/COMPLIANCE-CHAIN.md

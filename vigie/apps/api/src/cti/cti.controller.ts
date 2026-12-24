@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { CtiService, type CtiSignal } from './cti.service';
+import { CtiService, type CtiSignalView } from './cti.service';
 
 type AuthedRequest = Request & { auth: AuthContext };
 const CTI_ROLE = 'cti';
@@ -38,7 +38,7 @@ export class CtiController {
   }
 
   @Get(':cve')
-  async get(@Param('cve') cve: string): Promise<CtiSignal> {
-    return (await this.svc.get(cve)) ?? { kev: false, exploited: false, epss: null };
+  get(@Param('cve') cve: string): Promise<CtiSignalView> {
+    return this.svc.get(cve);
   }
 }
