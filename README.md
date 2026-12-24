@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.0-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.3-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -109,6 +109,9 @@ git clone https://github.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC.git
 cd SENTINEL-AGENTIC-SOC
 sudo ./bootstrap.sh
 ```
+> `bootstrap.sh` est livré exécutable. Si votre support l'a dépouillé du bit
+> d'exécution (certains partages réseau, extractions ZIP), lancez
+> `sudo bash ./bootstrap.sh`.
 
 ### Option B — avec configuration personnalisée
 ```bash
@@ -123,6 +126,8 @@ curl -fsSL https://raw.githubusercontent.com/optimiumnexusllc/SENTINEL-AGENTIC-S
 ```
 
 L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où elle s'est arrêtée. Durée typique : 15–30 min (selon le réseau et le tirage du modèle IA).
+
+![Installation de bout en bout — healthcheck tout vert](docs/screenshots/install-success.png)
 
 > Procédure détaillée, phases et déploiement ciblé (`--only`, `--dry-run`) : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
@@ -248,7 +253,8 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 
 ![Correctif reverse_proxy — démarrage robuste du frontal nginx](docs/screenshots/reverse-proxy-fix.png)
 - **Édition Scale** — 15 tests du bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités).
-- **Cohérence de version** — `VERSION` aligné sur l'installateur.
+- **Cohérence de version** — `VERSION`, la version de l'installateur **et le badge du README** sont alignés (garde CI anti-dérive).
+- **Installateur prêt à l'emploi** — `bootstrap.sh` et les installateurs sont versionnés **exécutables** (une garde CI vérifie le bit `+x`), donc `sudo ./bootstrap.sh` fonctionne dès le `git clone`.
 
 Côté exécution, la plateforme applique le moindre privilège (services dédiés, actions privilégiées désactivées par défaut, secrets hors dépôt) et fournit `sudo sentinel-soc healthcheck` pour un contrôle de santé complet, test IA et isolation multi-tenant inclus.
 

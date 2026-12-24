@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.2"
+readonly SENTINEL_VERSION="4.38.3"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -421,7 +421,10 @@ phase_preflight() {
     retry 3 5 curl -fsSI --max-time 20 https://ollama.com/install.sh >/dev/null || die "ollama.com injoignable"
   fi
   if is_true "$VULN_TRIVY" && ! is_true "$TRIVY_OFFLINE" && ! have trivy; then
-    retry 3 5 curl -fsSI --max-time 20 https://get.trivy.dev >/dev/null ||
+    # GET (et non HEAD -I) : get.trivy.dev sert un script d'installation et repond
+    # 400 a une requete HEAD — un HEAD faisait echouer la sonde a tort (bruit
+    # "curl: (22) error 400" x3 a chaque run). On jette le corps avec -o /dev/null.
+    retry 3 5 curl -fsS -o /dev/null --max-time 20 https://get.trivy.dev ||
       warn "get.trivy.dev injoignable — l'installation de Trivy tentera le depot apt (aquasecurity)"
   fi
   # Controle "machine vierge" : on ne le fait QUE si Wazuh n'est pas deja installe
@@ -1333,7 +1336,7 @@ phase_reverse_proxy() {
 
   # dashboard → loopback only
   backup_original "$OSD_CONF"
-  _yml_strip "$OSD_CONF" '^server\.(host|port):'
+  _yml_strip "$OSD_CONF" '^server[.](host|port):'
   cat >>"$OSD_CONF" <<EOF
 # >>> SENTINEL-NETWORK (gere par sentinel-soc, ne pas editer)
 server.host: "127.0.0.1"
@@ -1499,7 +1502,7 @@ phase_rebrand_dashboard() {
   # par IP ou par FQDN (une URL absolue vers le FQDN casse l'affichage en acces par IP).
   local base="/sentinel-assets" pub="$BRAND_DIR/public"
   backup_original "$OSD_CONF"
-  _yml_strip "$OSD_CONF" '^(opensearchDashboards\.branding|opensearch_security\.ui\.basicauth\.login|"?uiSettings\.overrides\.theme:darkMode"?)[.:]'
+  _yml_strip "$OSD_CONF" '^(opensearchDashboards[.]branding|opensearch_security[.]ui[.]basicauth[.]login|"?uiSettings[.]overrides[.]theme:darkMode"?)[.:]'
   cat >>"$OSD_CONF" <<EOF
 # >>> SENTINEL-BRANDING (gere par sentinel-soc, ne pas editer)
 opensearchDashboards.branding:
@@ -1552,7 +1555,7 @@ EOF
   local wyml="$OSD_HOME/data/wazuh/config/wazuh.yml"
   if [[ -f "$wyml" ]]; then
     backup_original "$wyml"
-    _yml_strip "$wyml" '^customization\.'
+    _yml_strip "$wyml" '^customization[.]'
     cat >>"$wyml" <<EOF
 # >>> SENTINEL-BRANDING
 customization.enabled: true
@@ -17512,7 +17515,7 @@ EOF
 cmd_restore_branding() {
   local t; t=$(cat "$STATE_DIR/last-deep-rebrand" 2>/dev/null || true)
   [[ -n "$t" && -f "$t" ]] && { tar -xzPf "$t"; info "assets/bundles restaures depuis $t"; }
-  [[ -f "$SENTINEL_BACKUP/originals$OSD_CONF" ]] && { _yml_strip "$OSD_CONF" '^opensearchDashboards\.branding[.:]'; info "bloc branding retire de $OSD_CONF"; }
+  [[ -f "$SENTINEL_BACKUP/originals$OSD_CONF" ]] && { _yml_strip "$OSD_CONF" '^opensearchDashboards[.]branding[.:]'; info "bloc branding retire de $OSD_CONF"; }
   _restore_os_branding
   rm -f "$STATE_DIR"/{brand_assets,rebrand_dashboard,rebrand_deep,rebrand_os}.done
   systemctl restart wazuh-dashboard; ok "branding d'origine restaure (le frontal nginx reste actif)"

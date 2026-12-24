@@ -93,5 +93,15 @@ jobs:
         run: |
           v_inst=$(grep -m1 'readonly SENTINEL_VERSION=' install/sentinel-agentic-soc-install.sh | sed -E 's/.*"([0-9.]+)".*/\1/')
           v_file=$(cat VERSION)
-          echo "installer=$v_inst VERSION=$v_file"
+          v_badge=$(grep -m1 -oE 'badge/version-[0-9.]+' README.md | sed -E 's/.*version-//')
+          echo "installer=$v_inst VERSION=$v_file badge=$v_badge"
           [ "$v_inst" = "$v_file" ] || { echo "VERSION ($v_file) != installateur ($v_inst)"; exit 1; }
+          [ "$v_badge" = "$v_file" ] || { echo "badge README ($v_badge) != VERSION ($v_file)"; exit 1; }
+
+      - name: Scripts exécutables (bootstrap + installateurs)
+        run: |
+          for s in bootstrap.sh install/sentinel-agentic-soc-install.sh scale/install-scale.sh content/install-content.sh; do
+            m=$(git ls-files -s "$s" | awk '{print $1}')
+            echo "$s mode=$m"
+            [ "$m" = "100755" ] || { echo "$s n'est pas exécutable (mode $m) — 'sudo ./$s' échouerait : git update-index --chmod=+x $s"; exit 1; }
+          done
