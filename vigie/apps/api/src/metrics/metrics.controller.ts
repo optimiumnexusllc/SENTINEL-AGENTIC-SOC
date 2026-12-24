@@ -18,6 +18,7 @@ export class MetricsController {
   @Get('metrics')
   @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
   async metrics(): Promise<string> {
-    return renderParcMetrics(await this.db.parcMetrics());
+    const [parc, lastAnchor] = await Promise.all([this.db.parcMetrics(), this.db.lastAnchorSuccess()]);
+    return renderParcMetrics(parc, lastAnchor);
   }
 }

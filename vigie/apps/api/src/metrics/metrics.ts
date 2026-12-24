@@ -30,15 +30,28 @@ function renderMetric(m: Metric): string {
   return `# HELP ${m.name} ${m.help}\n# TYPE ${m.name} gauge\n${m.name} ${m.value}`;
 }
 
-/** Document d'exposition Prometheus pour la posture d'archivage du parc. */
-export function renderParcMetrics(m: ParcMetrics): string {
+function timestampBlock(name: string, help: string, at: Date | null): string {
+  const seconds = at === null ? 0 : Math.floor(at.getTime() / MS_PER_SECOND);
+  return [`# HELP ${name} ${help}`, `# TYPE ${name} gauge`, `${name} ${seconds}`].join('\n');
+}
+
+/**
+ * Document d'exposition Prometheus pour la posture d'archivage du parc.
+ * `lastAnchorAt` : date du dernier ancrage RÉUSSI de la tête (0 si aucun) — une
+ * alerte se déclenche si elle devient trop ancienne (CronJob d'ancrage arrêté
+ * silencieusement : la garantie anti-réécriture se périme sans échouer).
+ */
+export function renderParcMetrics(m: ParcMetrics, lastAnchorAt: Date | null = null): string {
   const blocks = metricsOf(m).map(renderMetric);
-  // Horodatage de la dernière émission (0 si aucune) : alerte si trop ancien.
-  const lastSeconds = m.lastAt === null ? 0 : Math.floor(m.lastAt.getTime() / MS_PER_SECOND);
-  const lastBlock = [
-    '# HELP vigie_report_issuance_last_timestamp_seconds Horodatage Unix de la dernière émission (0 si aucune)',
-    '# TYPE vigie_report_issuance_last_timestamp_seconds gauge',
-    `vigie_report_issuance_last_timestamp_seconds ${lastSeconds}`,
-  ].join('\n');
-  return `${[...blocks, lastBlock].join('\n')}\n`;
+  const lastBlock = timestampBlock(
+    'vigie_report_issuance_last_timestamp_seconds',
+    'Horodatage Unix de la dernière émission (0 si aucune)',
+    m.lastAt,
+  );
+  const anchorBlock = timestampBlock(
+    'vigie_anchor_last_success_timestamp_seconds',
+    'Horodatage Unix du dernier ancrage réussi de la tête (0 si aucun)',
+    lastAnchorAt,
+  );
+  return `${[...blocks, lastBlock, anchorBlock].join('\n')}\n`;
 }

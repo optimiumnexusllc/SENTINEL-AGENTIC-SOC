@@ -201,6 +201,14 @@ export class DbService implements OnModuleDestroy {
     return r.rows[0];
   }
 
+  /** Horodatage du dernier ancrage RÉUSSI (archived=true), ou null si aucun. */
+  async lastAnchorSuccess(): Promise<Date | null> {
+    const r = await this.writePool.query<{ at: Date | null }>(
+      'SELECT max(at) AS at FROM anchor_log WHERE archived = true',
+    );
+    return r.rows[0]?.at ?? null;
+  }
+
   /** Historique des ancrages (plus récents d'abord). */
   async anchorHistory(limit: number): Promise<AnchorLogRow[]> {
     const r = await this.writePool.query<AnchorLogRow>(

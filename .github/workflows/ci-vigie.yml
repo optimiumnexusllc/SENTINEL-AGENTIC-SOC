@@ -155,6 +155,7 @@ jobs:
             grep -q "VigieRegistreRompu" /tmp/vigie-$ov.yaml || { echo "alerte d'intégrité absente du rendu $ov"; exit 1; }
             grep -q "vigie-anchor" /tmp/vigie-$ov.yaml || { echo "CronJob d'ancrage absent du rendu $ov"; exit 1; }
             grep -q "VigieAncrageEchoue" /tmp/vigie-$ov.yaml || { echo "alerte d'ancrage absente du rendu $ov"; exit 1; }
+            grep -q "VigieAncrageObsolete" /tmp/vigie-$ov.yaml || { echo "alerte d'obsolescence d'ancrage absente du rendu $ov"; exit 1; }
           done
           echo "sonde + ancrage + alertes présents dans les trois topologies"
 

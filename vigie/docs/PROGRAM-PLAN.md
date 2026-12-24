@@ -901,6 +901,18 @@ contrôle déterministe.
 > après ancrage, `/anchors` renvoie l'événement) ; portail **113** (getter +
 > affichage). Capture `anchor-log.png`. Complète bouton + CronJob + sonde + verify-anchor.
 
+> ✅ **Fraîcheur d'ancrage — métrique + alerte d'obsolescence (API + déploiement)** :
+> un CronJob d'ancrage **arrêté silencieusement** (sans Job en échec) périmerait la
+> garantie sans rien signaler. `/metrics` expose désormais
+> `vigie_anchor_last_success_timestamp_seconds` (= `max(at) WHERE archived`, via
+> `db.lastAnchorSuccess()`), et la `PrometheusRule` **`VigieAncrageObsolete`** alerte
+> si aucun ancrage réussi depuis **> 48 h** (et qu'il y en a déjà eu un). Complète
+> `VigieAncrageEchoue` (Job en échec) : l'échec **et** l'obsolescence silencieuse
+> sont couverts. `renderParcMetrics` reste rétro-compatible (2ᵉ param optionnel).
+> Tests : **+2** API (horodatage d'ancrage, 0 par défaut) → **178** ; overlays **28**
+> ressources kubeconform-valides ; smoke CI (alerte dans les 3 topologies). Capture
+> `anchor-freshness.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

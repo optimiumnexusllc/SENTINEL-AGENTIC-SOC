@@ -81,3 +81,21 @@ spec:
               archivée dans le coffre WORM (jeton/API en échec, ou coffre non
               configuré). Vérifier le Secret vigie-issueall-client, la configuration
               du coffre (ARCHIVE_*) et le dernier Job (kubectl logs).
+        - alert: VigieAncrageObsolete
+          # Aucun ancrage REUSSI depuis > 48 h alors qu'il y en a deja eu un : le
+          # CronJob d'ancrage s'est peut-etre arrete SILENCIEUSEMENT (sans Job en
+          # echec). Sans ancrage recent, une reecriture du journal redevient
+          # indetectable -> la garantie se perime. expose par /metrics.
+          expr: >
+            (time() - vigie_anchor_last_success_timestamp_seconds > 172800)
+            and (vigie_anchor_last_success_timestamp_seconds > 0)
+          for: 1h
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "L'ancrage de la tête du registre est obsolète (> 48 h)"
+            description: >
+              Aucun ancrage réussi depuis plus de 48 h. Vérifier le CronJob
+              vigie-anchor (dernier Job, planification) et la connectivité au coffre.
+              L'historique est consultable via /v1/platform/compliance/export-log/anchors.

@@ -38,4 +38,16 @@ describe('Rendu Prometheus de la posture d’archivage', () => {
     const out = renderParcMetrics({ ...SAMPLE, issuances: 0, lastAt: null });
     expect(out).toContain('vigie_report_issuance_last_timestamp_seconds 0');
   });
+
+  it('expose l’horodatage du dernier ancrage réussi', () => {
+    const anchorAt = new Date(LAST_ISO);
+    const out = renderParcMetrics(SAMPLE, anchorAt);
+    expect(out).toContain('# TYPE vigie_anchor_last_success_timestamp_seconds gauge');
+    expect(out).toContain(`vigie_anchor_last_success_timestamp_seconds ${EXPECTED_LAST_SECONDS}`);
+  });
+
+  it('rend 0 pour l’ancrage quand aucun ancrage réussi (défaut rétro-compatible)', () => {
+    const out = renderParcMetrics(SAMPLE);
+    expect(out).toContain('vigie_anchor_last_success_timestamp_seconds 0');
+  });
 });
