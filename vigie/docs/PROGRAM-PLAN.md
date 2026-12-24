@@ -1018,6 +1018,18 @@ contrôle déterministe.
 > portail **118** (recompute `staleCti` + bandeau). RLS **10/10**. RUNBOOK §15.
 > Capture `cti-freshness.png`.
 
+> ✅ **Posture de fraîcheur CTI du parc (métrique + alerte)** : la fraîcheur CTI,
+> jusque-là lisible par CVE, devient un **front de supervision** du parc entier.
+> `/metrics` expose `vigie_cti_signals_total` et `vigie_cti_signals_stale` (comptes
+> agrégés via `count(*) FILTER` sur `cti_signal` global — aucune CVE, aucun tenant),
+> seuil unique partagé avec l'API (`CTI_STALE_THRESHOLD_SECONDS`). Alerte Prometheus
+> `VigieRenseignementPerime` (groupe `vigie-cti`, `expr: vigie_cti_signals_stale > 0`,
+> `for: 6h`) — même patron que `VigieAncrageObsolete` : une garantie qui se périmait
+> en silence devient supervisée. Tests : `metrics.spec` (gauges CTI + rétro-compat)
+> + e2e (`/metrics` reflète 1 périmé sur 2) → API **200** ; overlays prod + HA
+> rendus et validés `kubeconform` (28 ressources, alerte incluse). RLS **10/10**.
+> RUNBOOK §15. Capture `cti-posture.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

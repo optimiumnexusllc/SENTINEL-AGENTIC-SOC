@@ -99,3 +99,22 @@ spec:
               Aucun ancrage réussi depuis plus de 48 h. Vérifier le CronJob
               vigie-anchor (dernier Job, planification) et la connectivité au coffre.
               L'historique est consultable via /v1/platform/compliance/export-log/anchors.
+    - name: vigie-cti
+      rules:
+        - alert: VigieRenseignementPerime
+          # Le signal CTI (KEV/exploite/EPSS) pilote le score de priorite (§7).
+          # Un signal perime (> 7 j) degrade la confiance dans la priorisation
+          # sans rien casser : expose par /metrics (compte agrege, sans CVE).
+          expr: vigie_cti_signals_stale > 0
+          for: 6h
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "Des signaux CTI sont périmés"
+            description: >
+              {{ $value }} signal(aux) CTI n'ont pas été rafraîchis depuis plus de
+              7 jours. Les priorités qui en dépendent reposent sur un renseignement
+              vieilli (le score n'est pas faussé, la confiance baisse). Rafraîchir
+              le flux CTI (POST /v1/cti) puis relancer /v1/vulnerabilities/recompute.
+              La fraîcheur par CVE est lisible via /v1/cti/{cve}.

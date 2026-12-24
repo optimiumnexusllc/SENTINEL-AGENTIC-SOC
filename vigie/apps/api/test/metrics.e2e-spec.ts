@@ -62,4 +62,26 @@ describe('Endpoint Prometheus /metrics (posture d’archivage du parc)', () => {
     // Horodatage renseigné (non nul) après émission.
     expect(after.text).not.toContain('vigie_report_issuance_last_timestamp_seconds 0');
   });
+
+  it('expose la posture de fraîcheur CTI (total + périmés) au format Prometheus', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query('DELETE FROM cti_signal');
+    // Un signal frais et un signal antédaté de 30 j (> seuil de 7 j).
+    await admin.query(`INSERT INTO cti_signal (cve, kev) VALUES ('CVE-2026-FRESH', true)`);
+    await admin.query(`INSERT INTO cti_signal (cve, kev) VALUES ('CVE-2025-OLD', true)`);
+    await admin.query(`UPDATE cti_signal SET updated_at = now() - interval '30 days' WHERE cve = 'CVE-2025-OLD'`);
+    await admin.end();
+
+    const res = await srv().get('/metrics');
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.text).toContain('# TYPE vigie_cti_signals_stale gauge');
+    expect(res.text).toContain('vigie_cti_signals_total 2');
+    expect(res.text).toContain('vigie_cti_signals_stale 1');
+  });
 });

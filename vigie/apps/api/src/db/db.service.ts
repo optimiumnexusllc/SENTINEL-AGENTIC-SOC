@@ -85,6 +85,11 @@ export interface ParcMetrics {
   lastAt: Date | null; // date de la dernière émission (archivage figé si trop ancienne)
 }
 
+export interface CtiMetrics {
+  total: number; // signaux CTI enregistrés (global, inter-tenant)
+  stale: number; // signaux périmés (updated_at au-delà du seuil) — signal d'alerte
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -142,6 +147,22 @@ export class DbService implements OnModuleDestroy {
       issuances: Number(row.issuances),
       lastAt: row.last_at,
     };
+  }
+
+  /**
+   * Posture de fraîcheur du renseignement (CTI), AGRÉGÉE sur toute la table
+   * globale `cti_signal` (aucune donnée tenant). `thresholdSeconds` : au-delà,
+   * un signal est compté comme périmé. Alimente /metrics (gauges + alerte).
+   */
+  async ctiFreshnessSummary(thresholdSeconds: number): Promise<CtiMetrics> {
+    const r = await this.writePool.query<{ total: string; stale: string }>(
+      `SELECT count(*)::text AS total,
+              count(*) FILTER (WHERE updated_at < now() - make_interval(secs => $1))::text AS stale
+         FROM cti_signal`,
+      [thresholdSeconds],
+    );
+    const row = r.rows[0];
+    return { total: Number(row.total), stale: Number(row.stale) };
   }
 
   /**

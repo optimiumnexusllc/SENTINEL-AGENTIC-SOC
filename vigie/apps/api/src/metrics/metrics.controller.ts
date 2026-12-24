@@ -2,6 +2,7 @@ import { Controller, Get, Header } from '@nestjs/common';
 import { Public } from '../auth/public.decorator';
 import { DbService } from '../db/db.service';
 import { renderParcMetrics } from './metrics';
+import { CTI_STALE_THRESHOLD_SECONDS } from '../cti/cti-freshness';
 
 /**
  * Endpoint Prometheus de la posture d'archivage du parc. PUBLIC (comme les
@@ -18,7 +19,11 @@ export class MetricsController {
   @Get('metrics')
   @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
   async metrics(): Promise<string> {
-    const [parc, lastAnchor] = await Promise.all([this.db.parcMetrics(), this.db.lastAnchorSuccess()]);
-    return renderParcMetrics(parc, lastAnchor);
+    const [parc, lastAnchor, cti] = await Promise.all([
+      this.db.parcMetrics(),
+      this.db.lastAnchorSuccess(),
+      this.db.ctiFreshnessSummary(CTI_STALE_THRESHOLD_SECONDS),
+    ]);
+    return renderParcMetrics(parc, lastAnchor, cti);
   }
 }

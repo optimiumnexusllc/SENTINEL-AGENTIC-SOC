@@ -327,6 +327,12 @@ le reste probablement) — l'écart est *signalé* (réponse, bandeau portail, j
 d'audit), jamais appliqué en silence (CLAUDE.md §4/§5). Rafraîchir le CTI puis
 relancer `POST /vulnerabilities/recompute`.
 
+**Supervision du parc.** `/metrics` expose deux compteurs agrégés (aucune CVE,
+aucun tenant) : `vigie_cti_signals_total` et `vigie_cti_signals_stale`. L'alerte
+`VigieRenseignementPerime` (groupe `vigie-cti`, `expr: vigie_cti_signals_stale > 0`,
+`for: 6h`) prévient quand des signaux se périment — même patron que
+`VigieAncrageObsolete`. Réponse : rafraîchir le flux CTI puis relancer le recalcul.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

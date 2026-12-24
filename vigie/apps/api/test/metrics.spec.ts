@@ -7,6 +7,8 @@ const ARCHIVED = 2;
 const UNARCHIVED = 1;
 const NEVER = 1;
 const ISSUANCES = 7;
+const CTI_TOTAL = 12;
+const CTI_STALE = 3;
 const MS_PER_SECOND = 1000;
 const LAST_ISO = '2026-12-23T10:00:00.000Z';
 
@@ -49,5 +51,18 @@ describe('Rendu Prometheus de la posture d’archivage', () => {
   it('rend 0 pour l’ancrage quand aucun ancrage réussi (défaut rétro-compatible)', () => {
     const out = renderParcMetrics(SAMPLE);
     expect(out).toContain('vigie_anchor_last_success_timestamp_seconds 0');
+  });
+
+  it('expose les compteurs de fraîcheur CTI quand ils sont fournis', () => {
+    const anchorAt = new Date(LAST_ISO);
+    const out = renderParcMetrics(SAMPLE, anchorAt, { total: CTI_TOTAL, stale: CTI_STALE });
+    expect(out).toContain('# TYPE vigie_cti_signals_stale gauge');
+    expect(out).toContain(`vigie_cti_signals_total ${CTI_TOTAL}`);
+    expect(out).toContain(`vigie_cti_signals_stale ${CTI_STALE}`);
+  });
+
+  it('omet les compteurs CTI quand ils ne sont pas fournis (rétro-compatible)', () => {
+    const out = renderParcMetrics(SAMPLE);
+    expect(out).not.toContain('vigie_cti_signals_total');
   });
 });

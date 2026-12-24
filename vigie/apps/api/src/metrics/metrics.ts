@@ -1,7 +1,7 @@
 // Rendu des métriques au format d'exposition Prometheus (texte), en fonction
 // PURE. N'expose que des COMPTES agrégés du parc — aucune donnée tenant. Une
 // alerte se déclenche typiquement si vigie_parc_reports_unarchived > 0.
-import type { ParcMetrics } from '../db/db.service';
+import type { ParcMetrics, CtiMetrics } from '../db/db.service';
 
 const MS_PER_SECOND = 1000;
 
@@ -41,7 +41,22 @@ function timestampBlock(name: string, help: string, at: Date | null): string {
  * alerte se déclenche si elle devient trop ancienne (CronJob d'ancrage arrêté
  * silencieusement : la garantie anti-réécriture se périme sans échouer).
  */
-export function renderParcMetrics(m: ParcMetrics, lastAnchorAt: Date | null = null): string {
+function ctiMetricsOf(cti: CtiMetrics): Metric[] {
+  return [
+    { name: 'vigie_cti_signals_total', help: 'Signaux CTI enregistrés (KEV/exploité/EPSS)', value: cti.total },
+    {
+      name: 'vigie_cti_signals_stale',
+      help: 'Signaux CTI périmés (au-delà du seuil de fraîcheur — signal d\'alerte)',
+      value: cti.stale,
+    },
+  ];
+}
+
+export function renderParcMetrics(
+  m: ParcMetrics,
+  lastAnchorAt: Date | null = null,
+  cti: CtiMetrics | null = null,
+): string {
   const blocks = metricsOf(m).map(renderMetric);
   const lastBlock = timestampBlock(
     'vigie_report_issuance_last_timestamp_seconds',
@@ -53,5 +68,7 @@ export function renderParcMetrics(m: ParcMetrics, lastAnchorAt: Date | null = nu
     'Horodatage Unix du dernier ancrage réussi de la tête (0 si aucun)',
     lastAnchorAt,
   );
-  return `${[...blocks, lastBlock, anchorBlock].join('\n')}\n`;
+  // CTI optionnel pour la rétro-compatibilité : omis si non fourni.
+  const ctiBlocks = cti === null ? [] : ctiMetricsOf(cti).map(renderMetric);
+  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks].join('\n')}\n`;
 }
