@@ -197,6 +197,30 @@ Prérequis (hors dépôt) : Secret `vigie-issueall-client` (`client_id` /
 `platform` et l'audience `vigie-api`. Le runner **ne masque jamais un échec** :
 code de sortie ≠ 0 (donc Job en échec, visible) si le jeton ou l'API échoue.
 
+## 11. Supervision automatique de l'intégrité du registre
+
+La piste d'audit des exports (registre chaîné append-only) est surveillée **sans
+intervention**. La sonde publique `GET /integrityz` de l'API (hors `/v1`, sans
+jeton ; n'expose que l'état, aucune donnée tenant) renvoie `200` si la chaîne est
+intègre et `503` (**fail-closed**) si elle est rompue **ou** invérifiable.
+
+Un CronJob (`vigie/deploy/kustomize/base/integrity-check-cronjob.yaml`, toutes les
+heures) appelle cette sonde avec `curl --fail` : un `503` fait échouer le Job, et
+la `PrometheusRule` `vigie-integrity` (`vigie/deploy/kustomize/base/prometheus-rules.yaml`)
+lève l'alerte **critique** `VigieRegistreRompu` sur `kube_job_status_failed`.
+
+Vérification manuelle immédiate :
+
+```bash
+kubectl create job --from=cronjob/vigie-integrity-check vigie-integrity-manual -n vigie-prod
+kubectl logs job/vigie-integrity-manual -n vigie-prod
+```
+
+En cas d'alerte : appeler `GET /v1/platform/compliance/export-log/verify`
+(authentifié, rôle `platform`) pour obtenir l'entrée fautive et la raison, puis
+contrôler les droits append-only de `export_log` et les dernières écritures. Le
+portail affiche le même état (section « Intégrité de la piste d'audit »).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

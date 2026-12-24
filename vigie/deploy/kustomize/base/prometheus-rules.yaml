@@ -41,3 +41,23 @@ spec:
             description: >
               Aucune émission de relevé depuis plus de 24 h. Vérifier le CronJob
               vigie-issue-all, l'API et la connectivité au coffre/TSA.
+    - name: vigie-integrity
+      rules:
+        - alert: VigieRegistreRompu
+          # La sonde planifiée vigie-integrity-check appelle /integrityz ; un 503
+          # (chaîne rompue ou invérifiable) fait échouer son Job. kube-state-metrics
+          # expose alors kube_job_status_failed. Alerte CRITIQUE : la piste d'audit
+          # des exports n'est plus vérifiable -> enquêter immédiatement.
+          expr: >
+            kube_job_status_failed{job_name=~"vigie-integrity-check.*"} > 0
+          for: 5m
+          labels:
+            severity: critical
+            app: vigie
+          annotations:
+            summary: "Intégrité du registre des exports compromise ou invérifiable"
+            description: >
+              La sonde /integrityz a renvoyé 503. Le registre chaîné des exports
+              est rompu ou invérifiable. Vérifier /v1/platform/compliance/export-log/verify
+              (authentifié) pour l'entrée fautive, puis les droits append-only de
+              export_log et les dernières écritures.

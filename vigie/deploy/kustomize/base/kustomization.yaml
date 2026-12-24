@@ -19,6 +19,7 @@ resources:
   - pdb.yaml
   - ingest-retention-cronjob.yaml
   - issue-all-cronjob.yaml
+  - integrity-check-cronjob.yaml
   - prometheus-rules.yaml
 
 # Script du runner d'émission groupée, monté dans le CronJob. Nom stable (pas de

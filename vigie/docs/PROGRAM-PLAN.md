@@ -850,6 +850,20 @@ contrôle déterministe.
 > non-régression du faux « intègre ») → portail **109**. Capture `integrity.png`.
 > Rend visible pour l'opérateur ce que `verify-anchor.sh` prouve côté auditeur.
 
+> ✅ **Sonde d'intégrité automatique du registre (API + déploiement)** : route
+> PUBLIQUE `GET /integrityz` (hors `/v1`, sans jeton, aux côtés de `healthz`/`readyz`)
+> qui recalcule l'intégrité du registre chaîné des exports et renvoie `200` si
+> intègre, `503` **fail-closed** si rompu OU invérifiable (divulgation minimale :
+> le corps ne porte que l'état, détail aux logs + endpoint authentifié). CronJob
+> horaire `vigie-integrity-check` (`curl --fail`) dans les trois topologies +
+> `PrometheusRule` critique `VigieRegistreRompu` sur `kube_job_status_failed`.
+> Supervision automatique : une piste d'audit rompue alerte seule, sans attendre
+> un regard sur le portail. Tests : **+2** e2e (chaîne vide → 200 ; entrée altérée
+> → 503) → API **174** ; overlays **26** ressources kubeconform-valides ; smoke CI
+> (sonde + alerte présentes dans les 3 topologies) ; RUNBOOK §11 ; capture
+> `probe.png`. Boucle la supervision : portail (opérateur) + sonde (automatique) +
+> `verify-anchor.sh` (auditeur).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

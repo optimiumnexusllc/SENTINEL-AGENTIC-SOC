@@ -151,7 +151,10 @@ jobs:
               -schema-location default \
               -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
               /tmp/vigie-$ov.yaml
+            grep -q "vigie-integrity-check" /tmp/vigie-$ov.yaml || { echo "sonde d'intégrité absente du rendu $ov"; exit 1; }
+            grep -q "VigieRegistreRompu" /tmp/vigie-$ov.yaml || { echo "alerte d'intégrité absente du rendu $ov"; exit 1; }
           done
+          echo "sonde + alerte d'intégrité présentes dans les trois topologies"
 
       - name: Politique d'admission — contrôle structurel
         run: python3 -I vigie/deploy/policy/validate_policy.py
