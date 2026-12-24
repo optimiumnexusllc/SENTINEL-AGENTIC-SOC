@@ -991,6 +991,19 @@ contrôle déterministe.
 > ancre ancienne vérifiée via trousseau construit) ; shellcheck propre ; smoke CI.
 > Capture `rotation-procedure.png`.
 
+> ✅ **Posture de conformité agrégée (`GET /compliance/posture`)** : les cinq fronts
+> de supervision se condensent en **un verdict décisionnel** pour RSSI/auditeur —
+> `ok` / `degraded` / `broken` — avec les écarts listés. Agrégation **pure et
+> déterministe** (`platform/posture.ts` : intégrité + scellement/horodatage de la
+> tête + fraîcheur d'ancrage, seuil 48 h aligné sur l'alerte), lecture seule et sans
+> effet de bord. Contrat OpenAPI à jour, rôle `platform`. Portail : panneau
+> *Intégrité* enrichi du verdict + constats + **export markdown** (`?download=1`,
+> rendu pur `posture-report.ts`) à joindre à un dossier d'audit. Tests :
+> `posture.spec.ts` **7** (verdicts, vide, fraîcheur, plancher d'âge) + e2e
+> (degraded réel + 403) → API **188** ; `posture-report.test.ts` **3** +
+> `LogIntegrity` (posture) → portail **118**. RLS **10/10**. COMPLIANCE-CHAIN §3/§5,
+> RUNBOOK §14. Capture `compliance-posture.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

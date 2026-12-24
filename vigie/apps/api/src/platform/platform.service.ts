@@ -12,6 +12,7 @@ import { buildTar, type TarEntry } from './tar';
 import { buildManifest } from './manifest';
 import { buildIndex } from './export-index';
 import { verifyChain, type ChainVerifyResult } from './export-chain';
+import { buildPosture, type PostureReport } from './posture';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -351,6 +352,32 @@ export class PlatformService {
   /** Historique des ancrages (plus récents d'abord). */
   anchorHistory(): Promise<AnchorLogRow[]> {
     return this.db.anchorHistory(RECENT_EXPORTS);
+  }
+
+  /**
+   * POSTURE DE CONFORMITÉ (lecture seule, sans effet de bord) : agrège en une
+   * vue décisionnelle l'intégrité du registre chaîné, le scellement/horodatage
+   * de la tête et la fraîcheur du dernier ancrage WORM → un verdict unique
+   * (ok / degraded / broken) et des constats explicites. Pour un RSSI/auditeur.
+   */
+  async compliancePosture(): Promise<PostureReport> {
+    const [chain, head, lastAnchor] = await Promise.all([
+      this.verifyExportLog(),
+      this.exportLogHead(),
+      this.db.lastAnchorSuccess(),
+    ]);
+    return buildPosture({
+      chain,
+      head: {
+        head_hash: head.head_hash,
+        count: head.count,
+        signed: head.signed,
+        key_id: head.key_id,
+        timestamped: head.timestamped,
+      },
+      lastAnchorAt: lastAnchor === null ? null : lastAnchor.toISOString(),
+      nowMs: Date.now(),
+    });
   }
 
   private async archiveHead(head: ExportLogHeadSeal): Promise<{ ok: boolean; key: string | null }> {

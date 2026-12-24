@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LogIntegrity } from '@/components/LogIntegrity';
-import type { ChainVerifyResult, ExportLogHead, AnchorResult } from '@/lib/types';
+import type { ChainVerifyResult, ExportLogHead, AnchorResult, PostureReport } from '@/lib/types';
 
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
 const TOTAL_LINKS = 4;
 const CHECKED_BEFORE_BREAK = 2;
+const THRESHOLD_SECONDS = 172800;
 
 const okResponse = (body: unknown): Response => ({ ok: true, status: HTTP_OK, json: async () => body }) as Response;
 const errResponse = (): Response => ({ ok: false, status: HTTP_FORBIDDEN, json: async () => ({}) }) as Response;
@@ -24,15 +25,23 @@ const HEAD: ExportLogHead = {
   at: '2026-12-24T07:00:00.000Z',
 };
 
-function routeMock(verify: Response | null, head: Response, anchor?: Response, anchors?: Response): (path: string) => Promise<Response> {
+function routeMock(
+  verify: Response | null,
+  head: Response,
+  anchor?: Response,
+  anchors?: Response,
+  posture?: Response,
+): (path: string) => Promise<Response> {
   const byVerify = (): Promise<Response> => (verify === null ? Promise.reject(new Error('down')) : Promise.resolve(verify));
   const byAnchor = (): Promise<Response> => (anchor === undefined ? Promise.reject(new Error('no anchor')) : Promise.resolve(anchor));
   const byAnchors = (): Promise<Response> => (anchors === undefined ? Promise.reject(new Error('no anchors')) : Promise.resolve(anchors));
+  const byPosture = (): Promise<Response> => (posture === undefined ? Promise.reject(new Error('no posture')) : Promise.resolve(posture));
   const dispatch: Record<string, () => Promise<Response>> = {
     '/api/export-log-verify': byVerify,
     '/api/export-log-head': () => Promise.resolve(head),
     '/api/export-log-anchor': byAnchor,
     '/api/export-log-anchors': byAnchors,
+    '/api/compliance-posture': byPosture,
   };
   return (path: string): Promise<Response> => (dispatch[path] ?? ((): Promise<Response> => Promise.reject(new Error('404'))))();
 }
@@ -90,5 +99,26 @@ describe('LogIntegrity', () => {
     fireEvent.click(btn);
     const notConfigured = (content: string): boolean => content.includes('coffre WORM non configuré');
     await waitFor(() => expect(screen.getByText(notConfigured)).toBeInTheDocument());
+  });
+
+  it('affiche la posture agrégée dégradée, ses constats et le lien d’export du rapport', async () => {
+    const intact: ChainVerifyResult = { ok: true, checked: TOTAL_LINKS, total: TOTAL_LINKS, broken_at: null, reason: null };
+    const posture: PostureReport = {
+      at: '2026-12-24T18:00:00.000Z',
+      verdict: 'degraded',
+      chain: intact,
+      head: { head_hash: HEAD.head_hash, count: HEAD.count, signed: true, key_id: HEAD.key_id, timestamped: true },
+      anchoring: { last_success_at: null, age_seconds: null, fresh: false, threshold_seconds: THRESHOLD_SECONDS },
+      findings: ['aucun ancrage WORM abouti'],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((p: string) => routeMock(okResponse(intact), okResponse(HEAD), undefined, undefined, okResponse(posture))(p)),
+    );
+    render(<LogIntegrity />);
+    const isDegraded = (content: string): boolean => content.includes('Posture de conformité : DÉGRADÉE');
+    await waitFor(() => expect(screen.getByText(isDegraded)).toBeInTheDocument());
+    expect(screen.getByText('aucun ancrage WORM abouti')).toBeInTheDocument();
+    expect(screen.getByText('Télécharger le rapport de posture (.md)')).toBeInTheDocument();
   });
 });

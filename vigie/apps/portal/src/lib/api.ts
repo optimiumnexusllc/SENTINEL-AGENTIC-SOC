@@ -13,6 +13,7 @@ import type {
   ExportLogHead,
   AnchorResult,
   AnchorLogEntry,
+  PostureReport,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -201,6 +202,12 @@ export async function getExportLogHead(token: string): Promise<ExportLogHead> {
   const res = await fetch(`${apiBase()}/v1/platform/compliance/export-log/head`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API tête du journal a répondu ${res.status}`);
   return (await res.json()) as ExportLogHead;
+}
+
+export async function getCompliancePosture(token: string): Promise<PostureReport> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance/posture`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API posture de conformité a répondu ${res.status}`);
+  return (await res.json()) as PostureReport;
 }
 
 export async function anchorExportLog(token: string): Promise<AnchorResult> {

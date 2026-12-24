@@ -283,6 +283,28 @@ artefacts émis avant la rotation.
 
 Ne jamais journaliser une clé ni committer `keyring.txt`.
 
+## 14. Consulter et exporter la posture de conformité
+
+Pour un point de situation RSSI/audit en une requête (sans dérouler les cinq
+fronts) :
+
+```bash
+curl -s -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  "$VIGIE_API/v1/platform/compliance/posture" | jq .verdict
+# ok | degraded | broken
+```
+
+- `broken` → la chaîne est rompue : traiter en priorité (voir §11, alerte
+  `VigieRegistreRompu`).
+- `degraded` → le registre est intègre mais une garantie manque ; lire `findings`
+  (tête non scellée/horodatée → §6/secrets ; ancrage absent ou trop ancien → §12).
+- `ok` → chaîne intègre et pleinement attestée (ou registre vide).
+
+Le seuil de fraîcheur d'ancrage (48 h) est aligné sur l'alerte `VigieAncrageObsolete`.
+Au portail, le panneau *Intégrité de la piste d'audit* affiche ce verdict et propose
+*Télécharger le rapport de posture (.md)* — un document autoportant (verdict,
+constats, état de la chaîne) à joindre à un dossier d'audit.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

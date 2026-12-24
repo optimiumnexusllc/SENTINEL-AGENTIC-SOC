@@ -2,6 +2,7 @@ import { ConflictException, Controller, ForbiddenException, Get, Header, HttpCod
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot, type ExportLogHeadSeal, type AnchorResult } from './platform.service';
+import type { PostureReport } from './posture';
 import type { ExportLogRow, AnchorLogRow } from '../db/db.service';
 import type { ChainVerifyResult } from './export-chain';
 import { overviewToCsv } from './csv';
@@ -79,6 +80,14 @@ export class PlatformController {
   exportLogHead(@Req() req: AuthedRequest): Promise<ExportLogHeadSeal> {
     requirePlatform(req);
     return this.svc.exportLogHead();
+  }
+
+  // POSTURE de conformité (lecture seule) : intégrité + scellement/horodatage de
+  // la tête + fraîcheur de l'ancrage, agrégés en un verdict unique pour RSSI/audit.
+  @Get('compliance/posture')
+  compliancePosture(@Req() req: AuthedRequest): Promise<PostureReport> {
+    requirePlatform(req);
+    return this.svc.compliancePosture();
   }
 
   // ANCRAGE de la tête : scelle + horodate + archive la tête dans le coffre WORM.

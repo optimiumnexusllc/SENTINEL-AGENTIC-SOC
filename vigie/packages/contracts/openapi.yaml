@@ -468,6 +468,54 @@ paths:
                   timestamp_token: { type: string, nullable: true, description: jeton RFC 3161 (base64) }
                   at:              { type: string, format: date-time }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/posture:
+    get:
+      summary: Posture de conformité agrégée de la chaîne probante (rôle plateforme)
+      description: >
+        Vue décisionnelle lecture seule (RSSI / auditeur) : agrège l'intégrité du
+        registre chaîné, le scellement + horodatage de la tête et la fraîcheur du
+        dernier ancrage WORM en un verdict unique. verdict=broken si la chaîne est
+        rompue (preuve non opposable) ; degraded si intègre mais une garantie
+        manque (tête non scellée/horodatée, ancrage absent ou trop ancien > seuil) ;
+        ok si pleinement attestée (ou registre vide). Les constats listent chaque
+        écart. Seuil de fraîcheur aligné sur l'alerte d'ancrage (48 h).
+      responses:
+        '200':
+          description: Rapport de posture
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at:      { type: string, format: date-time }
+                  verdict: { type: string, enum: [ok, degraded, broken] }
+                  chain:
+                    type: object
+                    properties:
+                      ok:        { type: boolean }
+                      checked:   { type: integer }
+                      total:     { type: integer }
+                      broken_at: { type: string, nullable: true }
+                      reason:    { type: string, nullable: true }
+                  head:
+                    type: object
+                    properties:
+                      head_hash:   { type: string, nullable: true }
+                      count:       { type: integer }
+                      signed:      { type: boolean }
+                      key_id:      { type: string, nullable: true, description: empreinte de la clé de sceau (versionnage) }
+                      timestamped: { type: boolean }
+                  anchoring:
+                    type: object
+                    properties:
+                      last_success_at:  { type: string, format: date-time, nullable: true }
+                      age_seconds:      { type: integer, nullable: true }
+                      fresh:            { type: boolean }
+                      threshold_seconds: { type: integer }
+                  findings:
+                    type: array
+                    items: { type: string }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/export-log/anchor:
     post:
       summary: Ancre la tête du registre dans le coffre WORM (rôle plateforme)

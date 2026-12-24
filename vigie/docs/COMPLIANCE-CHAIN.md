@@ -52,6 +52,18 @@ l'objet de la supervision (section 3).
    ![Supervision de l'intégrité](screenshots/integrity.png)
    ![Sonde automatique](screenshots/probe.png)
 
+**Vue agrégée (décision).** `GET /compliance/posture` (lecture seule) condense ces
+signaux — intégrité de la chaîne, scellement + horodatage de la tête, fraîcheur du
+dernier ancrage — en **un verdict déterministe** pour un RSSI/auditeur :
+`ok` (intègre et pleinement attesté, ou registre vide), `degraded` (intègre mais une
+garantie manque : tête non scellée/horodatée, ancrage absent ou trop ancien au-delà
+du seuil de 48 h), `broken` (chaîne rompue — preuve non opposable). Chaque écart est
+listé dans `findings`. Le portail l'affiche en tête du panneau d'intégrité et exporte
+un **rapport markdown** (`?download=1`) à joindre à un dossier d'audit. Agrégation
+pure et testée, seuil de fraîcheur aligné sur l'alerte d'ancrage.
+
+![Posture de conformité agrégée](screenshots/compliance-posture.png)
+
 ## 4. Côté auditeur : le bundle auto-suffisant
 
 `GET /archive-export` produit **un seul tar.gz** contenant les relevés scellés, le
@@ -84,6 +96,7 @@ d'audit*).
 | `GET /platform/compliance/export-log/anchors` | historique des ancrages |
 | `GET /platform/compliance/export-log/head` | tête scellée + horodatée (`?download=1`) |
 | `GET /platform/compliance/export-log/verify` | vérifie la chaîne |
+| `GET /platform/compliance/posture` | posture agrégée (verdict + constats ; `?download=1` → rapport .md via le portail) |
 | `GET /platform/compliance/archive-export` | bundle d'audit (tar.gz) |
 | `GET /integrityz` | sonde publique fail-closed |
 | `GET /metrics` | métriques (dont fraîcheur d'ancrage) |
@@ -91,8 +104,8 @@ d'audit*).
 ## 6. Garanties de test
 
 - Isolation RLS : **10 contrôles** (`packages/db/test_rls.sql`).
-- API : **178** tests (dont e2e du bundle, de l'ancrage, de l'historique).
-- Portail : **114** tests (panneau d'intégrité, export, ancrage).
+- API : **188** tests (dont e2e du bundle, de l'ancrage, de l'historique, de la posture).
+- Portail : **118** tests (panneau d'intégrité, export, ancrage, posture).
 - Scripts auditeur : testés (`scripts/test-anchor-coverage.sh`), prouvés
   conformes→0 / falsifiés→1.
 - Déploiement : overlays prod + actif/actif + actif/passif validés `kubeconform` ;

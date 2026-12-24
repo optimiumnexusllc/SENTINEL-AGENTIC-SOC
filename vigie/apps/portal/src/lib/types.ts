@@ -200,6 +200,28 @@ export interface AnchorLogEntry {
   at: string;
 }
 
+export type PostureVerdict = 'ok' | 'degraded' | 'broken';
+
+export interface PostureReport {
+  at: string;
+  verdict: PostureVerdict;
+  chain: ChainVerifyResult;
+  head: {
+    head_hash: string | null;
+    count: number;
+    signed: boolean;
+    key_id: string | null;
+    timestamped: boolean;
+  };
+  anchoring: {
+    last_success_at: string | null;
+    age_seconds: number | null;
+    fresh: boolean;
+    threshold_seconds: number;
+  };
+  findings: string[];
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;

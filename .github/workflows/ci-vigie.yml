@@ -148,6 +148,19 @@ jobs:
           shellcheck -S warning vigie/scripts/build-keyring.sh vigie/scripts/test-build-keyring.sh
           bash vigie/scripts/test-build-keyring.sh
 
+      - name: Contrat posture de conformité — chemin + verdict (smoke)
+        run: |
+          python3 - <<'PY'
+          import yaml
+          d = yaml.safe_load(open('vigie/packages/contracts/openapi.yaml'))
+          p = '/platform/compliance/posture'
+          assert p in d['paths'], 'chemin posture absent du contrat'
+          schema = d['paths'][p]['get']['responses']['200']['content']['application/json']['schema']
+          enum = schema['properties']['verdict']['enum']
+          assert enum == ['ok', 'degraded', 'broken'], enum
+          print('posture OK — verdict', enum)
+          PY
+
       - name: Doc chaîne probante — captures référencées présentes (anti-rot)
         run: |
           doc=vigie/docs/COMPLIANCE-CHAIN.md

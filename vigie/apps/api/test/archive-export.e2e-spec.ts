@@ -240,6 +240,37 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
 
+  it('agrège la posture : chaîne intègre, tête scellée, mais ancrage WORM non abouti -> degraded', async () => {
+    // Retire la ligne pirate injectée plus haut pour retrouver une chaîne intègre.
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query(`DELETE FROM export_log WHERE actor='pirate' AND entry_hash='inconnu'`);
+    await admin.end();
+
+    const res = await srv()
+      .get('/v1/platform/compliance/posture')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.chain.ok).toBe(true); // registre de nouveau intègre
+    expect(res.body.head.signed).toBe(true); // clé de sceau posée en beforeAll
+    // Aucun coffre WORM dans ce test -> l'ancrage n'a jamais abouti : honnêtement degraded.
+    expect(res.body.anchoring.fresh).toBe(false);
+    expect(res.body.verdict).toBe('degraded');
+    expect(res.body.findings.some((f: string) => f.includes('ancrage'))).toBe(true);
+  });
+
+  it('réserve la posture au rôle plateforme (403 sinon)', async () => {
+    const res = await srv()
+      .get('/v1/platform/compliance/posture')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
   it('sert un index scellé léger sans générer toute l’archive', async () => {
     const res = await srv()
       .get('/v1/platform/compliance/archive-export/index')

@@ -1,12 +1,25 @@
 'use client';
 
 import { useEffect, useState, type ReactElement } from 'react';
-import type { ChainVerifyResult, ExportLogHead, AnchorResult, AnchorLogEntry } from '@/lib/types';
+import type {
+  ChainVerifyResult,
+  ExportLogHead,
+  AnchorResult,
+  AnchorLogEntry,
+  PostureReport,
+  PostureVerdict,
+} from '@/lib/types';
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'ready'; verify: ChainVerifyResult | null; head: ExportLogHead | null }
+  | { kind: 'ready'; verify: ChainVerifyResult | null; head: ExportLogHead | null; posture: PostureReport | null }
   | { kind: 'error' };
+
+const POSTURE_BANNER: Record<PostureVerdict, { className: string; role: 'status' | 'alert'; label: string }> = {
+  ok: { className: 'banner banner-ok', role: 'status', label: 'Posture de conformité : CONFORME' },
+  degraded: { className: 'banner banner-warn', role: 'status', label: 'Posture de conformité : DÉGRADÉE' },
+  broken: { className: 'banner banner-warn', role: 'alert', label: 'Posture de conformité : ROMPUE' },
+};
 
 type AnchorState =
   | { kind: 'idle' }
@@ -94,16 +107,17 @@ export function LogIntegrity(): ReactElement {
   useEffect(() => {
     let active = true;
     const load = async (): Promise<void> => {
-      const [verify, head] = await Promise.all([
+      const [verify, head, posture] = await Promise.all([
         settled<ChainVerifyResult>('/api/export-log-verify'),
         settled<ExportLogHead>('/api/export-log-head'),
+        settled<PostureReport>('/api/compliance-posture'),
       ]);
       if (!active) return;
       if (verify === null && head === null) {
         setState({ kind: 'error' });
         return;
       }
-      setState({ kind: 'ready', verify, head });
+      setState({ kind: 'ready', verify, head, posture });
       await refreshAnchors();
     };
     void load();
@@ -132,8 +146,9 @@ export function LogIntegrity(): ReactElement {
     );
   }
 
-  const { verify, head } = state;
+  const { verify, head, posture } = state;
   const banner = verify === null ? null : chainBanner(verify);
+  const postureBanner = posture === null ? null : POSTURE_BANNER[posture.verdict];
 
   return (
     <section aria-labelledby="integrity-title">
@@ -142,6 +157,28 @@ export function LogIntegrity(): ReactElement {
         Registre append-only chaîné des exports (chaque entrée scelle la précédente). L'état ci-dessous est recalculé
         côté serveur à la demande.
       </p>
+
+      {posture !== null && postureBanner !== null && (
+        <div aria-labelledby="posture-title">
+          <h3 id="posture-title">Posture agrégée</h3>
+          <p role={postureBanner.role} className={postureBanner.className}>
+            {postureBanner.label}
+          </p>
+          {posture.findings.length > 0 && (
+            <ul>
+              {posture.findings.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          )}
+          <p>
+            <a href="/api/compliance-posture?download=1" download>
+              Télécharger le rapport de posture (.md)
+            </a>{' '}
+            — verdict, constats et état de la chaîne, à joindre à un dossier RSSI/audit.
+          </p>
+        </div>
+      )}
 
       {banner !== null && (
         <p role={banner.role} className={banner.className}>
