@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.0"
+readonly SENTINEL_VERSION="4.38.1"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -1261,6 +1261,41 @@ _yml_strip() { # _yml_strip <file> <ERE of top-level keys>  (also removes nested
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
 
+# Demarre nginx de facon robuste, ou echoue avec un diagnostic actionnable.
+# Remplace l'ancien "enable --now nginx && reload" fragile : quand nginx ne
+# pouvait pas lier :80/:443 (port deja pris), le service restait inactif et le
+# "reload" suivant avortait l'installation avec le message obscur
+# "nginx.service is not active, cannot reload" — sans dire QUI tenait le port.
+_nginx_up_or_die() {
+  # 1) Config valide AVANT de toucher au service (l'ancien code ignorait l'echec).
+  local conftest
+  if ! conftest=$(nginx -t 2>&1); then
+    log "$conftest" >&2
+    die "configuration nginx invalide (voir ci-dessus) — frontal non demarre."
+  fi
+  printf '%s\n' "$conftest" | tail -n1
+  # 2) Conflit de port : si :80 ou :443 est tenu par un process AUTRE que nginx,
+  #    on le nomme et on s'arrete net (cause racine du "port 80 already in use").
+  local p holder
+  for p in 80 443; do
+    holder=$({ ss -H -ltnp "sport = :$p" 2>/dev/null || true; } \
+      | grep -oE '"[^"]+"' | tr -d '"' | grep -vx nginx | sort -u | paste -sd', ' - || true)
+    [[ -n "$holder" ]] && die "port $p deja utilise par : $holder — liberez-le (ou arretez ce service) puis relancez l'installation."
+  done
+  # 3) enable (au boot) + (re)start : restart demarre que le service soit actif
+  #    ou non ; la config vient d'etre validee. Plus robuste que reload.
+  systemctl enable -q nginx
+  if ! retry 3 5 systemctl restart nginx; then
+    log "$(journalctl -u nginx --no-pager -n 20 2>/dev/null || true)" >&2
+    die "nginx n'a pas pu demarrer (journal ci-dessus ; /var/log/nginx/sentinel-soc.error.log)."
+  fi
+  # 4) Verif honnete : le service doit etre reellement actif ensuite.
+  if ! systemctl is-active --quiet nginx; then
+    log "$(journalctl -u nginx --no-pager -n 20 2>/dev/null || true)" >&2
+    die "nginx demarre mais inactif juste apres — verifier la liaison :80/:443 (journal ci-dessus)."
+  fi
+}
+
 phase_reverse_proxy() {
   # garde-fou : le dashboard et sa config doivent exister (sinon installation Wazuh
   # incomplete/corrompue — typiquement apres une desinstallation partielle).
@@ -1428,11 +1463,10 @@ Policy: https://github.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC/blob/main/SECUR
 EOF
   rm -f /etc/nginx/sites-enabled/default
   ln -sf /etc/nginx/sites-available/sentinel-soc.conf /etc/nginx/sites-enabled/sentinel-soc.conf
-  nginx -t 2>&1 | tail -n 2
   systemctl daemon-reload
   systemctl restart wazuh-dashboard
   wait_for 300 "dashboard sur 127.0.0.1:5601" curl -sk -o /dev/null --fail-with-body -u "admin:$(admin_pw)" https://127.0.0.1:5601/api/status
-  systemctl enable -q --now nginx && systemctl reload nginx
+  _nginx_up_or_die
   mark_done reverse_proxy
   ok "frontal TLS actif : https://${SIEM_FQDN}"
 }

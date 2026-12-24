@@ -51,6 +51,25 @@ curl -sk -u admin:"$PW" 'https://localhost:9200/wazuh-alerts-*/_count'
 ```
 Générez de l'activité de test : `sudo sentinel-soc pentest-run`.
 
+## L'installation s'arrête à la phase `reverse_proxy` (frontal nginx)
+Depuis la v4.38.1, la phase valide la configuration puis démarre nginx avec un
+diagnostic clair. Deux cas fréquents :
+
+- **`port 80 deja utilise par : <service>` / `port 443 ...`** — un autre service
+  (Apache, un conteneur publiant 80/443, une instance nginx résiduelle) occupe le
+  port. Identifiez-le et libérez-le, puis relancez (`sudo bash ./bootstrap.sh`,
+  les phases terminées sont ignorées) :
+  ```bash
+  sudo ss -ltnp 'sport = :80' ; sudo ss -ltnp 'sport = :443'
+  # ex. arrêter Apache : sudo systemctl disable --now apache2
+  ```
+- **`configuration nginx invalide`** — le détail de `nginx -t` est affiché
+  juste au-dessus ; corrigez la cause (certificat/clé absents, FQDN) puis relancez.
+
+> Note : avant la v4.38.1, ce blocage apparaissait sous la forme obscure
+> `nginx.service is not active, cannot reload` — le frontal est désormais
+> (re)démarré (pas seulement rechargé) et son état est vérifié.
+
 ## Journaux utiles
 ```bash
 sudo journalctl -u wazuh-manager -n 50 --no-pager

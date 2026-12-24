@@ -72,6 +72,11 @@ jobs:
       - name: Copilot pipeline — non-regression (resilience + isolation tenant)
         run: python3 -m unittest tests/test_copilot_pipeline.py -v
 
+      - name: Frontal nginx — demarrage robuste (non-regression reverse_proxy)
+        run: |
+          shellcheck -S warning tests/test_nginx_up.sh
+          bash tests/test_nginx_up.sh
+
       - name: Scale edition — modules compile & tests
         run: |
           python3 -m py_compile scale/*.py
