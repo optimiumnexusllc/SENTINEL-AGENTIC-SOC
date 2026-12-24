@@ -248,6 +248,19 @@ Prérequis : coffre configuré (`ARCHIVE_*` / credentials via OpenBao) et Secret
 demande depuis le portail (section « Intégrité de la piste d'audit », bouton
 **Ancrer maintenant**).
 
+**Vérification côté auditeur (sans Vigie)** : exporter l'historique puis contrôler
+la couverture temporelle avec `vigie/scripts/verify-anchor-coverage.sh` (aucune
+dépendance : POSIX + `date`). Il confirme qu'il existe au moins un ancrage réussi,
+qu'aucun trou entre deux ancrages ne dépasse le seuil, et que le dernier est frais.
+
+```bash
+curl -fsS -H "Authorization: Bearer $TOKEN" \
+  https://<fqdn>/v1/platform/compliance/export-log/anchors > anchors.json
+bash vigie/scripts/verify-anchor-coverage.sh anchors.json --max-gap-hours 48 --strict
+```
+
+Une ancre individuelle se vérifie par ailleurs avec `verify-anchor.sh` (openssl).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

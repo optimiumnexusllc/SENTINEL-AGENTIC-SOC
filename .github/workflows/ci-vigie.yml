@@ -125,6 +125,11 @@ jobs:
           fi
           echo "smoke ancre OK : tête authentique acceptée, sceau falsifié rejeté"
 
+      - name: Vérificateur de couverture d'ancrage — tests (sans jq, horloge figée)
+        run: |
+          shellcheck -S warning vigie/scripts/verify-anchor-coverage.sh vigie/scripts/test-anchor-coverage.sh
+          bash vigie/scripts/test-anchor-coverage.sh
+
   deploy-manifests:
     runs-on: ubuntu-latest
     steps:

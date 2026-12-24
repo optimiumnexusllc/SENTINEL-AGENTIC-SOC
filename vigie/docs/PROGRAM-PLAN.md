@@ -913,6 +913,17 @@ contrôle déterministe.
 > ressources kubeconform-valides ; smoke CI (alerte dans les 3 topologies). Capture
 > `anchor-freshness.png`.
 
+> ✅ **Vérificateur de couverture d'ancrage côté auditeur** : `scripts/verify-anchor-
+> coverage.sh` (**sans Vigie ni jq** : POSIX + `date`) prend l'export de
+> `/export-log/anchors` et confirme la **couverture temporelle** — au moins un
+> ancrage réussi, aucun **trou** entre deux ancrages > `--max-gap-hours` (48 par
+> défaut), dernier ancrage **frais**, et (option `--strict`) chaque ancrage scellé
+> ET horodaté. Parsing JSON sans jq (booléens testés par champ, pas de faux positif
+> via un autre `true`). Complément « couverture dans le temps » de `verify-anchor.sh`
+> (une ancre). Tests : `scripts/test-anchor-coverage.sh` **6/6** (OK, trou, obsolète,
+> aucun réussi, strict on/off) horloge figée ; shellcheck propre ; smoke CI ; RUNBOOK
+> §12. Capture `anchor-coverage.png`. **5ᵉ front** de la supervision d'intégrité.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

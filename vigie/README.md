@@ -78,6 +78,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Fraîcheur d'ancrage — métrique + alerte si le CronJob s'arrête silencieusement](docs/screenshots/anchor-freshness.png)
 
+![Vérificateur de couverture d'ancrage — côté auditeur, sans Vigie ni jq](docs/screenshots/anchor-coverage.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une
