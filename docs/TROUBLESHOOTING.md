@@ -51,9 +51,10 @@ curl -sk -u admin:"$PW" 'https://localhost:9200/wazuh-alerts-*/_count'
 ```
 Générez de l'activité de test : `sudo sentinel-soc pentest-run`.
 
-## L'installation s'arrête à la phase `reverse_proxy` (frontal nginx)
-Depuis la v4.38.1, la phase valide la configuration puis démarre nginx avec un
-diagnostic clair. Deux cas fréquents :
+## L'installation s'arrête sur un conflit de port (frontal nginx)
+Depuis la v4.38.2, un conflit sur le port 80/443 est détecté **dès le preflight**
+(en ~30 s, avant la longue installation Wazuh) et non plus seulement à la phase
+`reverse_proxy`. Le message nomme le service coupable. Deux cas fréquents :
 
 - **`port 80 deja utilise par : <service>` / `port 443 ...`** — un autre service
   (Apache, un conteneur publiant 80/443, une instance nginx résiduelle) occupe le

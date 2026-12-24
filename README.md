@@ -244,7 +244,7 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 - **Syntaxe & lint shell** — `bash -n` et `shellcheck -S error` sur l'installateur, le bootstrap et l'installateur Scale.
 - **Intégrité de l'installateur** — équilibre des *heredocs* embarqués et compilation (`py_compile`) des 11 modules Python embarqués.
 - **Non-régression du Copilot** — [`tests/test_copilot_pipeline.py`](tests/test_copilot_pipeline.py) rejoue la séquence réelle `plan → requête → recherche → réponse` et verrouille : réponse toujours fondée sur de vrais événements (même LLM en panne ou JSON invalide), auto-réparation sur mapping dégradé, **filtre tenant forcé toujours présent, aucune fuite inter-tenant**.
-- **Démarrage robuste du frontal** — [`tests/test_nginx_up.sh`](tests/test_nginx_up.sh) couvre la phase `reverse_proxy` : le frontal nginx démarre proprement, ou **échoue avec un diagnostic actionnable** (config invalide, ou port 80/443 tenu par un autre service — nommé), au lieu d'un `reload` obscur sur un service inactif.
+- **Démarrage robuste du frontal** — [`tests/test_nginx_up.sh`](tests/test_nginx_up.sh) (11 cas) couvre la phase `reverse_proxy` et le preflight : le frontal nginx démarre proprement, ou **échoue avec un diagnostic actionnable** (config invalide, ou port 80/443 tenu par un autre service — nommé). Le conflit de port frontal est détecté **dès le preflight** (en ~30 s, avant l'installation Wazuh), pas après 10 min.
 
 ![Correctif reverse_proxy — démarrage robuste du frontal nginx](docs/screenshots/reverse-proxy-fix.png)
 - **Édition Scale** — 15 tests du bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités).

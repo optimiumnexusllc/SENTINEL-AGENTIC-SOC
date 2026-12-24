@@ -10,8 +10,12 @@ set -Eeuo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALLER="$HERE/../install/sentinel-agentic-soc-install.sh"
-FN=$(sed -n '/^_nginx_up_or_die() {/,/^}/p' "$INSTALLER")
-[[ -n "$FN" ]] || { echo "FAIL: fonction _nginx_up_or_die introuvable"; exit 1; }
+# On extrait les deux fonctions reelles (source unique partagee avec le preflight).
+FN_HOLDER=$(sed -n '/^_port_holder() {/,/^}/p' "$INSTALLER")
+FN_NGINX=$(sed -n '/^_nginx_up_or_die() {/,/^}/p' "$INSTALLER")
+[[ -n "$FN_HOLDER" ]] || { echo "FAIL: fonction _port_holder introuvable"; exit 1; }
+[[ -n "$FN_NGINX" ]] || { echo "FAIL: fonction _nginx_up_or_die introuvable"; exit 1; }
+FN="$FN_HOLDER"$'\n'"$FN_NGINX"
 
 pass=0; fail=0
 # run <attendu_rc> <motif_attendu> <VARS...> : exécute la fonction dans un sous-shell
@@ -68,6 +72,29 @@ run 1 "n'a pas pu demarrer" RESTART_RC=1
 
 # 7) Démarré mais inactif juste après -> échec honnête (pas de faux succès).
 run 1 "inactif juste apres" ACTIVE_RC=3
+
+# --- _port_holder (parseur partagé avec le preflight fail-fast) -------------
+# holder <attendu> <exclude> <VARS...> : vérifie la sortie de _port_holder 80.
+holder() {
+  local want="$1" exclude="$2"; shift 2
+  local out
+  out=$(env "$@" bash -c '
+    set -Eeuo pipefail
+    ss(){ local port="${3##*:}"; eval "printf \"%s\" \"\${HOLDER_${port}:-}\""; [[ -n "${port}" ]]; }
+    '"$FN_HOLDER"'
+    _port_holder 80 "'"$exclude"'"
+  ' 2>&1) || out="<erreur>"
+  if [[ "$out" == "$want" ]]; then
+    printf 'ok   : _port_holder -> "%s"\n' "$want"; ((pass++)) || true
+  else
+    printf 'FAIL : _port_holder attendu "%s" obtenu "%s"\n' "$want" "$out"; ((fail++)) || true
+  fi
+}
+
+holder "" ""                                                                     # port libre
+holder "apache2" nginx 'HOLDER_80=users:(("apache2",pid=42,fd=6))'              # coupable nommé
+holder "" nginx 'HOLDER_80=users:(("nginx",pid=7,fd=6))'                        # nginx exclu -> libre
+holder "apache2, nginx" "" 'HOLDER_80=users:(("apache2",pid=42),("nginx",pid=7))' # deux process, sans exclusion
 
 echo "----"
 echo "nginx-up : $pass réussis, $fail échoués"

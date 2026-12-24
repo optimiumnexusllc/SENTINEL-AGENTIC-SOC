@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.1"
+readonly SENTINEL_VERSION="4.38.2"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -427,18 +427,27 @@ phase_preflight() {
   # Controle "machine vierge" : on ne le fait QUE si Wazuh n'est pas deja installe
   # par nous. Detection robuste : phase install_stack terminee, OU paquet wazuh-manager
   # installe, OU unit systemd presente. Sinon un re-run bute a tort sur nos propres ports.
-  local wazuh_present=0
+  local wazuh_present=0 p holder
   is_done install_stack && wazuh_present=1
   dpkg-query -W -f='${Status}' wazuh-manager 2>/dev/null | grep -q 'install ok installed' && wazuh_present=1
   systemctl list-unit-files 2>/dev/null | grep -q '^wazuh-manager\.service' && wazuh_present=1
+  # Ports de la stack Wazuh : controle "machine vierge", ignore en re-run (ces
+  # ports sont alors tenus par NOTRE propre stack, legitimement).
   if ((wazuh_present)); then
-    info "installation Wazuh deja presente — controle des ports ignore (re-run)"
+    info "installation Wazuh deja presente — controle des ports stack ignore (re-run)"
   else
-    local p
-    for p in 443 1514 1515 9200 55000; do
-      ss -ltnH "( sport = :$p )" | grep -q . && die "port $p deja utilise — machine non vierge ?"
+    for p in 1514 1515 9200 55000; do
+      holder=$(_port_holder "$p")
+      [[ -n "$holder" ]] && die "port $p deja utilise par : $holder — machine non vierge ?"
     done
   fi
+  # Ports du frontal (80/443) : verifies TOUJOURS, meme en re-run. Doivent etre
+  # libres ou tenus par nginx ; sinon (ex. apache2 sur :80) la phase reverse_proxy
+  # echouerait ~10 min plus tard, apres l'installation Wazuh. On echoue vite ici.
+  for p in 80 443; do
+    holder=$(_port_holder "$p" nginx)
+    [[ -n "$holder" ]] && die "port $p deja utilise par : $holder — liberez-le (ou arretez ce service) puis relancez l'installation."
+  done
   timedatectl show -p NTPSynchronized --value 2>/dev/null | grep -q yes ||
     warn "horloge non synchronisee NTP — indispensable pour un SIEM (correlation, certificats)"
   [[ "$ADMIN_CIDR" == any ]] && warn "ADMIN_CIDR=any : SSH et API 55000 ouverts a tous — restreignez en production"
@@ -1261,6 +1270,18 @@ _yml_strip() { # _yml_strip <file> <ERE of top-level keys>  (also removes nested
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
 
+# Noms des process qui ECOUTENT sur <port>, un par ligne agregé en liste, hors
+# un nom a exclure optionnel (ex. "nginx"). Chaine vide si le port est libre.
+# Source unique partagee par le preflight (fail-fast) et par _nginx_up_or_die.
+_port_holder() {
+  local port="$1" exclude="${2:-}" names
+  # NB : le ' || true' est indispensable — sur un port LIBRE, grep ne matche rien
+  # (rc 1) et, sous set -e, l'affectation ferait avorter l'installateur a tort.
+  names=$({ ss -H -ltnp "sport = :$port" 2>/dev/null || true; } | grep -oE '"[^"]+"' | tr -d '"' | sort -u || true)
+  [[ -n "$exclude" ]] && names=$(printf '%s\n' "$names" | grep -vx "$exclude" || true)
+  printf '%s\n' "$names" | grep -v '^$' | paste -sd, - | sed 's/,/, /g' || true
+}
+
 # Demarre nginx de facon robuste, ou echoue avec un diagnostic actionnable.
 # Remplace l'ancien "enable --now nginx && reload" fragile : quand nginx ne
 # pouvait pas lier :80/:443 (port deja pris), le service restait inactif et le
@@ -1278,8 +1299,7 @@ _nginx_up_or_die() {
   #    on le nomme et on s'arrete net (cause racine du "port 80 already in use").
   local p holder
   for p in 80 443; do
-    holder=$({ ss -H -ltnp "sport = :$p" 2>/dev/null || true; } \
-      | grep -oE '"[^"]+"' | tr -d '"' | grep -vx nginx | sort -u | paste -sd', ' - || true)
+    holder=$(_port_holder "$p" nginx)
     [[ -n "$holder" ]] && die "port $p deja utilise par : $holder — liberez-le (ou arretez ce service) puis relancez l'installation."
   done
   # 3) enable (au boot) + (re)start : restart demarre que le service soit actif
