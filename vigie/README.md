@@ -80,6 +80,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Vérificateur de couverture d'ancrage — côté auditeur, sans Vigie ni jq](docs/screenshots/anchor-coverage.png)
 
+![Bundle d'audit complet — l'export inclut anchors.json, vérifiable sans Vigie](docs/screenshots/audit-bundle.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une

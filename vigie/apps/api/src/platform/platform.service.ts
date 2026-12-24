@@ -209,9 +209,14 @@ export class PlatformService {
         snapshot: sealed.snapshot,
       }),
     );
+    // Historique des ancrages de la tête : l'auditeur vérifie la COUVERTURE
+    // temporelle (verify-anchor-coverage.sh) à partir de ce fichier, inclus dans
+    // le même bundle et couvert par le MANIFEST d'intégrité ci-dessous.
+    const anchorsJson = Buffer.from(JSON.stringify(await this.db.anchorHistory(RECENT_EXPORTS)));
     const contentEntries: TarEntry[] = [
       ...perTenant.flat(),
       { name: `snapshots/${sealed.digest}/snapshot.json`, content: snapshotJson },
+      { name: 'anchors.json', content: anchorsJson },
     ];
     // Manifeste d'intégrité du transport (empreintes par fichier + sceau),
     // ajouté AUX entrées de contenu : un auditeur fait `sha256sum -c` AVANT la

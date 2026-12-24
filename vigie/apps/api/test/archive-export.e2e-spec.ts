@@ -84,6 +84,7 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       expect(listing).toContain('reports/exp-alpha/receipt.json');
       expect(listing).toContain('MANIFEST.json');
       expect(listing).toContain('MANIFEST.sha256');
+      expect(listing).toContain('anchors.json'); // historique des ancrages inclus (couverture auditeur)
       expect(gunzipSync(res.body as Buffer).length).toBeGreaterThan(0);
 
       expect(listing).toContain('INDEX.json');
@@ -92,7 +93,12 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
       execFileSync('tar', ['-xzf', gzPath, '-C', extract]);
       // INTÉGRITÉ DU TRANSPORT : sha256sum -c doit passer sur l'arbre extrait.
       const sums = execFileSync('sha256sum', ['-c', '--quiet', 'MANIFEST.sha256'], { cwd: extract }).toString();
-      expect(sums).toBe(''); // --quiet : aucune ligne = tous OK
+      expect(sums).toBe(''); // --quiet : aucune ligne = tous OK ; couvre aussi anchors.json
+
+      // anchors.json : présent, intègre (ci-dessus) et JSON valide (tableau) —
+      // base de verify-anchor-coverage.sh côté auditeur.
+      const anchors = JSON.parse(readFileSync(join(extract, 'anchors.json'), 'utf8')) as unknown;
+      expect(Array.isArray(anchors)).toBe(true);
 
       // INDEX scellé : sceau vérifiable + manifest_digest == sha256(MANIFEST.json).
       const index = JSON.parse(readFileSync(join(extract, 'INDEX.json'), 'utf8')) as {

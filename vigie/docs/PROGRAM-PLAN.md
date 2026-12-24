@@ -924,6 +924,17 @@ contrôle déterministe.
 > aucun réussi, strict on/off) horloge figée ; shellcheck propre ; smoke CI ; RUNBOOK
 > §12. Capture `anchor-coverage.png`. **5ᵉ front** de la supervision d'intégrité.
 
+> ✅ **Bundle d'audit auto-suffisant** : `archive-export` (`GET /platform/compliance/
+> archive-export`) inclut désormais **`anchors.json`** (historique des ancrages) dans
+> le tar.gz, aux côtés des relevés scellés, du snapshot de posture, du `MANIFEST`
+> (+ `MANIFEST.sha256`) et de l'`INDEX` scellé. `anchors.json` est **couvert par le
+> MANIFEST** (donc par `sha256sum -c`) : un auditeur reçoit **un seul tar** et
+> vérifie hors ligne, sans Vigie, toute la chaîne — transport (`sha256sum -c`),
+> relevés + snapshot (`verify-archive-batch.sh`), une ancre (`verify-anchor.sh`) ET
+> la **couverture temporelle** (`verify-anchor-coverage.sh anchors.json`). Tests :
+> e2e — `anchors.json` présent, intègre et JSON valide ; API **178**, RLS **10/10**.
+> Capture `audit-bundle.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
