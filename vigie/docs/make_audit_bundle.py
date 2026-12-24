@@ -13,7 +13,7 @@ tree = [
     (SUB, "vigie-archive-export-2026-12-24.tar.gz"),
     (INK, "├─ reports/&lt;tenant&gt;/releve.pdf + receipt.json"),
     (INK, "├─ snapshots/&lt;digest&gt;/snapshot.json"),
-    (GREEN, "├─ anchors.json        ← NOUVEAU (historique)"),
+    (GREEN, "├─ anchors.json  +  VERIFY.md   ← NOUVEAU"),
     (INK, "├─ MANIFEST.json  +  MANIFEST.sha256"),
     (INK, "└─ INDEX.json  (scellé)"),
 ]

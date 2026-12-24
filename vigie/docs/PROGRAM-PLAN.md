@@ -935,6 +935,14 @@ contrôle déterministe.
 > e2e — `anchors.json` présent, intègre et JSON valide ; API **178**, RLS **10/10**.
 > Capture `audit-bundle.png`.
 
+> ✅ **Fiche d'instructions auditeur embarquée (`VERIFY.md`)** : `archive-export`
+> ajoute `VERIFY.md` au bundle (couvert par le MANIFEST). La fiche décrit les **4
+> étapes** de vérification hors ligne et ce que chacune prouve : `sha256sum -c`
+> (transport), `verify-archive-batch.sh` (relevés + snapshot), `verify-anchor.sh`
+> (une ancre), `verify-anchor-coverage.sh` (couverture). L'auditeur sait quoi lancer
+> **sans consulter le dépôt**. Statique/déterministe. Tests : e2e — `VERIFY.md`
+> présent, intègre et citant les scripts. API **178**. Capture `audit-bundle.png` MAJ.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

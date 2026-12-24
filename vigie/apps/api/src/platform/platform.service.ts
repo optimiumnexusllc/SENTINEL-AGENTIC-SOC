@@ -52,6 +52,37 @@ const SNAPSHOT_TSR_CONTENT_TYPE = 'application/timestamp-reply';
 const DATE_ONLY_LEN = 10; // longueur de 'AAAA-MM-JJ' dans un ISO-8601
 const RECENT_EXPORTS = 100; // borne l'historique des exports
 
+// Fiche d'instructions auditeur embarquée dans le bundle (VERIFY.md). Statique et
+// déterministe : décrit les 4 étapes de vérification et ce que chacune prouve, pour
+// qu'un auditeur sache quoi lancer sans consulter le dépôt. Les scripts cités sont
+// sous vigie/scripts/ (fournis séparément ou via le dépôt public).
+const VERIFY_GUIDE = `# Vérification de ce bundle d'audit (hors ligne, sans Vigie)
+
+Ce tar.gz est auto-suffisant : tout se vérifie avec openssl et des outils POSIX.
+Remplacez <clé> par la clé de sceau HMAC (COMPLIANCE_SIGNING_KEY) et <ca.pem> par
+la CA de l'autorité d'horodatage (TSA), si vous les détenez.
+
+1. Intégrité du transport (aucune altération depuis l'export) :
+   sha256sum -c MANIFEST.sha256
+   -> prouve que chaque fichier du bundle correspond à son empreinte.
+
+2. Relevés scellés + instantané de posture :
+   verify-archive-batch.sh . --key <clé>
+   -> prouve que chaque relevé (releve.pdf) correspond à son reçu scellé.
+
+3. Une ancre de la tête du registre (si vous avez head.json + le jeton) :
+   verify-anchor.sh head.json --key <clé> --ca <ca.pem>
+   -> prouve le sceau HMAC de la tête et son horodatage RFC 3161.
+
+4. Couverture temporelle des ancrages :
+   verify-anchor-coverage.sh anchors.json --max-gap-hours 48 --strict
+   -> prouve qu'il y a eu des ancrages réguliers et récents (pas de trou > 48 h).
+
+INDEX.json porte le catalogue scellé de l'export ; MANIFEST.json les empreintes
+par fichier. Les scripts sont dans vigie/scripts/ du dépôt
+https://github.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC .
+`;
+
 export interface TenantIssueResult {
   tenant: string;
   slug: string;
@@ -217,6 +248,7 @@ export class PlatformService {
       ...perTenant.flat(),
       { name: `snapshots/${sealed.digest}/snapshot.json`, content: snapshotJson },
       { name: 'anchors.json', content: anchorsJson },
+      { name: 'VERIFY.md', content: Buffer.from(VERIFY_GUIDE) },
     ];
     // Manifeste d'intégrité du transport (empreintes par fichier + sceau),
     // ajouté AUX entrées de contenu : un auditeur fait `sha256sum -c` AVANT la
