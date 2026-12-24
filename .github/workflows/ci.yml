@@ -88,6 +88,11 @@ jobs:
           shellcheck -S warning tests/test_check_command.sh
           bash tests/test_check_command.sh
 
+      - name: Bootstrap — alias de diagnostic (check / --check-only)
+        run: |
+          shellcheck -S warning tests/test_bootstrap_check.sh
+          bash tests/test_bootstrap_check.sh
+
       - name: Scale edition — modules compile & tests
         run: |
           python3 -m py_compile scale/*.py

@@ -62,9 +62,9 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <text x="60" y="406" fill="{INK}" font-size="14" font-weight="700">Preuve (tests réels)</text>
 <text x="60" y="432" fill="{GREEN}" font-size="12" font-family="{MONO}">✓ tests/test_check_command.sh : 6/6 (prêt, socle vierge, port pris, serie 5.x, mixte, 2 blocages)</text>
 <text x="60" y="454" fill="{GREEN}" font-size="12" font-family="{MONO}">✓ code de sortie = nombre de blocages (0 = prêt) · shellcheck -S error propre</text>
-<text x="60" y="476" fill="{SUB}" font-size="12">Pour le preflight complet (ressources, NTP, connectivité) : sudo sentinel-soc install --dry-run</text>
+<text x="60" y="476" fill="{SUB}" font-size="12">Exposé aussi par le bootstrap : sudo ./bootstrap.sh check (--check-only). Preflight complet : install --dry-run</text>
 
-<text x="40" y="524" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — SENTINEL-AGENTIC-SOC v4.38.6 · sentinel-soc check (ports 80/443 + série Wazuh + ressources)</text>
+<text x="40" y="524" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — SENTINEL-AGENTIC-SOC v4.38.7 · sentinel-soc check ET ./bootstrap.sh check (lecture seule)</text>
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "check-command.png")

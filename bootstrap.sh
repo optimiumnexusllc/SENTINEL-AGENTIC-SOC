@@ -15,6 +15,9 @@
 #
 #  Tous les arguments sont transmis tels quels à l'installateur
 #  (ex. --force, --dry-run, -y, --only <phases>).
+#
+#  Diagnostic rapide (lecture seule, sans rien installer) :
+#      sudo ./bootstrap.sh check            (ou --check / --check-only)
 # =============================================================================
 set -Eeuo pipefail
 
@@ -25,6 +28,15 @@ log()  { printf '%s[bootstrap]%s %s\n' "$C_B" "$C_0" "$*" >&2; }
 ok()   { printf '%s[bootstrap]%s %s\n' "$C_G" "$C_0" "$*" >&2; }
 warn() { printf '%s[bootstrap]%s %s\n' "$C_Y" "$C_0" "$*" >&2; }
 die()  { printf '%s[bootstrap]%s %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
+
+# Reconnait les alias de diagnostic (check / --check / --check-only) parmi les
+# arguments. Affiche "check" si l'un d'eux est present, sinon rien. Pur/testable.
+_bootstrap_check_requested() {
+  local a
+  for a in "$@"; do
+    case "$a" in check | --check | --check-only) echo check; return 0 ;; esac
+  done
+}
 
 # --- 1) pré-requis ----------------------------------------------------------
 [[ "$(id -u)" -eq 0 ]] || die "à lancer en root : sudo ./bootstrap.sh"
@@ -62,7 +74,13 @@ grep -q 'SENTINEL_VERSION=' "$installer" || die "fichier téléchargé invalide 
 ver="$(grep -m1 'SENTINEL_VERSION=' "$installer" | sed -E 's/.*"([0-9.]+)".*/\1/')"
 ok "SENTINEL-AGENTIC-SOC installer v${ver}"
 
-# --- 3) lancer l'installation (idempotente) ---------------------------------
-log "démarrage du déploiement — journal dans /var/log/sentinel-soc/"
+# --- 3a) diagnostic rapide (lecture seule) si demandé -----------------------
 bash -n "$installer" || die "l'installateur a échoué au contrôle de syntaxe (fichier corrompu ?)."
+if [[ -n "$(_bootstrap_check_requested "$@")" ]]; then
+  log "diagnostic préflight (lecture seule) — aucune installation"
+  exec bash "$installer" check
+fi
+
+# --- 3b) lancer l'installation (idempotente) --------------------------------
+log "démarrage du déploiement — journal dans /var/log/sentinel-soc/"
 exec bash "$installer" "$@"
