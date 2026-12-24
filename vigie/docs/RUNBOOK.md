@@ -261,6 +261,28 @@ bash vigie/scripts/verify-anchor-coverage.sh anchors.json --max-gap-hours 48 --s
 
 Une ancre individuelle se vérifie par ailleurs avec `verify-anchor.sh` (openssl).
 
+## 13. Rotation de la clé de sceau (sans casser l'auditabilité)
+
+Le sceau porte un `key_id` (empreinte `sha256(clé)[0:16]`). Une rotation ne doit
+donc PAS détruire l'ancienne clé : elle reste nécessaire pour vérifier les
+artefacts émis avant la rotation.
+
+1. Générer un nouveau secret et le poser dans le coffre (OpenBao) comme
+   `COMPLIANCE_SIGNING_KEY` ; **conserver l'ancienne valeur** (versions OpenBao, ou
+   un chemin `.../previous`). À partir de là, les nouveaux sceaux portent le nouveau
+   `key_id` automatiquement — aucun changement de code.
+2. Rebâtir le **trousseau d'audit** (courante + anciennes) pour les auditeurs :
+   ```bash
+   printf '%s\n' "$ANCIENNE_CLE" > /tmp/old-keys.txt   # une par ligne
+   bash vigie/scripts/build-keyring.sh --key "$CLE_COURANTE" --keys-file /tmp/old-keys.txt > keyring.txt
+   chmod 600 keyring.txt   # contient les clés : à protéger comme un secret
+   ```
+3. Distribuer `keyring.txt` aux auditeurs ; `verify-anchor.sh` / `verify-archive.sh`
+   / `verify-archive-batch.sh` avec `--keyring keyring.txt` choisissent la bonne clé
+   **par `key_id`**, pour une archive ou une ancre d'avant comme d'après la rotation.
+
+Ne jamais journaliser une clé ni committer `keyring.txt`.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

@@ -981,6 +981,16 @@ contrôle déterministe.
 > (verify-archive `--keyring` en mode snapshot). Une rotation de clé n'invalide donc
 > plus les relevés passés non plus. Capture `key-rotation.png` MAJ.
 
+> ✅ **Rotation de clé outillée (`build-keyring.sh`)** : la rotation devient une
+> opération documentée et exploitable, pas un risque. `scripts/build-keyring.sh`
+> fabrique le trousseau d'audit (lignes `key_id:clé`, dédoublonnées) à partir de la
+> clé courante et des anciennes (`--key`, `--keys-file`), empreinte identique à
+> `keyFingerprint` côté Vigie. RUNBOOK **§13** (procédure : conserver l'ancienne clé
+> dans le coffre, rebâtir le trousseau, distribuer aux auditeurs). Tests :
+> `scripts/test-build-keyring.sh` **4/4** (empreinte, args+fichier, dédoublonnage,
+> ancre ancienne vérifiée via trousseau construit) ; shellcheck propre ; smoke CI.
+> Capture `rotation-procedure.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

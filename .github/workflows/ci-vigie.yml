@@ -143,6 +143,11 @@ jobs:
           shellcheck -S warning vigie/scripts/verify-anchor-coverage.sh vigie/scripts/test-anchor-coverage.sh
           bash vigie/scripts/test-anchor-coverage.sh
 
+      - name: Construction du trousseau d'audit — tests (rotation de clé)
+        run: |
+          shellcheck -S warning vigie/scripts/build-keyring.sh vigie/scripts/test-build-keyring.sh
+          bash vigie/scripts/test-build-keyring.sh
+
       - name: Doc chaîne probante — captures référencées présentes (anti-rot)
         run: |
           doc=vigie/docs/COMPLIANCE-CHAIN.md

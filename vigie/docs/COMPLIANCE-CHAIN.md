@@ -98,4 +98,18 @@ d'audit*).
 - Déploiement : overlays prod + actif/actif + actif/passif validés `kubeconform` ;
   sondes + alertes présentes dans les trois topologies (smoke CI).
 
+## 7. Rotation de la clé de sceau
+
+Le `key_id` (empreinte `sha256(clé)[0:16]`) versionne chaque sceau (tête, relevés,
+index, snapshot). Lors d'une rotation, on **conserve** l'ancienne clé et on rebâtit
+le trousseau d'audit :
+
+```bash
+scripts/build-keyring.sh --key "$CLE_COURANTE" --keys-file old-keys.txt > keyring.txt
+```
+
+Les vérificateurs (`verify-anchor.sh`, `verify-archive.sh`, `verify-archive-batch.sh`)
+prennent `--keyring keyring.txt` et choisissent la clé **par `key_id`** — les
+artefacts d'avant comme d'après la rotation restent vérifiables. Détails : RUNBOOK §13.
+
 *Document de référence tenu à jour avec le code.*
