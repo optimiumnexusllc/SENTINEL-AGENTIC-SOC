@@ -130,6 +130,17 @@ jobs:
           shellcheck -S warning vigie/scripts/verify-anchor-coverage.sh vigie/scripts/test-anchor-coverage.sh
           bash vigie/scripts/test-anchor-coverage.sh
 
+      - name: Doc chaîne probante — captures référencées présentes (anti-rot)
+        run: |
+          doc=vigie/docs/COMPLIANCE-CHAIN.md
+          test -f "$doc" || { echo "$doc manquant"; exit 1; }
+          miss=0
+          for img in $(grep -oE 'screenshots/[A-Za-z0-9._-]+\.png' "$doc" | sort -u); do
+            test -f "vigie/docs/$img" || { echo "capture manquante: $img"; miss=1; }
+          done
+          [ "$miss" = 0 ] && echo "toutes les captures référencées existent"
+          exit "$miss"
+
   deploy-manifests:
     runs-on: ubuntu-latest
     steps:

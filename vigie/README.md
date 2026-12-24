@@ -151,6 +151,7 @@ vigie/
 ## Par où commencer
 1. `docs/PROGRAM-PLAN.md` — la feuille de route, l'état des phases et ce que « enterprise‑grade » exige.
 2. `docs/ARCHITECTURE.md` / `docs/ARCHITECTURE-HA.md` — la cible technique et la haute disponibilité.
+   `docs/COMPLIANCE-CHAIN.md` — la chaîne probante (tamper-evidence) de bout en bout et sa supervision.
 3. `packages/contracts/openapi.yaml` + `packages/db/schema.sql` — les contrats (API + schéma/RLS).
 4. `apps/api` + `apps/portal` — le code livré, avec ses tests (`npm run verify`).
 5. `CLAUDE.md` — comment on construit (et comment l'IA est garde‑fouée).

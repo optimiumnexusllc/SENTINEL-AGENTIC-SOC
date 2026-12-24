@@ -952,6 +952,14 @@ contrôle déterministe.
 > portail pure (aucun changement API). Tests : **+1** portail (getter + présence du
 > lien) → **114**. Capture `portal-export.png`.
 
+> ✅ **Document de référence `COMPLIANCE-CHAIN.md`** : récapitule la chaîne probante
+> de bout en bout (registre chaîné → sceau → horodatage RFC 3161 → archive WORM),
+> les **cinq fronts** de supervision (opérateur, planifié, historique, fraîcheur,
+> sonde), le **bundle auditeur** auto-suffisant et sa chaîne de vérification
+> (4 étapes openssl/POSIX), les endpoints et les garanties de test (RLS 10, API 178,
+> portail 114). Galerie de captures intégrée. **Garde anti-rot CI** : toute capture
+> référencée doit exister. Lié depuis le README.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
