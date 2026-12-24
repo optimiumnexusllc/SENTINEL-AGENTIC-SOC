@@ -12,6 +12,7 @@ import type {
   ChainVerifyResult,
   ExportLogHead,
   AnchorResult,
+  AnchorLogEntry,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -206,6 +207,12 @@ export async function anchorExportLog(token: string): Promise<AnchorResult> {
   const res = await fetch(`${apiBase()}/v1/platform/compliance/export-log/anchor`, { method: 'POST', headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API ancrage du journal a répondu ${res.status}`);
   return (await res.json()) as AnchorResult;
+}
+
+export async function getAnchorHistory(token: string): Promise<AnchorLogEntry[]> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance/export-log/anchors`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API historique d'ancrage a répondu ${res.status}`);
+  return (await res.json()) as AnchorLogEntry[];
 }
 
 export async function getPlatformComplianceCsv(token: string): Promise<string> {

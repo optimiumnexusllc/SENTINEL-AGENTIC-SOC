@@ -890,6 +890,17 @@ contrôle déterministe.
 > §12. Capture `anchor-cron.png`. **Supervision bouclée** : opérateur (bouton) +
 > planifié (CronJob) + sonde `/integrityz` + auditeur (`verify-anchor.sh`).
 
+> ✅ **Historique des ancrages (API + portail)** : table GLOBALE append-only
+> `anchor_log` (`GRANT SELECT,INSERT` / `REVOKE UPDATE,DELETE`, **contrôle RLS 10**).
+> `anchorHead` y trace chaque tentative (aboutie ou non : `head_hash`, `archived`,
+> `object_key`, `signed`, `timestamped`, `at`). `GET /v1/platform/compliance/
+> export-log/anchors` (rôle plateforme) + OpenAPI. Portail : getter + BFF +
+> affichage **« Dernier ancrage »** dans le panneau d'intégrité (rafraîchi après
+> « Ancrer maintenant »). L'opérateur constate d'un coup d'œil que l'ancrage
+> (planifié + à la demande) fonctionne. Tests : RLS **10/10** ; API **176** (e2e :
+> après ancrage, `/anchors` renvoie l'événement) ; portail **113** (getter +
+> affichage). Capture `anchor-log.png`. Complète bouton + CronJob + sonde + verify-anchor.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -24,6 +24,16 @@ export interface ExportLogRow {
   entry_hash: string;
 }
 
+export interface AnchorLogRow {
+  id: string;
+  head_hash: string;
+  archived: boolean;
+  object_key: string | null;
+  signed: boolean;
+  timestamped: boolean;
+  at: Date;
+}
+
 // Ligne du journal chaîné avec `at` normalisé en ISO (base du hash reproductible).
 export interface ExportChainRow {
   id: string;
@@ -175,6 +185,27 @@ export class DbService implements OnModuleDestroy {
     const r = await this.writePool.query<ExportLogRow>(
       `SELECT id::text, actor, index_digest, reports, manifest_digest, at, prev_hash, entry_hash
        FROM export_log ORDER BY at DESC LIMIT $1`,
+      [limit],
+    );
+    return r.rows;
+  }
+
+  /** Enregistre une tentative d'ancrage (aboutie ou non) dans l'historique. */
+  async recordAnchor(row: Omit<AnchorLogRow, 'id' | 'at'>): Promise<AnchorLogRow> {
+    const r = await this.writePool.query<AnchorLogRow>(
+      `INSERT INTO anchor_log (head_hash, archived, object_key, signed, timestamped)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id::text, head_hash, archived, object_key, signed, timestamped, at`,
+      [row.head_hash, row.archived, row.object_key, row.signed, row.timestamped],
+    );
+    return r.rows[0];
+  }
+
+  /** Historique des ancrages (plus récents d'abord). */
+  async anchorHistory(limit: number): Promise<AnchorLogRow[]> {
+    const r = await this.writePool.query<AnchorLogRow>(
+      `SELECT id::text, head_hash, archived, object_key, signed, timestamped, at
+       FROM anchor_log ORDER BY at DESC LIMIT $1`,
       [limit],
     );
     return r.rows;

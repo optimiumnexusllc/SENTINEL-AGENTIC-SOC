@@ -162,6 +162,20 @@ CREATE TABLE export_log (
   entry_hash      text NOT NULL      -- sha256(prev_hash || contenu canonique de la ligne)
 );
 
+-- anchor_log : historique des ANCRAGES de la tête du registre (événements). Table
+-- GLOBALE (hors RLS, niveau plateforme), APPEND-ONLY. Chaque tentative d'ancrage
+-- (à la demande ou planifiée) y est tracée, qu'elle ait abouti (archived=true) ou
+-- non (coffre absent). Permet à l'opérateur de voir que l'ancrage tourne bien.
+CREATE TABLE anchor_log (
+  id          bigserial PRIMARY KEY,
+  head_hash   text NOT NULL,                 -- tête ancrée (dernier entry_hash)
+  archived    boolean NOT NULL,              -- true si écrite dans le coffre WORM
+  object_key  text,                          -- clé de l'objet archivé (null si non archivé)
+  signed      boolean NOT NULL,              -- sceau HMAC présent
+  timestamped boolean NOT NULL,              -- horodatage RFC 3161 présent
+  at          timestamptz NOT NULL DEFAULT now()
+);
+
 -- ---------------------------------------------------------------- SOAR / playbooks
 -- Exécution gouvernée des playbooks de réponse : « l'IA propose, le code
 -- vérifie ». Un run est créé pour un constat ; chaque action porte une DÉCISION
@@ -324,6 +338,10 @@ REVOKE UPDATE, DELETE ON report_issuance FROM vigie_app;
 GRANT SELECT, INSERT ON export_log TO vigie_app;
 REVOKE UPDATE, DELETE ON export_log FROM vigie_app;
 GRANT USAGE ON SEQUENCE export_log_id_seq TO vigie_app;
+-- anchor_log : table globale (hors RLS), append-only (historique des ancrages).
+GRANT SELECT, INSERT ON anchor_log TO vigie_app;
+REVOKE UPDATE, DELETE ON anchor_log FROM vigie_app;
+GRANT USAGE ON SEQUENCE anchor_log_id_seq TO vigie_app;
 -- audit_log.id est un bigserial : le rôle applicatif doit pouvoir avancer la séquence.
 GRANT USAGE ON SEQUENCE audit_log_id_seq TO vigie_app;
 

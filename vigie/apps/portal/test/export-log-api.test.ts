@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getExportLogVerify, getExportLogHead, anchorExportLog } from '@/lib/api';
-import type { ChainVerifyResult, ExportLogHead, AnchorResult } from '@/lib/types';
+import { getExportLogVerify, getExportLogHead, anchorExportLog, getAnchorHistory } from '@/lib/api';
+import type { ChainVerifyResult, ExportLogHead, AnchorResult, AnchorLogEntry } from '@/lib/types';
 
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
@@ -71,5 +71,17 @@ describe('client API registre des exports', () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/platform/compliance/export-log/anchor');
     const opts = (fetchMock.mock.calls[0]?.[1] ?? {}) as { method: string };
     expect(opts.method).toBe('POST');
+  });
+
+  it('relaie l’historique des ancrages (plus récents d’abord)', async () => {
+    const entries: AnchorLogEntry[] = [
+      { id: '2', head_hash: 'abc123', archived: true, object_key: 'anchors/abc123/head.json', signed: true, timestamped: true, at: '2026-12-24T12:00:00.000Z' },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => entries });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await getAnchorHistory('jeton');
+    expect(res).toHaveLength(1);
+    expect(res[0]?.archived).toBe(true);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/platform/compliance/export-log/anchors');
   });
 });

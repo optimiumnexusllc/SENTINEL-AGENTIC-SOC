@@ -38,6 +38,7 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     await admin.query(`ALTER ROLE vigie_app WITH LOGIN PASSWORD 'vigie'`);
     await admin.query('TRUNCATE tenant RESTART IDENTITY CASCADE');
     await admin.query('TRUNCATE export_log RESTART IDENTITY'); // chaîne propre pour cette suite (table globale, hors cascade)
+    await admin.query('TRUNCATE anchor_log RESTART IDENTITY'); // historique d'ancrage propre (table globale)
     await admin.query(`INSERT INTO tenant(id, slug, name) VALUES ($1,'exp-alpha','Alpha'),($2,'exp-beta','Beta')`, [TENANT_A, TENANT_B]);
     await admin.query(`INSERT INTO tenant_profile(tenant_id, is_manufacturer) VALUES ($1,true),($2,false)`, [TENANT_A, TENANT_B]);
     await admin.end();
@@ -203,6 +204,16 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     expect(res.body.seal).toBe(createHmac('sha256', KEY).update(res.body.head_hash, 'utf8').digest('hex'));
     expect(res.body.archived).toBe(false); // coffre non configuré -> pas de faux succès
     expect(res.body.key).toBeNull();
+
+    // L'événement d'ancrage (même non abouti) est tracé dans l'historique.
+    const hist = await srv()
+      .get('/v1/platform/compliance/export-log/anchors')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(hist.status).toBe(HttpStatus.OK);
+    expect(Array.isArray(hist.body)).toBe(true);
+    expect(hist.body.length).toBeGreaterThan(0);
+    expect(hist.body[0].head_hash).toBe(res.body.head_hash);
+    expect(hist.body[0].archived).toBe(false);
   });
 
   it('refuse l’ancrage sans le rôle plateforme (403)', async () => {

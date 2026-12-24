@@ -3,7 +3,7 @@ import { ComplianceService } from '../compliance/compliance.service';
 import { ClusterService } from '../cluster/cluster.service';
 import { IncidentsService } from '../incidents/incidents.service';
 import { TenantsService } from '../tenants/tenants.service';
-import { DbService, type ExportLogRow } from '../db/db.service';
+import { DbService, type ExportLogRow, type AnchorLogRow } from '../db/db.service';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { contentDigest, sealDigest } from '../compliance/seal';
@@ -287,7 +287,20 @@ export class PlatformService {
     const head = await this.exportLogHead();
     if (head.head_hash === null) return { ...head, archived: false, key: null };
     const res = await this.archiveHead(head);
+    // Trace l'événement d'ancrage (abouti ou non) dans l'historique append-only.
+    await this.db.recordAnchor({
+      head_hash: head.head_hash,
+      archived: res.ok,
+      object_key: res.key,
+      signed: head.signed,
+      timestamped: head.timestamped,
+    });
     return { ...head, archived: res.ok, key: res.key };
+  }
+
+  /** Historique des ancrages (plus récents d'abord). */
+  anchorHistory(): Promise<AnchorLogRow[]> {
+    return this.db.anchorHistory(RECENT_EXPORTS);
   }
 
   private async archiveHead(head: ExportLogHeadSeal): Promise<{ ok: boolean; key: string | null }> {

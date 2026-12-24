@@ -180,6 +180,28 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+-- 10) Historique des ancrages : table GLOBALE (hors RLS) mais APPEND-ONLY. Le rôle
+-- applicatif peut insérer et lire, mais ni modifier ni supprimer (trace d'ancrage).
+SET ROLE vigie_app;
+INSERT INTO anchor_log(head_hash, archived, object_key, signed, timestamped)
+  VALUES ('genesis-hash', false, NULL, true, false);
+DO $$ BEGIN
+  IF (SELECT count(*) FROM anchor_log) < 1 THEN
+    RAISE EXCEPTION 'FAIL: anchor_log non lisible par le rôle applicatif';
+  END IF;
+  BEGIN
+    UPDATE anchor_log SET archived = true;
+    RAISE EXCEPTION 'FAIL append-only: UPDATE de l''historique d''ancrage accepté';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    DELETE FROM anchor_log;
+    RAISE EXCEPTION 'FAIL append-only: DELETE de l''historique d''ancrage accepté';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (9 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (10 contrôles passés)'
 \echo '================================'

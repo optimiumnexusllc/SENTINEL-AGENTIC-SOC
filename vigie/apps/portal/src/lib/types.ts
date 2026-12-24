@@ -189,6 +189,16 @@ export interface AnchorResult extends ExportLogHead {
   key: string | null;
 }
 
+export interface AnchorLogEntry {
+  id: string;
+  head_hash: string;
+  archived: boolean;
+  object_key: string | null;
+  signed: boolean;
+  timestamped: boolean;
+  at: string;
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;

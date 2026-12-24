@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactElement } from 'react';
-import type { ChainVerifyResult, ExportLogHead, AnchorResult } from '@/lib/types';
+import type { ChainVerifyResult, ExportLogHead, AnchorResult, AnchorLogEntry } from '@/lib/types';
 
 type State =
   | { kind: 'loading' }
@@ -68,6 +68,13 @@ async function settled<T>(path: string): Promise<T | null> {
 export function LogIntegrity(): ReactElement {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [anchor, setAnchor] = useState<AnchorState>({ kind: 'idle' });
+  const [lastAnchor, setLastAnchor] = useState<AnchorLogEntry | null>(null);
+
+  const refreshAnchors = async (): Promise<void> => {
+    const list = await settled<AnchorLogEntry[]>('/api/export-log-anchors');
+    const first = list === null ? undefined : list[0];
+    if (first !== undefined) setLastAnchor(first);
+  };
 
   const onAnchor = async (): Promise<void> => {
     setAnchor({ kind: 'running' });
@@ -78,6 +85,7 @@ export function LogIntegrity(): ReactElement {
         return;
       }
       setAnchor({ kind: 'done', result: (await res.json()) as AnchorResult });
+      await refreshAnchors();
     } catch {
       setAnchor({ kind: 'error' });
     }
@@ -96,6 +104,7 @@ export function LogIntegrity(): ReactElement {
         return;
       }
       setState({ kind: 'ready', verify, head });
+      await refreshAnchors();
     };
     void load();
     return (): void => {
@@ -170,6 +179,13 @@ export function LogIntegrity(): ReactElement {
             Télécharger head.json à ancrer
           </a>{' '}
           — à horodater chez un tiers, puis vérifiable par scripts/verify-anchor.sh (openssl seul, sans Vigie).
+        </p>
+      )}
+
+      {lastAnchor !== null && (
+        <p>
+          Dernier ancrage : {lastAnchor.at} —{' '}
+          {lastAnchor.archived ? `archivé (${lastAnchor.object_key ?? ''})` : 'non archivé (coffre non configuré)'}
         </p>
       )}
 

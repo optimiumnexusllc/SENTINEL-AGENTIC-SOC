@@ -2,7 +2,7 @@ import { ConflictException, Controller, ForbiddenException, Get, Header, HttpCod
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot, type ExportLogHeadSeal, type AnchorResult } from './platform.service';
-import type { ExportLogRow } from '../db/db.service';
+import type { ExportLogRow, AnchorLogRow } from '../db/db.service';
 import type { ChainVerifyResult } from './export-chain';
 import { overviewToCsv } from './csv';
 
@@ -58,6 +58,13 @@ export class PlatformController {
   exportHistory(@Req() req: AuthedRequest): Promise<ExportLogRow[]> {
     requirePlatform(req);
     return this.svc.exportHistory();
+  }
+
+  // Historique des ancrages de la tête (à la demande + planifiés, aboutis ou non).
+  @Get('compliance/export-log/anchors')
+  anchorHistory(@Req() req: AuthedRequest): Promise<AnchorLogRow[]> {
+    requirePlatform(req);
+    return this.svc.anchorHistory();
   }
 
   // Vérifie le registre CHAÎNÉ des exports (détecte altération/insertion/omission).

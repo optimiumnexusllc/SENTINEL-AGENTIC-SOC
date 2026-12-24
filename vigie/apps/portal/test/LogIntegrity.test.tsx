@@ -23,13 +23,15 @@ const HEAD: ExportLogHead = {
   at: '2026-12-24T07:00:00.000Z',
 };
 
-function routeMock(verify: Response | null, head: Response, anchor?: Response): (path: string) => Promise<Response> {
+function routeMock(verify: Response | null, head: Response, anchor?: Response, anchors?: Response): (path: string) => Promise<Response> {
   const byVerify = (): Promise<Response> => (verify === null ? Promise.reject(new Error('down')) : Promise.resolve(verify));
   const byAnchor = (): Promise<Response> => (anchor === undefined ? Promise.reject(new Error('no anchor')) : Promise.resolve(anchor));
+  const byAnchors = (): Promise<Response> => (anchors === undefined ? Promise.reject(new Error('no anchors')) : Promise.resolve(anchors));
   const dispatch: Record<string, () => Promise<Response>> = {
     '/api/export-log-verify': byVerify,
     '/api/export-log-head': () => Promise.resolve(head),
     '/api/export-log-anchor': byAnchor,
+    '/api/export-log-anchors': byAnchors,
   };
   return (path: string): Promise<Response> => (dispatch[path] ?? ((): Promise<Response> => Promise.reject(new Error('404'))))();
 }
@@ -64,6 +66,17 @@ describe('LogIntegrity', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(errResponse()));
     render(<LogIntegrity />);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Supervision indisponible'));
+  });
+
+  it('affiche le dernier ancrage depuis l’historique', async () => {
+    const intact: ChainVerifyResult = { ok: true, checked: TOTAL_LINKS, total: TOTAL_LINKS, broken_at: null, reason: null };
+    const history = [
+      { id: '1', head_hash: 'abc', archived: true, object_key: 'anchors/abc/head.json', signed: true, timestamped: true, at: '2026-12-24T12:00:00.000Z' },
+    ];
+    vi.stubGlobal('fetch', vi.fn((p: string) => routeMock(okResponse(intact), okResponse(HEAD), undefined, okResponse(history))(p)));
+    render(<LogIntegrity />);
+    const hasLast = (content: string): boolean => content.includes('Dernier ancrage');
+    await waitFor(() => expect(screen.getByText(hasLast)).toBeInTheDocument());
   });
 
   it('ancre la tête et signale honnêtement un coffre non configuré (archived=false)', async () => {
