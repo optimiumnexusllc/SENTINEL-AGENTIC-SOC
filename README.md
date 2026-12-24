@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.8-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.9-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -267,6 +267,7 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 - **Édition Scale** — 15 tests du bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités).
 - **Cohérence de version** — `VERSION`, la version de l'installateur **et le badge du README** sont alignés (garde CI anti-dérive).
 - **Installateur prêt à l'emploi** — `bootstrap.sh` et les installateurs sont versionnés **exécutables** (une garde CI vérifie le bit `+x`), donc `sudo ./bootstrap.sh` fonctionne dès le `git clone`.
+- **Porte locale en une commande** — `make test` rejoue **115 tests** (41 shell + 74 Python : copilot, Scale, pack de contenu) ; `make check` ajoute lint + équilibre des heredocs. Mêmes contrôles qu'en CI, avant de pousser.
 
 Côté exécution, la plateforme applique le moindre privilège (services dédiés, actions privilégiées désactivées par défaut, secrets hors dépôt) et fournit `sudo sentinel-soc healthcheck` pour un contrôle de santé complet, test IA et isolation multi-tenant inclus.
 

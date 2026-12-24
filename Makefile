@@ -23,11 +23,14 @@ check:           ## lint + équilibre des heredocs + tests unitaires shell
 	 echo "heredocs EMBED $$open/$$close"; [ "$$open" = "$$close" ]
 	@$(MAKE) test
 
-test:            ## exécute les tests unitaires shell (install + bootstrap)
+test:            ## porte locale complète : tests shell + Python (miroir de la CI)
 	@for t in tests/test_nginx_up.sh tests/test_wazuh_series_guard.sh \
 	          tests/test_check_command.sh tests/test_bootstrap_check.sh; do \
 	  echo "== $$t =="; bash "$$t" || exit 1; \
 	done
+	@echo "== Python : copilot ==";  python3 -m unittest tests/test_copilot_pipeline.py
+	@echo "== Python : scale ==";    python3 -m unittest discover -s scale/tests
+	@echo "== Python : content ==";  python3 -m unittest discover -s content/tests
 
 version:         ## affiche la version de l'installateur
 	@grep -m1 'readonly SENTINEL_VERSION=' $(INSTALLER) | sed -E 's/.*"([0-9.]+)".*/\1/'

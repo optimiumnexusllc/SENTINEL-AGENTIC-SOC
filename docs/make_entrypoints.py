@@ -50,10 +50,10 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <text x="60" y="358" fill="{CYAN}" font-size="12" font-family="{MONO}">install / deploy   déploie la plateforme (sudo)       preflight   diagnostic hôte lecture seule (sudo)</text>
 <text x="60" y="380" fill="{CYAN}" font-size="12" font-family="{MONO}">dry-run           plan sans modification (sudo)       check       lint + heredocs + tests unitaires</text>
 <text x="60" y="402" fill="{CYAN}" font-size="12" font-family="{MONO}">test              tests unitaires shell               lint        bash -n + shellcheck -S error</text>
-<text x="60" y="438" fill="{GREEN}" font-size="12" font-family="{MONO}">✓ CI : make install/deploy/preflight/dry-run vérifiés exec-bit-proof · make check = 41 tests verts</text>
+<text x="60" y="438" fill="{GREEN}" font-size="12" font-family="{MONO}">✓ CI : make install/deploy/preflight/dry-run vérifiés exec-bit-proof · make test = 115 tests verts (41 shell + 74 Python)</text>
 <text x="60" y="462" fill="{SUB}" font-size="12">Correctif du Makefile : deploy/dry-run n'appellent plus « ./bootstrap.sh » (qui échouait sans bit +x).</text>
 
-<text x="40" y="504" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — SENTINEL-AGENTIC-SOC v4.38.8 · make install | make preflight | make check</text>
+<text x="40" y="504" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — SENTINEL-AGENTIC-SOC v4.38.9 · make install · make preflight · make test (115 tests)</text>
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "entrypoints.png")
