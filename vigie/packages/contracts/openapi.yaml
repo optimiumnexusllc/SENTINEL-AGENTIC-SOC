@@ -462,6 +462,7 @@ paths:
                   algorithm:       { type: string }
                   signed:          { type: boolean }
                   seal:            { type: string, nullable: true }
+                  key_id:          { type: string, nullable: true, description: empreinte de la clé de sceau (versionnage) }
                   timestamped:     { type: boolean }
                   timestamp_token: { type: string, nullable: true, description: jeton RFC 3161 (base64) }
                   at:              { type: string, format: date-time }
@@ -490,6 +491,7 @@ paths:
                   algorithm:       { type: string }
                   signed:          { type: boolean }
                   seal:            { type: string, nullable: true }
+                  key_id:          { type: string, nullable: true, description: empreinte de la clé de sceau (versionnage) }
                   timestamped:     { type: boolean }
                   timestamp_token: { type: string, nullable: true, description: jeton RFC 3161 (base64) }
                   at:              { type: string, format: date-time }

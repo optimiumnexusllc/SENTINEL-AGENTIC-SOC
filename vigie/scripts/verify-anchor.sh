@@ -6,18 +6,25 @@
 # Permet de confirmer une ancre PASSÉE indépendamment de Vigie.
 #
 # Usage :
-#   verify-anchor.sh <head.json> [--tsr <fichier.tsr>] [--key <cle>] [--ca <tsa-ca.pem>]
+#   verify-anchor.sh <head.json> [--tsr <f.tsr>] [--key <cle>] [--keyring <f>] [--ca <tsa-ca.pem>]
 # Le jeton d'horodatage est pris dans --tsr, sinon décodé du champ base64
 # timestamp_token de head.json.
+#
+# Rotation de clé : head.json porte un key_id (empreinte de la clé de sceau). Avec
+# --keyring <fichier> (lignes « key_id:cle »), le script choisit AUTOMATIQUEMENT la
+# clé dont l'empreinte correspond au key_id de l'ancre — une ancre ancienne reste
+# donc vérifiable après rotation. --key force une clé précise (son empreinte est
+# confrontée au key_id si présent).
 set -euo pipefail
 
 HEAD="${1:-}"
-TSR=""; KEY=""; CA=""
+TSR=""; KEY=""; CA=""; KEYRING=""
 shift || true
 while [ $# -gt 0 ]; do
   case "$1" in
     --tsr) TSR="${2:-}"; shift 2 ;;
     --key) KEY="${2:-}"; shift 2 ;;
+    --keyring) KEYRING="${2:-}"; shift 2 ;;
     --ca)  CA="${2:-}";  shift 2 ;;
     *) echo "argument inconnu : $1" >&2; exit 2 ;;
   esac
@@ -36,8 +43,12 @@ skip() { echo "  [SKIP] $1"; }
 # Extrait une valeur de chaîne JSON (clé $2) du fichier $1 (sans dépendance).
 json_str() { { grep -o "\"$2\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$1" || true; } | head -1 | sed 's/.*:[[:space:]]*"\(.*\)"$/\1/'; }
 
+# Empreinte publique d'une clé : sha256(clé) tronqué à 16 hex (= key_id Vigie).
+key_fpr() { printf '%s' "$1" | openssl dgst -sha256 -r | sed 's/ .*//' | cut -c1-16; }
+
 HEAD_HASH="$(json_str "$HEAD" head_hash)"
 SEAL="$(json_str "$HEAD" seal)"
+KEY_ID="$(json_str "$HEAD" key_id)"
 TOKEN_B64="$(json_str "$HEAD" timestamp_token)"
 
 echo "Vérification de l'ancre : $HEAD"
@@ -47,9 +58,28 @@ if [ -z "$HEAD_HASH" ]; then
 fi
 ok "head_hash présent ($HEAD_HASH)"
 
+# 0) Résolution de la clé via le trousseau si --key n'est pas donné : on choisit
+#    la clé dont l'empreinte == key_id de l'ancre (vérifiable après rotation).
+[ -n "$KEY_ID" ] && ok "key_id de l'ancre : $KEY_ID"
+if [ -z "$KEY" ] && [ -n "$KEYRING" ] && [ -f "$KEYRING" ] && [ -n "$KEY_ID" ]; then
+  KR_LINE="$(grep -E "^${KEY_ID}[: ]" "$KEYRING" 2>/dev/null | head -1 || true)"
+  if [ -n "$KR_LINE" ]; then
+    KEY="$(printf '%s' "$KR_LINE" | sed -E "s/^${KEY_ID}[: ]//")"
+    ok "clé sélectionnée dans le trousseau par key_id"
+  else
+    skip "aucune clé pour key_id=$KEY_ID dans le trousseau"
+  fi
+fi
+# Si une clé est fournie ET que l'ancre porte un key_id, confronter les empreintes.
+if [ -n "$KEY" ] && [ -n "$KEY_ID" ]; then
+  if [ "$(key_fpr "$KEY")" != "$KEY_ID" ]; then
+    bad "l'empreinte de la clé fournie != key_id de l'ancre (mauvaise clé/rotation)"
+  fi
+fi
+
 # 1) Sceau de la tête : HMAC-SHA256(head_hash, clé) == seal (si clé fournie).
 if [ -z "$KEY" ]; then
-  skip "clé non fournie (--key) : sceau de la tête non vérifié"
+  skip "clé non fournie (--key/--keyring) : sceau de la tête non vérifié"
 elif [ -z "$SEAL" ]; then
   skip "tête non scellée (seal absent)"
 else

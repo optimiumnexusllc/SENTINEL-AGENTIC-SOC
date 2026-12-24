@@ -37,6 +37,21 @@ export function sealDigest(digest: string, key: string | undefined): string | nu
   return createHmac('sha256', key).update(digest, 'utf8').digest('hex');
 }
 
+// Longueur de l'empreinte de clé (hex) : 16 = 8 octets, assez pour distinguer des
+// clés sans exposer la clé. L'empreinte EST publique (elle voyage avec le sceau).
+const KEY_ID_LEN = 16;
+
+/**
+ * Empreinte publique et stable d'une clé de sceau : sha256(clé) tronqué. Sert de
+ * `key_id` versionnant le sceau : après rotation, le key_id change tout seul, et un
+ * auditeur retrouve la bonne clé dans son trousseau par empreinte — sans variable
+ * d'environnement dédiée. Ne révèle pas la clé (pré-image SHA-256). null si pas de clé.
+ */
+export function keyFingerprint(key: string | undefined): string | null {
+  if (!key) return null;
+  return createHash('sha256').update(key, 'utf8').digest('hex').slice(0, KEY_ID_LEN);
+}
+
 export interface Seal {
   algorithm: string;
   digest: string; // sha256 hex du contenu canonique

@@ -960,6 +960,17 @@ contrôle déterministe.
 > portail 114). Galerie de captures intégrée. **Garde anti-rot CI** : toute capture
 > référencée doit exister. Lié depuis le README.
 
+> ✅ **Versionnage de la clé de sceau (`key_id`) — rotation** : le sceau de la tête
+> porte désormais `key_id = sha256(clé)[0:16]` (empreinte publique, n'expose pas la
+> clé). Après rotation, le `key_id` change seul ; un auditeur fournit un **trousseau**
+> (`verify-anchor.sh --keyring`, lignes `key_id:clé`) et la bonne clé est choisie
+> **par empreinte** — une ancre ancienne reste vérifiable. `--key` force une clé et
+> son empreinte est confrontée au `key_id` (rejet si incohérent). `keyFingerprint`
+> pur ; `key_id` sur `/export-log/head` + `/anchor` (OpenAPI + types portail +
+> VERIFY.md). Tests : seal.spec (empreinte stable/distincte/nulle) → API **179** ;
+> e2e (`head.key_id` == empreinte) ; smoke CI (trousseau sélectionne par key_id).
+> Capture `key-rotation.png`. Lève la dette de sécurité de la chaîne.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

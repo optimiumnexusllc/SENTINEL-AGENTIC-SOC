@@ -123,7 +123,12 @@ jobs:
           if bash vigie/scripts/verify-anchor.sh /tmp/head-bad.json --key "$KEY"; then
             echo "ERREUR : une ancre au sceau falsifié a été acceptée" >&2; exit 1
           fi
-          echo "smoke ancre OK : tête authentique acceptée, sceau falsifié rejeté"
+          # Rotation : head porte key_id ; le trousseau sélectionne la clé par empreinte.
+          KID=$(printf '%s' "$KEY" | openssl dgst -sha256 -r | sed 's/ .*//' | cut -c1-16)
+          printf '{"head_hash":"%s","count":1,"seal":"%s","key_id":"%s","timestamp_token":null}' "$HH" "$SEAL" "$KID" > /tmp/head-kid.json
+          printf 'vieuxkeyfpr000000:ancienne-cle\n%s:%s\n' "$KID" "$KEY" > /tmp/keyring.txt
+          bash vigie/scripts/verify-anchor.sh /tmp/head-kid.json --keyring /tmp/keyring.txt
+          echo "smoke ancre OK : authentique acceptée, falsifié rejeté, trousseau sélectionne par key_id"
 
       - name: Vérificateur de couverture d'ancrage — tests (sans jq, horloge figée)
         run: |

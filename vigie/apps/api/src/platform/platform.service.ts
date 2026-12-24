@@ -6,7 +6,7 @@ import { TenantsService } from '../tenants/tenants.service';
 import { DbService, type ExportLogRow, type AnchorLogRow } from '../db/db.service';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { contentDigest, sealDigest } from '../compliance/seal';
+import { contentDigest, sealDigest, keyFingerprint } from '../compliance/seal';
 import { archiveConfigFromEnv, archivePut } from '../compliance/archive';
 import { buildTar, type TarEntry } from './tar';
 import { buildManifest } from './manifest';
@@ -73,6 +73,9 @@ la CA de l'autorité d'horodatage (TSA), si vous les détenez.
 3. Une ancre de la tête du registre (si vous avez head.json + le jeton) :
    verify-anchor.sh head.json --key <clé> --ca <ca.pem>
    -> prouve le sceau HMAC de la tête et son horodatage RFC 3161.
+   Après rotation de clé : head.json porte un key_id ; fournissez un trousseau
+   (lignes « key_id:clé ») avec --keyring <fichier> au lieu de --key, la bonne
+   clé est choisie par empreinte.
 
 4. Couverture temporelle des ancrages :
    verify-anchor-coverage.sh anchors.json --max-gap-hours 48 --strict
@@ -109,6 +112,7 @@ export interface ExportLogHeadSeal {
   algorithm: string;
   signed: boolean;
   seal: string | null; // HMAC de la tête (null sans clé)
+  key_id: string | null; // empreinte de la clé de sceau (versionne le sceau ; null sans clé)
   timestamped: boolean;
   timestamp_token: string | null; // jeton RFC 3161 (base64, null si TSA absente)
   at: string;
@@ -295,9 +299,10 @@ export class PlatformService {
   async exportLogHead(): Promise<ExportLogHeadSeal> {
     const head = await this.db.exportLogHead();
     if (head.head_hash === null) {
-      return { head_hash: null, count: 0, last_id: null, algorithm: 'sha256 + hmac-sha256', signed: false, seal: null, timestamped: false, timestamp_token: null, at: new Date().toISOString() };
+      return { head_hash: null, count: 0, last_id: null, algorithm: 'sha256 + hmac-sha256', signed: false, seal: null, key_id: null, timestamped: false, timestamp_token: null, at: new Date().toISOString() };
     }
-    const seal = sealDigest(head.head_hash, process.env[SNAPSHOT_SIGNING_KEY_ENV]);
+    const key = process.env[SNAPSHOT_SIGNING_KEY_ENV];
+    const seal = sealDigest(head.head_hash, key);
     const tsr = await this.compliance.timestampDigest(head.head_hash);
     return {
       head_hash: head.head_hash,
@@ -306,6 +311,7 @@ export class PlatformService {
       algorithm: 'sha256 + hmac-sha256',
       signed: seal !== null,
       seal,
+      key_id: keyFingerprint(key), // versionne le sceau : l'auditeur retrouve la clé par empreinte
       timestamped: tsr !== null,
       timestamp_token: tsr === null ? null : tsr.toString('base64'),
       at: new Date().toISOString(),

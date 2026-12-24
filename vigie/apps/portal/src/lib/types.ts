@@ -179,6 +179,7 @@ export interface ExportLogHead {
   algorithm: string;
   signed: boolean;
   seal: string | null;
+  key_id: string | null;
   timestamped: boolean;
   timestamp_token: string | null;
   at: string;

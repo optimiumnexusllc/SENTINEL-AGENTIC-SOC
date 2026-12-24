@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { buildSeal, canonicalContent, contentDigest, sealDigest } from '../src/compliance/seal';
+import { buildSeal, canonicalContent, contentDigest, sealDigest, keyFingerprint } from '../src/compliance/seal';
 import type { ComplianceMatrix } from '../src/compliance/compliance.service';
 
 function matrix(declared: boolean): ComplianceMatrix {
@@ -45,5 +45,15 @@ describe('Scellement du relevé (primitives pures)', () => {
     expect(seal.signed).toBe(false);
     expect(seal.seal).toBeNull();
     expect(seal.digest).toHaveLength(SHA256_HEX_LEN);
+  });
+
+  it('empreinte de clé (key_id) : stable, courte, distincte par clé, nulle sans clé', () => {
+    const KEY_ID_LEN = 16;
+    const a = keyFingerprint('cle-v1');
+    const b = keyFingerprint('cle-v2');
+    expect(a).toHaveLength(KEY_ID_LEN);
+    expect(a).toBe(keyFingerprint('cle-v1')); // déterministe
+    expect(a).not.toBe(b); // versionne après rotation
+    expect(keyFingerprint(undefined)).toBeNull();
   });
 });

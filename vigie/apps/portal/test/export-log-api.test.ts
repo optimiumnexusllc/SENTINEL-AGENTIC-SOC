@@ -17,6 +17,7 @@ const HEAD: ExportLogHead = {
   algorithm: 'sha256 + hmac-sha256',
   signed: true,
   seal: 'deadbeef',
+  key_id: 'abcd1234abcd1234',
   timestamped: true,
   timestamp_token: 'AAAA',
   at: '2026-12-24T07:00:00.000Z',

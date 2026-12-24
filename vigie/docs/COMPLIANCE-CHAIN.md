@@ -23,7 +23,7 @@ l'objet de la supervision (section 3).
 | Étape | Mécanisme | Où |
 |---|---|---|
 | Registre chaîné | `export_log` append-only (`prev_hash` / `entry_hash`), `GRANT SELECT,INSERT` + `REVOKE UPDATE,DELETE` | `packages/db/schema.sql` |
-| Sceau | HMAC-SHA256 de la tête (clé en coffre OpenBao) | `apps/api/src/platform` |
+| Sceau | HMAC-SHA256 de la tête + `key_id` (empreinte `sha256(clé)[0:16]`) versionnant la clé | `apps/api/src/compliance/seal.ts` |
 | Horodatage | jeton RFC 3161 (TSA), encodeur DER maison | `apps/api/src/compliance/tsa.ts` |
 | Archive WORM | PUT S3 SigV4 (client maison), objet immuable | `apps/api/src/compliance/archive.ts` |
 | Isolation | RLS fail-closed par tenant ; tables globales (export_log, anchor_log) hors RLS mais append-only | `packages/db/test_rls.sql` (**10 contrôles**) |
@@ -65,7 +65,7 @@ Chaîne de vérification (hors ligne, openssl/POSIX, aucun jq) :
 ```bash
 sha256sum -c MANIFEST.sha256                                  # 1. transport
 scripts/verify-archive-batch.sh . --key <clé>                 # 2. relevés + snapshot
-scripts/verify-anchor.sh head.json --key <clé> --ca <ca.pem>  # 3. une ancre
+scripts/verify-anchor.sh head.json --keyring keyring.txt --ca <ca.pem>  # 3. une ancre (clé par key_id)
 scripts/verify-anchor-coverage.sh anchors.json --strict       # 4. couverture dans le temps
 ```
 

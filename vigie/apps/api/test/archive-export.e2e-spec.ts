@@ -17,6 +17,7 @@ const TENANT_A = 'a0a0a0a0-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'b0b0b0b0-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PLATFORM_TENANT = 'c0c0c0c0-cccc-4ccc-8ccc-cccccccccccc';
 const KEY = 'cle-de-sceau-de-test';
+const KEY_ID_LEN = 16; // longueur hex de l'empreinte de clé (key_id)
 const MIN_REPORTS = 2;
 const DER_SEQUENCE = 0x30;
 const BATCH = resolve(__dirname, '../../../scripts/verify-archive-batch.sh');
@@ -181,6 +182,7 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     expect(res.body.count).toBe(chain.body.total);
     expect(res.body.signed).toBe(true); // clé de sceau posée en beforeAll
     expect(res.body.seal).toBe(createHmac('sha256', KEY).update(res.body.head_hash, 'utf8').digest('hex'));
+    expect(res.body.key_id).toBe(createHash('sha256').update(KEY, 'utf8').digest('hex').slice(0, KEY_ID_LEN)); // versionnage
     expect(res.body.timestamped).toBe(false); // pas de TSA ici
 
     // Avec une fausse TSA : la tête est horodatée (jeton RFC 3161 en base64).
