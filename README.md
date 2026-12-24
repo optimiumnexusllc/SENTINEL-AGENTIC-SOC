@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.9-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.10-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -111,7 +111,7 @@ Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives
 ```bash
 git clone https://github.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC.git
 cd SENTINEL-AGENTIC-SOC
-sudo ./bootstrap.sh check    # (optionnel) hôte prêt ? ports 80/443, série Wazuh, ressources
+sudo ./bootstrap.sh check    # (optionnel) hôte prêt ? ports 80/443, série Wazuh, posture, ressources
 sudo ./bootstrap.sh
 ```
 > **`command not found` ?** Depuis la v4.38.3, `bootstrap.sh` est livré exécutable.
@@ -160,7 +160,7 @@ sudo sentinel-soc healthcheck   # contrôles de santé (dont test IA et isolatio
 
 | Commande | Rôle |
 |---|---|
-| `check` | diagnostic rapide **en lecture seule** avant/après install : ports 80/443, série Wazuh, ressources (sort non‑zéro si blocage) |
+| `check` | diagnostic rapide **en lecture seule** avant/après install : ports 80/443, série Wazuh, posture de sécurité (ADMIN_CIDR), ressources (sort non‑zéro si blocage) |
 | `status` / `healthcheck` | état synthétique / contrôles de santé |
 | `set-address <fqdn-ou-ip>` | change l'adresse publiée et l'applique partout |
 | `tenant-list` / `tenant-del <id>` | gestion des tenants (création depuis la console) |
@@ -264,10 +264,11 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 - **Démarrage robuste du frontal** — [`tests/test_nginx_up.sh`](tests/test_nginx_up.sh) (11 cas) couvre la phase `reverse_proxy` et le preflight : le frontal nginx démarre proprement, ou **échoue avec un diagnostic actionnable** (config invalide, ou port 80/443 tenu par un autre service — nommé). Le conflit de port frontal est détecté **dès le preflight** (en ~30 s, avant l'installation Wazuh), pas après 10 min.
 
 ![Correctif reverse_proxy — démarrage robuste du frontal nginx](docs/screenshots/reverse-proxy-fix.png)
+- **Diagnostic `check`** — [`tests/test_check_command.sh`](tests/test_check_command.sh) (9 cas) couvre les blocages (port tenu, mauvaise série Wazuh, état mixte, cumul) **et** la posture de sécurité : `ADMIN_CIDR=any` est signalé comme recommandation de durcissement (SSH + API 55000 ouverts) sans bloquer l'installation, tandis qu'un CIDR restreint est confirmé OK.
 - **Édition Scale** — 15 tests du bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités).
 - **Cohérence de version** — `VERSION`, la version de l'installateur **et le badge du README** sont alignés (garde CI anti-dérive).
 - **Installateur prêt à l'emploi** — `bootstrap.sh` et les installateurs sont versionnés **exécutables** (une garde CI vérifie le bit `+x`), donc `sudo ./bootstrap.sh` fonctionne dès le `git clone`.
-- **Porte locale en une commande** — `make test` rejoue **115 tests** (41 shell + 74 Python : copilot, Scale, pack de contenu) ; `make check` ajoute lint + équilibre des heredocs. Mêmes contrôles qu'en CI, avant de pousser.
+- **Porte locale en une commande** — `make test` rejoue **118 tests** (44 shell + 74 Python : copilot, Scale, pack de contenu) ; `make check` ajoute lint + équilibre des heredocs. Mêmes contrôles qu'en CI, avant de pousser.
 
 Côté exécution, la plateforme applique le moindre privilège (services dédiés, actions privilégiées désactivées par défaut, secrets hors dépôt) et fournit `sudo sentinel-soc healthcheck` pour un contrôle de santé complet, test IA et isolation multi-tenant inclus.
 

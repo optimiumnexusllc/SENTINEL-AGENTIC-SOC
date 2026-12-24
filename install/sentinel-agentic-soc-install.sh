@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.9"
+readonly SENTINEL_VERSION="4.38.10"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -17612,6 +17612,15 @@ cmd_check() {
     if [[ -n "$mgr$idx$dsh" ]]; then echo "  [OK] serie ${want}.x conforme (manager=${mgr:-absent})"
     else echo "  [OK] socle vierge (aucune installation Wazuh detectee)"; fi
   else echo "  [X] $verdict"; echo "       -> sentinel-soc upgrade-notes ; docs/WAZUH-5-COMPAT.md"; rc=$((rc + 1)); fi
+  echo "== Posture de securite (recommandations ; n'empeche pas l'installation) =="
+  local warn_n=0
+  if [[ "${ADMIN_CIDR:-any}" == any ]]; then
+    echo "  [!] ADMIN_CIDR=any : SSH (22) et API manager (55000) ouverts a tous"
+    echo "      -> en production, fixez ADMIN_CIDR a votre plage d'admin (ex. ADMIN_CIDR=203.0.113.0/24)"
+    warn_n=$((warn_n + 1))
+  else
+    echo "  [OK] ADMIN_CIDR=${ADMIN_CIDR} (surface d'admin restreinte)"
+  fi
   echo "== Ressources (indicatif ; preflight complet : sudo sentinel-soc install --dry-run) =="
   local cores ram_gb disk_g
   cores=$(nproc 2>/dev/null || echo '?')
@@ -17619,7 +17628,11 @@ cmd_check() {
   disk_g=$(df -BG --output=avail / 2>/dev/null | tail -1 | tr -dc '0-9' || echo '?')
   echo "  [i] CPU=${cores} vCPU · RAM=${ram_gb} Go · disque libre /=${disk_g} Go (min conseille : 4 vCPU / 8 Go / 50 Go)"
   echo
-  if ((rc == 0)); then echo "check : hote PRET"; else echo "check : ${rc} blocage(s) — corrigez puis relancez 'sudo sentinel-soc check'"; fi
+  if ((rc == 0)); then
+    echo "check : hote PRET$( ((warn_n > 0)) && printf ' (%s recommandation(s) de durcissement)' "$warn_n")"
+  else
+    echo "check : ${rc} blocage(s) — corrigez puis relancez 'sudo sentinel-soc check'"
+  fi
   return "$rc"
 }
 

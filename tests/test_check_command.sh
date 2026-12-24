@@ -54,6 +54,13 @@ run 1 "MIXTE" MGR="4.14.12-1" IDX="5.0.0"
 # 6) Deux blocages (port + serie) -> rc compte 2.
 run 2 "2 blocage" MGR="5.0.0" 'HOLDER_443=users:(("haproxy",pid=9))'
 
+# 7) Posture : ADMIN_CIDR=any (defaut) -> recommandation, mais PAS un blocage (rc 0).
+run 0 "ADMIN_CIDR=any" MGR="4.14.12-1"
+run 0 "recommandation" MGR="4.14.12-1"
+
+# 8) Posture : ADMIN_CIDR restreint -> OK, pas d'avertissement.
+run 0 "surface d'admin restreinte" MGR="4.14.12-1" ADMIN_CIDR="10.0.0.0/24"
+
 echo "----"
 echo "check-command : $pass réussis, $fail échoués"
 [[ "$fail" -eq 0 ]]

@@ -26,14 +26,13 @@ def term(x, y, w, h, title, accent, lines):
 
 ready = [
     (INK, "$ sudo sentinel-soc check"),
-    (SUB, "== Ports du frontal =="),
-    (GREEN, "  [OK] port 80 libre (ou nginx)"),
-    (GREEN, "  [OK] port 443 libre (ou nginx)"),
-    (SUB, "== Serie Wazuh (ciblee 4.14.x) =="),
-    (GREEN, "  [OK] serie 4.x conforme (manager=4.14.12-1)"),
-    (SUB, "== Ressources (indicatif) =="),
+    (GREEN, "  [OK] port 80 / 443 libres (ou nginx)"),
+    (GREEN, "  [OK] serie 4.x conforme (manager 4.14.12-1)"),
+    (SUB, "== Posture de securite =="),
+    (AMBER, "  [!] ADMIN_CIDR=any : SSH+API 55000 ouverts"),
+    (SUB, "      -> fixez ADMIN_CIDR en production"),
     (SUB, "  [i] CPU=6 · RAM=8.0 Go · disque=78 Go"),
-    (GREEN, "check : hote PRET            (exit 0)"),
+    (GREEN, "check : hote PRET (1 reco de durcissement)"),
 ]
 blocked = [
     (INK, "$ sudo sentinel-soc check"),
