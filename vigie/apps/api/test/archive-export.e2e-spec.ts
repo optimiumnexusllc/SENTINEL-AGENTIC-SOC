@@ -191,6 +191,27 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     }
   });
 
+  it('ancre la tête (scelle + horodate) et dégrade honnêtement sans coffre WORM', async () => {
+    // Aucun coffre configuré dans cet environnement de test -> archived doit être
+    // false et key null, SANS mentir : la tête reste scellée et valide.
+    const res = await srv()
+      .post('/v1/platform/compliance/export-log/anchor')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.head_hash).not.toBeNull();
+    expect(res.body.signed).toBe(true);
+    expect(res.body.seal).toBe(createHmac('sha256', KEY).update(res.body.head_hash, 'utf8').digest('hex'));
+    expect(res.body.archived).toBe(false); // coffre non configuré -> pas de faux succès
+    expect(res.body.key).toBeNull();
+  });
+
+  it('refuse l’ancrage sans le rôle plateforme (403)', async () => {
+    const res = await srv()
+      .post('/v1/platform/compliance/export-log/anchor')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
   it('sert un index scellé léger sans générer toute l’archive', async () => {
     const res = await srv()
       .get('/v1/platform/compliance/archive-export/index')

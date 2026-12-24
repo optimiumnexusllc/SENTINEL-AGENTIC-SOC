@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getExportLogVerify, getExportLogHead } from '@/lib/api';
-import type { ChainVerifyResult, ExportLogHead } from '@/lib/types';
+import { getExportLogVerify, getExportLogHead, anchorExportLog } from '@/lib/api';
+import type { ChainVerifyResult, ExportLogHead, AnchorResult } from '@/lib/types';
 
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
@@ -59,5 +59,17 @@ describe('client API registre des exports', () => {
   it('propage une erreur amont (403 rôle non-plateforme) plutôt que de la masquer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_FORBIDDEN, json: async () => ({}) }));
     await expect(getExportLogVerify('jeton')).rejects.toThrow();
+  });
+
+  it('ancre la tête en POST et relaie le résultat (dégradation honnête : archived=false)', async () => {
+    const anchorBody: AnchorResult = { ...HEAD, archived: false, key: null };
+    const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => anchorBody });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await anchorExportLog('jeton');
+    expect(res.archived).toBe(false);
+    expect(res.head_hash).toBe('abc123');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/platform/compliance/export-log/anchor');
+    const opts = (fetchMock.mock.calls[0]?.[1] ?? {}) as { method: string };
+    expect(opts.method).toBe('POST');
   });
 });

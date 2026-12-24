@@ -1,7 +1,7 @@
-import { ConflictException, Controller, ForbiddenException, Get, Header, Post, Req, Res, StreamableFile } from '@nestjs/common';
+import { ConflictException, Controller, ForbiddenException, Get, Header, HttpCode, HttpStatus, Post, Req, Res, StreamableFile } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot, type ExportLogHeadSeal } from './platform.service';
+import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot, type ExportLogHeadSeal, type AnchorResult } from './platform.service';
 import type { ExportLogRow } from '../db/db.service';
 import type { ChainVerifyResult } from './export-chain';
 import { overviewToCsv } from './csv';
@@ -72,6 +72,16 @@ export class PlatformController {
   exportLogHead(@Req() req: AuthedRequest): Promise<ExportLogHeadSeal> {
     requirePlatform(req);
     return this.svc.exportLogHead();
+  }
+
+  // ANCRAGE de la tête : scelle + horodate + archive la tête dans le coffre WORM.
+  // Rend la garantie anti-réécriture effective (tête passée opposable). Dégradation
+  // honnête : archived=false si coffre non configuré. À planifier (CronJob).
+  @Post('compliance/export-log/anchor')
+  @HttpCode(HttpStatus.OK)
+  anchorHead(@Req() req: AuthedRequest): Promise<AnchorResult> {
+    requirePlatform(req);
+    return this.svc.anchorHead();
   }
 
   // ÉMISSION GROUPÉE sous leadership : ré-émet + archive les relevés non archivés.

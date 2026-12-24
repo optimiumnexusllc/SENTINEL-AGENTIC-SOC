@@ -11,6 +11,7 @@ import type {
   IssueAllReport,
   ChainVerifyResult,
   ExportLogHead,
+  AnchorResult,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -199,6 +200,12 @@ export async function getExportLogHead(token: string): Promise<ExportLogHead> {
   const res = await fetch(`${apiBase()}/v1/platform/compliance/export-log/head`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API tête du journal a répondu ${res.status}`);
   return (await res.json()) as ExportLogHead;
+}
+
+export async function anchorExportLog(token: string): Promise<AnchorResult> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance/export-log/anchor`, { method: 'POST', headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API ancrage du journal a répondu ${res.status}`);
+  return (await res.json()) as AnchorResult;
 }
 
 export async function getPlatformComplianceCsv(token: string): Promise<string> {

@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LogIntegrity } from '@/components/LogIntegrity';
-import type { ChainVerifyResult, ExportLogHead } from '@/lib/types';
+import type { ChainVerifyResult, ExportLogHead, AnchorResult } from '@/lib/types';
 
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
@@ -23,11 +23,13 @@ const HEAD: ExportLogHead = {
   at: '2026-12-24T07:00:00.000Z',
 };
 
-function routeMock(verify: Response | null, head: Response): (path: string) => Promise<Response> {
+function routeMock(verify: Response | null, head: Response, anchor?: Response): (path: string) => Promise<Response> {
   const byVerify = (): Promise<Response> => (verify === null ? Promise.reject(new Error('down')) : Promise.resolve(verify));
+  const byAnchor = (): Promise<Response> => (anchor === undefined ? Promise.reject(new Error('no anchor')) : Promise.resolve(anchor));
   const dispatch: Record<string, () => Promise<Response>> = {
     '/api/export-log-verify': byVerify,
     '/api/export-log-head': () => Promise.resolve(head),
+    '/api/export-log-anchor': byAnchor,
   };
   return (path: string): Promise<Response> => (dispatch[path] ?? ((): Promise<Response> => Promise.reject(new Error('404'))))();
 }
@@ -62,5 +64,16 @@ describe('LogIntegrity', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(errResponse()));
     render(<LogIntegrity />);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Supervision indisponible'));
+  });
+
+  it('ancre la tête et signale honnêtement un coffre non configuré (archived=false)', async () => {
+    const intact: ChainVerifyResult = { ok: true, checked: TOTAL_LINKS, total: TOTAL_LINKS, broken_at: null, reason: null };
+    const anchorBody: AnchorResult = { ...HEAD, archived: false, key: null };
+    vi.stubGlobal('fetch', vi.fn((p: string) => routeMock(okResponse(intact), okResponse(HEAD), okResponse(anchorBody))(p)));
+    render(<LogIntegrity />);
+    const btn = await screen.findByText('Ancrer maintenant (coffre WORM)');
+    fireEvent.click(btn);
+    const notConfigured = (content: string): boolean => content.includes('coffre WORM non configuré');
+    await waitFor(() => expect(screen.getByText(notConfigured)).toBeInTheDocument());
   });
 });

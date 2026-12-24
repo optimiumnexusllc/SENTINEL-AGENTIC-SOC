@@ -864,6 +864,20 @@ contrôle déterministe.
 > `probe.png`. Boucle la supervision : portail (opérateur) + sonde (automatique) +
 > `verify-anchor.sh` (auditeur).
 
+> ✅ **Ancrage à la demande de la tête (API + portail)** : `POST /v1/platform/
+> compliance/export-log/anchor` (rôle plateforme, `@HttpCode(200)`) scelle +
+> horodate la tête (comme `/export-log/head`) PUIS l'**archive dans le coffre WORM**
+> sous `anchors/<head_hash>/head.json` + `head.tsr` (SigV4, client existant). Rend
+> la garantie anti-réécriture **effective** : une tête passée archivée (immuable)
+> reste opposable même après une ré-écriture cohérente du journal. **Dégradation
+> honnête** : `archived:false, key:null` si le coffre n'est pas configuré ou si un
+> PUT échoue (jamais un faux succès). Portail : BFF POST + bouton **« Ancrer
+> maintenant »** dans le panneau d'intégrité, message honnête (coffre non
+> configuré). OpenAPI à jour (contracts-first). Tests : **+2** API (anchored=false
+> sans coffre, 403 hors rôle) → **176** ; **+2** portail (getter POST, flux bouton)
+> → **111**. Capture `anchor-now.png`. Prochaine étape : CronJob d'ancrage planifié
+> (réutilise le runner machine d'`issue-all`).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

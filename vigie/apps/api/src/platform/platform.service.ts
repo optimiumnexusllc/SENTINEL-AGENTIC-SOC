@@ -83,6 +83,11 @@ export interface ExportLogHeadSeal {
   at: string;
 }
 
+export interface AnchorResult extends ExportLogHeadSeal {
+  archived: boolean; // true si la tête a bien été écrite dans le coffre WORM
+  key: string | null; // clé de l'objet archivé (null si non archivé)
+}
+
 export interface IssueAllReport {
   ran: boolean; // false si une autre réplique détient déjà le leadership
   leader: string | null; // identité de la réplique qui a exécuté
@@ -268,6 +273,36 @@ export class PlatformService {
       timestamp_token: tsr === null ? null : tsr.toString('base64'),
       at: new Date().toISOString(),
     };
+  }
+
+  /**
+   * ANCRAGE de la tête de chaîne : scelle + horodate la tête (comme exportLogHead)
+   * PUIS l'archive dans le coffre WORM sous anchors/<head_hash>/. C'est ce qui
+   * rend la garantie anti-réécriture effective : une tête passée, archivée en WORM
+   * (immuable), reste opposable même si tout le journal est ré-écrit de façon
+   * cohérente. Dégradation honnête : archived=false si le coffre n'est pas
+   * configuré ou si un PUT échoue (jamais un faux succès). À planifier (CronJob).
+   */
+  async anchorHead(): Promise<AnchorResult> {
+    const head = await this.exportLogHead();
+    if (head.head_hash === null) return { ...head, archived: false, key: null };
+    const res = await this.archiveHead(head);
+    return { ...head, archived: res.ok, key: res.key };
+  }
+
+  private async archiveHead(head: ExportLogHeadSeal): Promise<{ ok: boolean; key: string | null }> {
+    const cfg = archiveConfigFromEnv(process.env);
+    if (!cfg) return { ok: false, key: null };
+    const base = `anchors/${head.head_hash}`;
+    const body = Buffer.from(JSON.stringify(head));
+    const tsr = head.timestamp_token === null ? null : Buffer.from(head.timestamp_token, 'base64');
+    const puts = await Promise.all([
+      archivePut(cfg, `${base}/head.json`, body, SNAPSHOT_JSON_CONTENT_TYPE),
+      ...(tsr === null ? [] : [archivePut(cfg, `${base}/head.tsr`, tsr, SNAPSHOT_TSR_CONTENT_TYPE)]),
+    ]);
+    const ok = puts.every((p) => p);
+    if (!ok) this.log.error('ancrage de la tête incomplet (coffre configuré mais PUT en échec)');
+    return { ok, key: ok ? `${base}/head.json` : null };
   }
 
   /**

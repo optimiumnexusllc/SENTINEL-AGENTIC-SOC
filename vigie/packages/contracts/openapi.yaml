@@ -466,6 +466,36 @@ paths:
                   timestamp_token: { type: string, nullable: true, description: jeton RFC 3161 (base64) }
                   at:              { type: string, format: date-time }
         '403': { $ref: '#/components/responses/Problem' }
+  /platform/compliance/export-log/anchor:
+    post:
+      summary: Ancre la tête du registre dans le coffre WORM (rôle plateforme)
+      description: >
+        Scelle + horodate la tête du journal d'exports (comme /export-log/head)
+        PUIS l'archive dans le coffre WORM sous anchors/<head_hash>/. Rend la
+        garantie anti-réécriture effective : une tête passée archivée (immuable)
+        reste opposable même si le journal est ré-écrit de façon cohérente.
+        Dégradation honnête : archived=false si le coffre n'est pas configuré ou
+        si un PUT échoue (jamais un faux succès). À planifier via un CronJob.
+      responses:
+        '200':
+          description: Tête scellée, horodatée et (si coffre configuré) archivée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  head_hash:       { type: string, nullable: true }
+                  count:           { type: integer }
+                  last_id:         { type: string, nullable: true }
+                  algorithm:       { type: string }
+                  signed:          { type: boolean }
+                  seal:            { type: string, nullable: true }
+                  timestamped:     { type: boolean }
+                  timestamp_token: { type: string, nullable: true, description: jeton RFC 3161 (base64) }
+                  at:              { type: string, format: date-time }
+                  archived:        { type: boolean, description: true si écrit dans le coffre WORM }
+                  key:             { type: string, nullable: true, description: clé de l'objet archivé }
+        '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/archive-export:
     get:
       summary: Export du coffre en archive tar.gz (rôle plateforme)

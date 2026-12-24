@@ -1,14 +1,30 @@
 'use client';
 
 import { useEffect, useState, type ReactElement } from 'react';
-import type { ChainVerifyResult, ExportLogHead } from '@/lib/types';
+import type { ChainVerifyResult, ExportLogHead, AnchorResult } from '@/lib/types';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'ready'; verify: ChainVerifyResult | null; head: ExportLogHead | null }
   | { kind: 'error' };
 
+type AnchorState =
+  | { kind: 'idle' }
+  | { kind: 'running' }
+  | { kind: 'done'; result: AnchorResult }
+  | { kind: 'error' };
+
 const HEAD_HASH_PREVIEW = 16;
+
+function anchorMessage(result: AnchorResult): { className: string; text: string } {
+  if (result.archived) {
+    return { className: 'banner banner-ok', text: `Tête ancrée dans le coffre WORM : ${result.key ?? ''}` };
+  }
+  return {
+    className: 'banner banner-warn',
+    text: 'Tête scellée et horodatée, mais coffre WORM non configuré — rien n’a été archivé (téléchargez head.json pour ancrer chez un tiers).',
+  };
+}
 
 function headHashLabel(head: ExportLogHead): string {
   if (head.head_hash === null) return 'journal vide (aucun export)';
@@ -51,6 +67,21 @@ async function settled<T>(path: string): Promise<T | null> {
  */
 export function LogIntegrity(): ReactElement {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [anchor, setAnchor] = useState<AnchorState>({ kind: 'idle' });
+
+  const onAnchor = async (): Promise<void> => {
+    setAnchor({ kind: 'running' });
+    try {
+      const res = await fetch('/api/export-log-anchor', { method: 'POST', cache: 'no-store' });
+      if (!res.ok) {
+        setAnchor({ kind: 'error' });
+        return;
+      }
+      setAnchor({ kind: 'done', result: (await res.json()) as AnchorResult });
+    } catch {
+      setAnchor({ kind: 'error' });
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -139,6 +170,24 @@ export function LogIntegrity(): ReactElement {
             Télécharger head.json à ancrer
           </a>{' '}
           — à horodater chez un tiers, puis vérifiable par scripts/verify-anchor.sh (openssl seul, sans Vigie).
+        </p>
+      )}
+
+      {head !== null && head.head_hash !== null && (
+        <p>
+          <button type="button" onClick={onAnchor} disabled={anchor.kind === 'running'}>
+            {anchor.kind === 'running' ? 'Ancrage…' : 'Ancrer maintenant (coffre WORM)'}
+          </button>
+        </p>
+      )}
+      {anchor.kind === 'done' && (
+        <p role="status" className={anchorMessage(anchor.result).className}>
+          {anchorMessage(anchor.result).text}
+        </p>
+      )}
+      {anchor.kind === 'error' && (
+        <p role="alert" className="banner banner-warn">
+          Ancrage indisponible (rôle « platform » requis, ou service injoignable).
         </p>
       )}
     </section>

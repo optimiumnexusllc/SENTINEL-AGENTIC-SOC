@@ -184,6 +184,11 @@ export interface ExportLogHead {
   at: string;
 }
 
+export interface AnchorResult extends ExportLogHead {
+  archived: boolean;
+  key: string | null;
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;
