@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.3"
+readonly SENTINEL_VERSION="4.38.4"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -92,6 +92,9 @@ wait_for() { # wait_for <timeout_s> <description> cmd...
 
 have() { command -v "$1" >/dev/null 2>&1; }
 is_true() { [[ "${1,,}" =~ ^(1|true|yes|on|oui)$ ]]; }
+# Numero de version majeur d'une chaine type "4.14.12-1" ou "5.0.0" -> "4"/"5".
+# Chaine vide si aucun chiffre en tete. Utilise par la garde de serie Wazuh.
+_version_major() { local v="${1%%.*}"; printf '%s' "$v" | grep -oE '^[0-9]+' || true; }
 
 backup_original() { # keep a pristine copy of a vendor file, once
   local f=$1 dest="$SENTINEL_BACKUP/originals$1"
@@ -434,6 +437,19 @@ phase_preflight() {
   is_done install_stack && wazuh_present=1
   dpkg-query -W -f='${Status}' wazuh-manager 2>/dev/null | grep -q 'install ok installed' && wazuh_present=1
   systemctl list-unit-files 2>/dev/null | grep -q '^wazuh-manager\.service' && wazuh_present=1
+  # Garde de serie MAJEURE : l'integration SENTINEL (Filebeat, regles analysisd
+  # 100900-100905, OpenSearch 2.x) suppose Wazuh ${WAZUH_SERIES%%.*}.x. Un hote deja
+  # monte en Wazuh 5.x (Filebeat supprime, analysisd remplace, OpenSearch 3,
+  # detection cote indexeur) casserait silencieusement si on appliquait cette
+  # integration. On echoue vite, avec la marche a suivre.
+  local want_major inst_ver inst_major
+  want_major=$(_version_major "$WAZUH_SERIES")
+  inst_ver=$(dpkg-query -W -f='${Version}' wazuh-manager 2>/dev/null || true)
+  if [[ -n "$inst_ver" ]]; then
+    inst_major=$(_version_major "$inst_ver")
+    [[ "$inst_major" == "$want_major" ]] ||
+      die "Wazuh $inst_ver detecte, mais SENTINEL ${SENTINEL_VERSION} cible la serie ${WAZUH_SERIES}.x. Wazuh 5.0 est un changement majeur et cassant (Filebeat supprime, analysisd remplace, OpenSearch 3) non encore pris en charge par l'integration. Procedure : sentinel-soc upgrade-notes ; details : docs/WAZUH-5-COMPAT.md"
+  fi
   # Ports de la stack Wazuh : controle "machine vierge", ignore en re-run (ces
   # ports sont alors tenus par NOTRE propre stack, legitimement).
   if ((wazuh_present)); then
@@ -17547,17 +17563,34 @@ _restore_os_branding() {
 }
 
 cmd_upgrade_notes() {
-  cat <<'EOF'
-Procedure de mise a jour controlee :
-  1. sudo sentinel-soc backup                       (sauvegarde config)
+  cat <<EOF
+Socle : SENTINEL ${SENTINEL_VERSION} est integre a Wazuh serie ${WAZUH_SERIES}.x
+(paquets geles par 'apt-mark hold'). La console peut proposer une MAJ majeure
+(Wazuh 5.0) : voir l'avertissement ci-dessous AVANT de l'appliquer.
+
+A) MONTEE DE VERSION MINEURE / CORRECTIF (meme serie ${WAZUH_SERIES}.x) :
+  1. sudo sentinel-soc backup                   (sauvegarde config)
   2. snapshot OpenSearch / snapshot VM          (donnees)
   3. sudo apt-mark unhold wazuh-manager wazuh-indexer wazuh-dashboard filebeat
-  4. suivre la procedure officielle Wazuh de montee de version (indexer → manager → dashboard)
-  5. sudo sentinel-soc rebrand                      (les paquets ecrasent assets et bundles)
-  6. sudo sentinel-soc ai                           (reapplique integration, regles et services IA)
-  7. sudo sentinel-soc vuln                         (reapplique detecteur de vuln + Trivy)
+  4. procedure officielle Wazuh (indexer -> manager -> dashboard)
+  5. sudo sentinel-soc rebrand                  (les paquets ecrasent assets/bundles)
+  6. sudo sentinel-soc ai                        (reapplique integration, regles, IA)
+  7. sudo sentinel-soc vuln                      (reapplique detecteur vuln + Trivy)
   8. sudo apt-mark hold wazuh-manager wazuh-indexer wazuh-dashboard filebeat
-  9. sudo sentinel-soc healthcheck                  (dont test d'isolation multi-tenant)
+  9. sudo sentinel-soc healthcheck              (dont test d'isolation multi-tenant)
+
+B) MONTEE MAJEURE VERS WAZUH 5.0 : NON ENCORE PRISE EN CHARGE.
+  Wazuh 5.0 est un changement d'architecture CASSANT pour l'integration SENTINEL :
+    - Filebeat SUPPRIME (manager -> indexeur en direct) : le healthcheck et le
+      flux d'alertes SENTINEL attendent filebeat.
+    - analysisd REMPLACE par un nouveau moteur de normalisation (decodeurs YAML
+      WCS) : le pipeline IA accroche aux regles analysisd 100900-100905 ne
+      s'appliquerait plus tel quel.
+    - Detection deplacee dans l'indexeur (Security Analytics, syntaxe type Sigma).
+    - OpenSearch 2.x -> 3.x (chemins/config du dashboard modifies).
+  => Restez sur la serie ${WAZUH_SERIES}.x (geles) en attendant une version de
+     SENTINEL compatible 5.0. Ne cliquez pas "upgrade" depuis la console.
+  Details, matrice de compatibilite et feuille de route : docs/WAZUH-5-COMPAT.md
 EOF
 }
 

@@ -77,6 +77,12 @@ jobs:
           shellcheck -S warning tests/test_nginx_up.sh
           bash tests/test_nginx_up.sh
 
+      - name: Garde de serie Wazuh — refus d'un socle 5.x (non-regression)
+        run: |
+          shellcheck -S warning tests/test_wazuh_series_guard.sh
+          bash tests/test_wazuh_series_guard.sh
+          test -f docs/WAZUH-5-COMPAT.md || { echo "docs/WAZUH-5-COMPAT.md manquant"; exit 1; }
+
       - name: Scale edition — modules compile & tests
         run: |
           python3 -m py_compile scale/*.py

@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.3-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.4-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -102,6 +102,10 @@ Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives
 ## Déploiement all-in-one
 
 **Pré-requis** : Ubuntu 22.04/24.04 ou Debian 11/12 (VM dédiée) · 8 Go RAM, 4 vCPU, 50 Go disque (minimum) · root/sudo + accès réseau sortant.
+
+> **Socle Wazuh 4.14.x** (paquets gelés). **Wazuh 5.0 n'est pas encore pris en charge** : c'est un changement d'architecture cassant (Filebeat supprimé, `analysisd` remplacé, OpenSearch 3). Le preflight refuse un socle déjà en 5.x avec la marche à suivre ; n'appliquez pas l'« upgrade » 5.0 depuis la console. Détails et feuille de route : [`docs/WAZUH-5-COMPAT.md`](docs/WAZUH-5-COMPAT.md).
+
+![Garde-fou de série Wazuh — SENTINEL reste sur 4.14.x et refuse un socle 5.0](docs/screenshots/wazuh5-compat.png)
 
 ### Option A — en une commande (recommandé)
 ```bash
@@ -286,6 +290,7 @@ Côté exécution, la plateforme applique le moindre privilège (services dédi�
 | [`docs/adr/0001-single-artifact-installer.md`](docs/adr/0001-single-artifact-installer.md) | ADR — installateur mono-artefact |
 | [`docs/REGULATORY-OBLIGATIONS.md`](docs/REGULATORY-OBLIGATIONS.md) | Obligations de notification CRA/NIS2 (texte officiel cité) |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Incidents fréquents et correctifs |
+| [`docs/WAZUH-5-COMPAT.md`](docs/WAZUH-5-COMPAT.md) | Compatibilité Wazuh 5.0 : impact, garde-fou, feuille de route |
 | [`config/sentinel-soc.conf.example`](config/sentinel-soc.conf.example) | Référence de configuration commentée |
 
 ---
