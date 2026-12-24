@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.5"
+readonly SENTINEL_VERSION="4.38.6"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -17588,6 +17588,41 @@ _restore_os_branding() {
   info "shell : MOTD et invite SENTINEL retires"
 }
 
+# Diagnostic preflight LEGER et EN LECTURE SEULE : repond vite a "mon hote est-il
+# pret ?" sans rien installer, sans journal ni verrou, sans sonde reseau. Reutilise
+# les memes fonctions pures que le preflight (_port_holder, _series_guard_verdict),
+# donc zero divergence de logique. Sort 0 si pret, 1 si un blocage actionnable.
+cmd_check() {
+  [[ $EUID -eq 0 ]] || die "executer en root (sudo) : la detection des ports et des paquets le requiert"
+  local rc=0 p holder
+  echo "== Ports du frontal (doivent etre libres ou tenus par nginx) =="
+  for p in 80 443; do
+    holder=$(_port_holder "$p" nginx)
+    if [[ -n "$holder" ]]; then echo "  [X] port $p tenu par : $holder"; rc=$((rc + 1))
+    else echo "  [OK] port $p libre (ou nginx)"; fi
+  done
+  echo "== Serie Wazuh (integration ciblee : ${WAZUH_SERIES}.x) =="
+  local want mgr idx dsh verdict
+  want=$(_version_major "$WAZUH_SERIES")
+  mgr=$(dpkg-query -W -f='${Version}' wazuh-manager 2>/dev/null || true)
+  idx=$(dpkg-query -W -f='${Version}' wazuh-indexer 2>/dev/null || true)
+  dsh=$(dpkg-query -W -f='${Version}' wazuh-dashboard 2>/dev/null || true)
+  verdict=$(_series_guard_verdict "$want" "$mgr" "$idx" "$dsh")
+  if [[ "$verdict" == OK ]]; then
+    if [[ -n "$mgr$idx$dsh" ]]; then echo "  [OK] serie ${want}.x conforme (manager=${mgr:-absent})"
+    else echo "  [OK] socle vierge (aucune installation Wazuh detectee)"; fi
+  else echo "  [X] $verdict"; echo "       -> sentinel-soc upgrade-notes ; docs/WAZUH-5-COMPAT.md"; rc=$((rc + 1)); fi
+  echo "== Ressources (indicatif ; preflight complet : sudo sentinel-soc install --dry-run) =="
+  local cores ram_gb disk_g
+  cores=$(nproc 2>/dev/null || echo '?')
+  ram_gb=$(awk '/MemTotal/{printf "%.1f", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo '?')
+  disk_g=$(df -BG --output=avail / 2>/dev/null | tail -1 | tr -dc '0-9' || echo '?')
+  echo "  [i] CPU=${cores} vCPU · RAM=${ram_gb} Go · disque libre /=${disk_g} Go (min conseille : 4 vCPU / 8 Go / 50 Go)"
+  echo
+  if ((rc == 0)); then echo "check : hote PRET"; else echo "check : ${rc} blocage(s) — corrigez puis relancez 'sudo sentinel-soc check'"; fi
+  return "$rc"
+}
+
 cmd_upgrade_notes() {
   cat <<EOF
 Socle : SENTINEL ${SENTINEL_VERSION} est integre a Wazuh serie ${WAZUH_SERIES}.x
@@ -17628,6 +17663,7 @@ Usage : sudo $0 [commande] [options]
 
 Commandes :
   install            installation complete (defaut) — idempotente, reprend apres erreur
+  check              diagnostic rapide en lecture seule (ports 80/443, serie Wazuh, ressources)
   rebrand            reapplique tout le white-label (console + OS) apres mise a jour Wazuh
   os-rebrand         (re)applique le rebranding OS : GRUB, splash Plymouth, shell/MOTD
   ai                 (re)installe le moteur IA, l'integration, le copilot et les rapports
@@ -17736,7 +17772,7 @@ main() {
   CMD=${args[0]:-install}
   [[ -n "$CONFIG_FILE" && ! -f "$CONFIG_FILE" ]] && die "fichier de configuration introuvable : $CONFIG_FILE"
   load_config
-  case "$CMD" in phases) printf '%s\n' "${PHASES[@]}"; exit 0 ;; upgrade-notes) cmd_upgrade_notes; exit 0 ;; esac
+  case "$CMD" in phases) printf '%s\n' "${PHASES[@]}"; exit 0 ;; upgrade-notes) cmd_upgrade_notes; exit 0 ;; check) cmd_check; exit $? ;; esac
   [[ $EUID -eq 0 ]] || die "executer en root (sudo)"
   validate_config
   install -d -m 0750 "$SENTINEL_LOGDIR" "$STATE_DIR"

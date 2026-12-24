@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.5-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.6-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -111,6 +111,7 @@ Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives
 ```bash
 git clone https://github.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC.git
 cd SENTINEL-AGENTIC-SOC
+sudo bash install/sentinel-agentic-soc-install.sh check   # (optionnel) hôte prêt ?
 sudo ./bootstrap.sh
 ```
 > `bootstrap.sh` est livré exécutable. Si votre support l'a dépouillé du bit
@@ -155,6 +156,7 @@ sudo sentinel-soc healthcheck   # contrôles de santé (dont test IA et isolatio
 
 | Commande | Rôle |
 |---|---|
+| `check` | diagnostic rapide **en lecture seule** avant/après install : ports 80/443, série Wazuh, ressources (sort non‑zéro si blocage) |
 | `status` / `healthcheck` | état synthétique / contrôles de santé |
 | `set-address <fqdn-ou-ip>` | change l'adresse publiée et l'applique partout |
 | `tenant-list` / `tenant-del <id>` | gestion des tenants (création depuis la console) |
@@ -166,6 +168,8 @@ sudo sentinel-soc healthcheck   # contrôles de santé (dont test IA et isolatio
 | `soar-list` / `soar-approve <id>` / `soar-deny <id>` | file d'approbation SOAR |
 | `pentest-run` / `pentest-report` | validation de détection (BAS) |
 | `backup` | sauvegarde immédiate de la configuration |
+
+![sentinel-soc check — diagnostic préflight en lecture seule](docs/screenshots/check-command.png)
 
 > Référence complète : [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
