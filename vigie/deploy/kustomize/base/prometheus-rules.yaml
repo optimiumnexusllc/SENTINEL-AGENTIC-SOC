@@ -61,3 +61,23 @@ spec:
               est rompu ou invérifiable. Vérifier /v1/platform/compliance/export-log/verify
               (authentifié) pour l'entrée fautive, puis les droits append-only de
               export_log et les dernières écritures.
+    - name: vigie-anchor
+      rules:
+        - alert: VigieAncrageEchoue
+          # Le CronJob vigie-anchor archive la tête dans le coffre WORM. Un echec
+          # (jeton/API, ou tête NON archivée faute de coffre configuré) fait echouer
+          # le Job. Sans ancrage regulier, une tête passee n'est plus opposable :
+          # la garantie anti-reecriture se degrade silencieusement.
+          expr: >
+            kube_job_status_failed{job_name=~"vigie-anchor.*"} > 0
+          for: 15m
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "L'ancrage planifié de la tête du registre a échoué"
+            description: >
+              Le dernier Job vigie-anchor a échoué : la tête du registre n'a pas été
+              archivée dans le coffre WORM (jeton/API en échec, ou coffre non
+              configuré). Vérifier le Secret vigie-issueall-client, la configuration
+              du coffre (ARCHIVE_*) et le dernier Job (kubectl logs).

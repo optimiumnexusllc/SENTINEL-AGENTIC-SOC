@@ -221,6 +221,33 @@ En cas d'alerte : appeler `GET /v1/platform/compliance/export-log/verify`
 contrôler les droits append-only de `export_log` et les dernières écritures. Le
 portail affiche le même état (section « Intégrité de la piste d'audit »).
 
+## 12. Ancrage planifié de la tête du registre (coffre WORM)
+
+Pour que la garantie anti-réécriture tienne dans le temps, les têtes passées du
+registre doivent être **archivées régulièrement** de façon immuable. Un CronJob
+(`vigie/deploy/kustomize/base/anchor-cronjob.yaml`, quotidien) appelle
+`POST /v1/platform/compliance/export-log/anchor` via le runner
+`vigie/deploy/kustomize/base/jobs/anchor-runner.mjs` (jeton machine Keycloak,
+rôle `platform`). L'API scelle + horodate la tête puis l'archive dans le coffre
+WORM sous `anchors/<head_hash>/`.
+
+Codes de sortie du runner : `0` = tête archivée ; `2` = tête NON archivée (coffre
+non configuré ou PUT en échec) ; `1` = échec jeton/API. Un code ≠ 0 fait échouer le
+Job et lève l'alerte `VigieAncrageEchoue`
+(`vigie/deploy/kustomize/base/prometheus-rules.yaml`).
+
+Déclenchement manuel :
+
+```bash
+kubectl create job --from=cronjob/vigie-anchor vigie-anchor-manual -n vigie-prod
+kubectl logs job/vigie-anchor-manual -n vigie-prod   # [anchor] OK tête=… archivée=…
+```
+
+Prérequis : coffre configuré (`ARCHIVE_*` / credentials via OpenBao) et Secret
+`vigie-issueall-client` (rôle `platform`). L'opérateur peut aussi ancrer à la
+demande depuis le portail (section « Intégrité de la piste d'audit », bouton
+**Ancrer maintenant**).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

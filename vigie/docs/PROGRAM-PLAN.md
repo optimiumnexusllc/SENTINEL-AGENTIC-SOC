@@ -878,6 +878,18 @@ contrôle déterministe.
 > → **111**. Capture `anchor-now.png`. Prochaine étape : CronJob d'ancrage planifié
 > (réutilise le runner machine d'`issue-all`).
 
+> ✅ **Ancrage planifié de la tête (déploiement)** : CronJob quotidien
+> `vigie-anchor` (`deploy/kustomize/base/anchor-cronjob.yaml`) qui appelle
+> `POST /export-log/anchor` via le runner `jobs/anchor-runner.mjs` (jeton machine
+> Keycloak, rôle plateforme). Rend la garantie anti-réécriture **opérante sans
+> intervention** : chaque jour une tête passée est figée dans le coffre WORM.
+> Codes de sortie : `0` archivée, `2` NON archivée (coffre KO), `1` jeton/API —
+> un `≠0` fait échouer le Job et lève `VigieAncrageEchoue` (PrometheusRule). Présent
+> dans les **3 topologies** (prod + actif/actif + actif/passif), overlays **28**
+> ressources kubeconform-valides ; smoke CI (CronJob + alerte dans les 3). RUNBOOK
+> §12. Capture `anchor-cron.png`. **Supervision bouclée** : opérateur (bouton) +
+> planifié (CronJob) + sonde `/integrityz` + auditeur (`verify-anchor.sh`).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
