@@ -118,6 +118,7 @@ export class ComplianceService {
         algorithm: seal.algorithm,
         digest: seal.digest,
         seal: seal.seal,
+        key_id: seal.key_id,
         signed: seal.signed,
         timestamped,
         emitted_at: new Date().toISOString(),

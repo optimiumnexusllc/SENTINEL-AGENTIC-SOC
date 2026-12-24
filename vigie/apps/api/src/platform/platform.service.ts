@@ -67,8 +67,10 @@ la CA de l'autorité d'horodatage (TSA), si vous les détenez.
    -> prouve que chaque fichier du bundle correspond à son empreinte.
 
 2. Relevés scellés + instantané de posture :
-   verify-archive-batch.sh . --key <clé>
+   verify-archive-batch.sh . --keyring <trousseau>   (ou --key <clé>)
    -> prouve que chaque relevé (releve.pdf) correspond à son reçu scellé.
+   Chaque reçu/index porte un key_id : avec --keyring (lignes « key_id:clé »), la
+   bonne clé est choisie par empreinte, même après rotation.
 
 3. Une ancre de la tête du registre (si vous avez head.json + le jeton) :
    verify-anchor.sh head.json --key <clé> --ca <ca.pem>
@@ -100,6 +102,7 @@ export interface SealedSnapshot {
   algorithm: string;
   digest: string;
   seal: string | null;
+  key_id: string | null; // empreinte de la clé de sceau (versionnage)
   signed: boolean;
   timestamped: boolean; // jeton RFC 3161 obtenu
   archived: boolean; // poussé au coffre WORM
@@ -179,12 +182,14 @@ export class PlatformService {
     };
     const canonical = canonicalSnapshot(snapshot);
     const digest = contentDigest(canonical);
-    const seal = sealDigest(digest, process.env[SNAPSHOT_SIGNING_KEY_ENV]);
+    const snapKey = process.env[SNAPSHOT_SIGNING_KEY_ENV];
+    const seal = sealDigest(digest, snapKey);
     const sealed: SealedSnapshot = {
       snapshot,
       algorithm: 'sha256 + hmac-sha256',
       digest,
       seal,
+      key_id: keyFingerprint(snapKey),
       signed: seal !== null,
       timestamped: false,
       archived: false,
@@ -211,6 +216,7 @@ export class PlatformService {
         algorithm: sealed.algorithm,
         digest: sealed.digest,
         seal: sealed.seal,
+        key_id: sealed.key_id,
         signed: sealed.signed,
         snapshot: sealed.snapshot,
       }),
@@ -240,6 +246,7 @@ export class PlatformService {
         algorithm: sealed.algorithm,
         digest: sealed.digest,
         seal: sealed.seal,
+        key_id: sealed.key_id,
         signed: sealed.signed,
         snapshot: sealed.snapshot,
       }),
@@ -389,7 +396,7 @@ export class PlatformService {
   private async exportEntriesFor(id: string, slug: string): Promise<TarEntry[]> {
     const { pdf, seal } = await this.compliance.report(id);
     const receipt = Buffer.from(
-      JSON.stringify({ tenant: id, algorithm: seal.algorithm, digest: seal.digest, seal: seal.seal, signed: seal.signed }),
+      JSON.stringify({ tenant: id, algorithm: seal.algorithm, digest: seal.digest, seal: seal.seal, key_id: seal.key_id, signed: seal.signed }),
     );
     return [
       { name: `reports/${slug}/releve.pdf`, content: pdf },

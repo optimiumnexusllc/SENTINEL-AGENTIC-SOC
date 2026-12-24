@@ -971,6 +971,16 @@ contrôle déterministe.
 > e2e (`head.key_id` == empreinte) ; smoke CI (trousseau sélectionne par key_id).
 > Capture `key-rotation.png`. Lève la dette de sécurité de la chaîne.
 
+> ✅ **`key_id` propagé à TOUTE la chaîne (relevés + index + snapshot)** : le
+> versionnage de clé ne concerne plus seulement la tête. `buildSeal` (reçus),
+> `buildIndex` (INDEX.json) et le snapshot scellé portent désormais `key_id`.
+> `verify-archive.sh` et `verify-archive-batch.sh` acceptent `--keyring` (sélection
+> de la clé par empreinte via le `key_id` de l'artefact ; `--key` confronté au
+> key_id). OpenAPI (`archive-export/index`) + VERIFY.md + COMPLIANCE-CHAIN à jour.
+> Tests : e2e (reçu + index portent key_id == empreinte) → API **179** ; smoke CI
+> (verify-archive `--keyring` en mode snapshot). Une rotation de clé n'invalide donc
+> plus les relevés passés non plus. Capture `key-rotation.png` MAJ.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

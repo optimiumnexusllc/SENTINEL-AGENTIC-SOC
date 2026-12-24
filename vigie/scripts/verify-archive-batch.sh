@@ -13,11 +13,12 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VERIFY="$SCRIPT_DIR/verify-archive.sh"
 
 ROOT="${1:-}"
-KEY=""; CA=""; CSV=""
+KEY=""; CA=""; CSV=""; KEYRING=""
 shift || true
 while [ $# -gt 0 ]; do
   case "$1" in
     --key) KEY="${2:-}"; shift 2 ;;
+    --keyring) KEYRING="${2:-}"; shift 2 ;;
     --ca)  CA="${2:-}";  shift 2 ;;
     --csv) CSV="${2:-}"; shift 2 ;;
     *) echo "argument inconnu : $1" >&2; exit 2 ;;
@@ -74,7 +75,7 @@ while IFS= read -r d; do
   short="${digest:0:12}"
 
   # Vérification unitaire (sortie détaillée masquée ; seul le code compte ici).
-  args=("$d"); [ -n "$KEY" ] && args+=(--key "$KEY"); [ -n "$CA" ] && args+=(--ca "$CA")
+  args=("$d"); [ -n "$KEY" ] && args+=(--key "$KEY"); [ -n "$KEYRING" ] && args+=(--keyring "$KEYRING"); [ -n "$CA" ] && args+=(--ca "$CA")
   if bash "$VERIFY" "${args[@]}" >/dev/null 2>&1; then
     verdict="VERIFIEE"; passed=$((passed + 1))
   else

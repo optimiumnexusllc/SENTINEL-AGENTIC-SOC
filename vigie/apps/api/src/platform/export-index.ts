@@ -3,6 +3,7 @@
 // l'archive : nombre de relevés, tenants inclus, présence du snapshot, période,
 // empreinte du snapshot et du manifeste. Primitive PURE (empreinte + HMAC).
 import { createHash, createHmac } from 'node:crypto';
+import { keyFingerprint } from '../compliance/seal';
 
 const ALGO = 'sha256 + hmac-sha256';
 
@@ -49,6 +50,7 @@ export function buildIndex(input: ExportIndexInput, key: string | undefined): { 
       manifest_digest: input.manifestDigest,
       index_digest: indexDigest,
       seal,
+      key_id: keyFingerprint(key), // versionne le sceau de l'index (rotation)
       signed: seal !== null,
     }),
   );

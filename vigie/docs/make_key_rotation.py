@@ -31,7 +31,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <text x="40" y="44" fill="{INK}" font-size="22" font-weight="700">Versionnage de la clé de sceau — rotation sans casser la vérification</text>
 <text x="40" y="70" fill="{CYAN}" font-size="13">key_id = sha256(clé)[0:16], auto-porté par le sceau · l'auditeur retrouve la bonne clé par empreinte, même après rotation</text>
 
-{box(40, 100, 360, 160, "Vigie (émission)", [(SUB, "key_id = sha256(clé)[0:16]"), (GREEN, "head.json : seal + key_id"), (SUB, "aucune variable d'env dédiée"), (SUB, "n'expose pas la clé"), (SUB, "(pré-image SHA-256)")], GREEN)}
+{box(40, 100, 360, 160, "Vigie (émission)", [(SUB, "key_id = sha256(clé)[0:16]"), (GREEN, "head + reçus + index +"), (GREEN, "snapshot : seal + key_id"), (SUB, "n'expose pas la clé"), (SUB, "(pré-image SHA-256)")], GREEN)}
 {arrow(400, 450, 180, "head.json")}
 {box(450, 100, 360, 160, "Auditeur + trousseau", [(SUB, "keyring :"), (SUB, "  fpr_v1:ancienne-cle"), (GREEN, "  fpr_v2:cle-courante"), (SUB, "verify-anchor.sh \\"), (SUB, "  --keyring keyring.txt")], CYAN)}
 {arrow(810, 860, 180, "match")}
@@ -40,9 +40,9 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <rect x="40" y="290" width="1140" height="150" rx="12" fill="{PANEL}" stroke="{GREEN}"/>
 <text x="60" y="318" fill="{INK}" font-size="14" font-weight="700">Preuve</text>
 <text x="60" y="344" fill="{GREEN}" font-size="12" font-family="{MONO}">✓ seal.spec : keyFingerprint stable, 16 hex, distincte par clé, nulle sans clé -> API 179</text>
-<text x="60" y="366" fill="{GREEN}" font-size="12" font-family="{MONO}">✓ e2e : head.key_id == empreinte de la clé · verify-anchor.sh --keyring sélectionne par key_id (smoke CI)</text>
-<text x="60" y="388" fill="{SUB}" font-size="12">OpenAPI + types portail + VERIFY.md à jour. Dégradation honnête : clé forcée d'empreinte != key_id -> rejet.</text>
-<text x="60" y="410" fill="{SUB}" font-size="12">Lève la dette de sécurité : une rotation de clé n'invalide plus les ancres passées.</text>
+<text x="60" y="366" fill="{GREEN}" font-size="12" font-family="{MONO}">✓ e2e : head/index/reçu portent key_id · verify-anchor.sh ET verify-archive.sh --keyring (smoke CI)</text>
+<text x="60" y="388" fill="{SUB}" font-size="12">Couvre TOUTE la chaîne (tête + relevés + index + snapshot), pas seulement la tête. OpenAPI + VERIFY.md à jour.</text>
+<text x="60" y="410" fill="{SUB}" font-size="12">Lève la dette : une rotation de clé n'invalide plus les ancres NI les relevés passés.</text>
 
 <text x="40" y="480" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — Vigie · versionnage de la clé de sceau (key_id) · rotation vérifiable côté auditeur</text>
 </svg>'''

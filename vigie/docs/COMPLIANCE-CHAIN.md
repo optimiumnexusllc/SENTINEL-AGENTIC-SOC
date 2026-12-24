@@ -64,7 +64,7 @@ Chaîne de vérification (hors ligne, openssl/POSIX, aucun jq) :
 
 ```bash
 sha256sum -c MANIFEST.sha256                                  # 1. transport
-scripts/verify-archive-batch.sh . --key <clé>                 # 2. relevés + snapshot
+scripts/verify-archive-batch.sh . --keyring keyring.txt       # 2. relevés + snapshot (clé par key_id)
 scripts/verify-anchor.sh head.json --keyring keyring.txt --ca <ca.pem>  # 3. une ancre (clé par key_id)
 scripts/verify-anchor-coverage.sh anchors.json --strict       # 4. couverture dans le temps
 ```

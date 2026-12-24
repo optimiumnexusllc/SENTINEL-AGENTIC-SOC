@@ -109,9 +109,12 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
 
       // INDEX scellé : sceau vérifiable + manifest_digest == sha256(MANIFEST.json).
       const index = JSON.parse(readFileSync(join(extract, 'INDEX.json'), 'utf8')) as {
-        index_digest: string; seal: string; manifest_digest: string; tenants: string[]; has_snapshot: boolean;
+        index_digest: string; seal: string; key_id: string; manifest_digest: string; tenants: string[]; has_snapshot: boolean;
       };
       expect(index.seal).toBe(createHmac('sha256', KEY).update(index.index_digest, 'utf8').digest('hex'));
+      expect(index.key_id).toBe(createHash('sha256').update(KEY, 'utf8').digest('hex').slice(0, KEY_ID_LEN)); // versionnage de l'index
+      const receipt = JSON.parse(readFileSync(join(extract, 'reports/exp-alpha/receipt.json'), 'utf8')) as { key_id: string };
+      expect(receipt.key_id).toBe(createHash('sha256').update(KEY, 'utf8').digest('hex').slice(0, KEY_ID_LEN)); // versionnage du reçu
       const manifestSha = createHash('sha256').update(readFileSync(join(extract, 'MANIFEST.json'))).digest('hex');
       expect(index.manifest_digest).toBe(manifestSha);
       expect(index.tenants).toContain('exp-alpha');

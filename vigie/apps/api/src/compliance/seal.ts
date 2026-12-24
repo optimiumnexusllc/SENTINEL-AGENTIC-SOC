@@ -56,11 +56,12 @@ export interface Seal {
   algorithm: string;
   digest: string; // sha256 hex du contenu canonique
   seal: string | null; // hmac-sha256 hex, ou null si non scellé
+  key_id: string | null; // empreinte de la clé de sceau (versionnage ; null sans clé)
   signed: boolean;
 }
 
 export function buildSeal(matrix: ComplianceMatrix, tenant: string, key: string | undefined): Seal {
   const digest = contentDigest(canonicalContent(matrix, tenant));
   const seal = sealDigest(digest, key);
-  return { algorithm: 'sha256 + hmac-sha256', digest, seal, signed: seal !== null };
+  return { algorithm: 'sha256 + hmac-sha256', digest, seal, key_id: keyFingerprint(key), signed: seal !== null };
 }

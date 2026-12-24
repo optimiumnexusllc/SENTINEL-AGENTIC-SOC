@@ -395,6 +395,7 @@ paths:
                   manifest_digest: { type: string, nullable: true }
                   index_digest:    { type: string }
                   seal:            { type: string, nullable: true }
+                  key_id:          { type: string, nullable: true, description: empreinte de la clé de sceau (versionnage) }
                   signed:          { type: boolean }
         '403': { $ref: '#/components/responses/Problem' }
   /platform/compliance/archive-export/history:

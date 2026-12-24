@@ -8,16 +8,21 @@
 # du tenant (pour cela, ré-émettre un relevé et comparer les empreintes).
 #
 # Usage :
-#   verify-archive.sh <dossier-archive> [--key <cle-de-sceau>] [--ca <tsa-ca.pem>]
+#   verify-archive.sh <dossier-archive> [--key <cle>] [--keyring <f>] [--ca <tsa-ca.pem>]
 # où <dossier-archive> contient releve.pdf, receipt.json et (option) releve.tsr.
+#
+# Rotation de clé : les artefacts portent un key_id (empreinte de la clé). Avec
+# --keyring <fichier> (lignes « key_id:cle »), la bonne clé est choisie par
+# empreinte — une archive ancienne reste vérifiable après rotation.
 set -euo pipefail
 
 DIR="${1:-}"
-KEY=""; CA=""
+KEY=""; CA=""; KEYRING=""
 shift || true
 while [ $# -gt 0 ]; do
   case "$1" in
     --key) KEY="${2:-}"; shift 2 ;;
+    --keyring) KEYRING="${2:-}"; shift 2 ;;
     --ca)  CA="${2:-}";  shift 2 ;;
     *) echo "argument inconnu : $1" >&2; exit 2 ;;
   esac
@@ -45,6 +50,24 @@ check_tsr() {
   else bad "jeton RFC 3161 invalide pour cette empreinte/CA"; fi
 }
 
+# Empreinte publique d'une clé : sha256(clé) tronqué à 16 hex (= key_id Vigie).
+key_fpr() { printf '%s' "$1" | openssl dgst -sha256 -r | sed 's/ .*//' | cut -c1-16; }
+
+# Résout la clé depuis le trousseau via le key_id du fichier JSON $1, si --key
+# n'est pas fourni. Confronte l'empreinte de --key au key_id s'il est présent.
+resolve_key() {
+  local kid; kid="$(json_str "$1" key_id)"
+  [ -n "$kid" ] && ok "key_id de l'artefact : $kid"
+  if [ -z "$KEY" ] && [ -n "$KEYRING" ] && [ -f "$KEYRING" ] && [ -n "$kid" ]; then
+    local line; line="$(grep -E "^${kid}[: ]" "$KEYRING" 2>/dev/null | head -1 || true)"
+    if [ -n "$line" ]; then KEY="$(printf '%s' "$line" | sed -E "s/^${kid}[: ]//")"; ok "clé sélectionnée dans le trousseau par key_id";
+    else skip "aucune clé pour key_id=$kid dans le trousseau"; fi
+  fi
+  if [ -n "$KEY" ] && [ -n "$kid" ] && [ "$(key_fpr "$KEY")" != "$kid" ]; then
+    bad "empreinte de la clé fournie != key_id de l'artefact (mauvaise clé/rotation)"
+  fi
+}
+
 # Authenticité du sceau : HMAC-SHA256(empreinte $1, clé) == sceau $2 (si clé).
 check_hmac() {
   if [ -z "$KEY" ]; then skip "clé de sceau non fournie (--key) : origine non vérifiée";
@@ -68,6 +91,7 @@ if [ -f "$DIR/snapshot.json" ]; then
   # La re-canonicalisation du contenu (clés ordonnées, tenants triés) est faite
   # par le vérificateur TS, qui ne peut être reproduit fidèlement en shell seul.
   skip "recalcul de l'empreinte depuis le contenu : via le vérificateur TS (verify.ts / verifySnapshot)"
+  resolve_key "$SNAP"
   check_hmac "$S_DIGEST" "$S_SEAL"
   check_tsr "$TSR" "$S_DIGEST"
 else
@@ -107,6 +131,7 @@ else
   fi
 
   # 3) Authenticité du sceau, puis 4) horodatage.
+  resolve_key "$RECEIPT"
   check_hmac "$R_DIGEST" "$R_SEAL"
   check_tsr "$TSR" "$R_DIGEST"
 fi

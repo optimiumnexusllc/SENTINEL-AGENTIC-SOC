@@ -108,7 +108,15 @@ jobs:
           if bash vigie/scripts/verify-archive-batch.sh /tmp/arch/batch --key "$KEY"; then
             echo "ERREUR : un lot contenant une archive altérée a été accepté" >&2; exit 1
           fi
-          echo "smoke vérificateur OK : relevé + snapshot + lot acceptés, altérés rejetés"
+          # Rotation : snapshot.json porte un key_id ; le trousseau choisit la clé par empreinte.
+          SD=$(printf 'snap-rotation' | openssl dgst -sha256 -r | sed 's/ .*//')
+          SS=$(printf '%s' "$SD" | openssl dgst -sha256 -hmac "$KEY" -r | sed 's/ .*//')
+          KID=$(printf '%s' "$KEY" | openssl dgst -sha256 -r | sed 's/ .*//' | cut -c1-16)
+          mkdir -p /tmp/arch/snaprot
+          printf '{"algorithm":"sha256 + hmac-sha256","digest":"%s","seal":"%s","key_id":"%s","signed":true}' "$SD" "$SS" "$KID" > /tmp/arch/snaprot/snapshot.json
+          printf 'vieuxfpr000000000:ancienne\n%s:%s\n' "$KID" "$KEY" > /tmp/arch/keyring.txt
+          bash vigie/scripts/verify-archive.sh /tmp/arch/snaprot --keyring /tmp/arch/keyring.txt | grep -q "clé sélectionnée dans le trousseau par key_id"
+          echo "smoke vérificateur OK : relevé + snapshot + lot acceptés, altérés rejetés, trousseau par key_id"
 
       - name: Vérificateur d'ancre — smoke (openssl seul ; sceau de tête)
         run: |
