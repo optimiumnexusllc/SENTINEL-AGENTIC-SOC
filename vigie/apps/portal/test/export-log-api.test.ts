@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getExportLogVerify, getExportLogHead, anchorExportLog, getAnchorHistory } from '@/lib/api';
+import { getExportLogVerify, getExportLogHead, anchorExportLog, getAnchorHistory, fetchArchiveExport } from '@/lib/api';
 import type { ChainVerifyResult, ExportLogHead, AnchorResult, AnchorLogEntry } from '@/lib/types';
 
 const HTTP_OK = 200;
@@ -83,5 +83,14 @@ describe('client API registre des exports', () => {
     expect(res).toHaveLength(1);
     expect(res[0]?.archived).toBe(true);
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/platform/compliance/export-log/anchors');
+  });
+
+  it('récupère le bundle d’audit et renvoie la Response amont (binaire)', async () => {
+    const upstream = { status: HTTP_OK, headers: new Headers({ 'content-type': 'application/gzip' }), body: null } as unknown as Response;
+    const fetchMock = vi.fn().mockResolvedValue(upstream);
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await fetchArchiveExport('jeton');
+    expect(res).toBe(upstream);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/platform/compliance/archive-export');
   });
 });

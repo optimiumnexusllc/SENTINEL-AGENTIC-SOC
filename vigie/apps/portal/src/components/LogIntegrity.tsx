@@ -182,6 +182,13 @@ export function LogIntegrity(): ReactElement {
         </p>
       )}
 
+      <p>
+        <a href="/api/archive-export" download>
+          Exporter le bundle d'audit (tar.gz)
+        </a>{' '}
+        — relevés scellés, snapshot, anchors.json et VERIFY.md ; vérifiable hors ligne, sans Vigie.
+      </p>
+
       {lastAnchor !== null && (
         <p>
           Dernier ancrage : {lastAnchor.at} —{' '}

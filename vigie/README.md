@@ -82,6 +82,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Bundle d'audit complet — l'export inclut anchors.json, vérifiable sans Vigie](docs/screenshots/audit-bundle.png)
 
+![Export du bundle d'audit au portail — en un clic, sans CLI](docs/screenshots/portal-export.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une
@@ -104,7 +106,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
 > (exactement‑une‑fois) sont **réels et couverts par tests** (API **178** +
-> portail **113** + isolation RLS **10 contrôles** + overlays HA validés par schéma
+> portail **114** + isolation RLS **10 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :
 > [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).

@@ -943,6 +943,15 @@ contrôle déterministe.
 > **sans consulter le dépôt**. Statique/déterministe. Tests : e2e — `VERIFY.md`
 > présent, intègre et citant les scripts. API **178**. Capture `audit-bundle.png` MAJ.
 
+> ✅ **Export du bundle d'audit au portail** : lien **« Exporter le bundle d'audit
+> (tar.gz) »** dans le panneau d'intégrité. BFF `GET /api/archive-export` relaie le
+> flux binaire depuis `GET /v1/platform/compliance/archive-export` (jeton de session,
+> en-tête `Content-Disposition` amont conservé) ; getter `fetchArchiveExport`
+> renvoie la Response pour un streaming sans tampon. L'opérateur produit l'export
+> auditeur **sans CLI**. Dégradation honnête (502 si rôle/API indisponible). Brique
+> portail pure (aucun changement API). Tests : **+1** portail (getter + présence du
+> lien) → **114**. Capture `portal-export.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -215,6 +215,14 @@ export async function getAnchorHistory(token: string): Promise<AnchorLogEntry[]>
   return (await res.json()) as AnchorLogEntry[];
 }
 
+// Récupère le bundle d'audit (tar.gz, binaire) ; renvoie la Response amont pour
+// que le BFF relaie le flux et l'en-tête Content-Disposition tels quels.
+export async function fetchArchiveExport(token: string): Promise<Response> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance/archive-export`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API export d'archive a répondu ${res.status}`);
+  return res;
+}
+
 export async function getPlatformComplianceCsv(token: string): Promise<string> {
   const res = await fetch(`${apiBase()}/v1/platform/compliance.csv`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API CSV parc a répondu ${res.status}`);

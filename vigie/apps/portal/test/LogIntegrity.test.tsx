@@ -45,6 +45,7 @@ describe('LogIntegrity', () => {
     render(<LogIntegrity />);
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Chaîne intègre'));
     expect(screen.getByText('Télécharger head.json à ancrer')).toBeInTheDocument();
+    expect(screen.getByText("Exporter le bundle d'audit (tar.gz)")).toBeInTheDocument();
   });
 
   it('signale une chaîne ROMPUE en role=alert, sans la travestir', async () => {
