@@ -93,6 +93,14 @@ jobs:
           shellcheck -S warning tests/test_bootstrap_check.sh
           bash tests/test_bootstrap_check.sh
 
+      - name: Makefile — points d'entree insensibles au bit executable
+        run: |
+          make -n install   | grep -q 'bash ./bootstrap.sh' || { echo "make install n'utilise pas 'bash ./bootstrap.sh'"; exit 1; }
+          make -n deploy    | grep -q 'bash ./bootstrap.sh' || { echo "make deploy KO"; exit 1; }
+          make -n preflight | grep -q 'bash ./bootstrap.sh check' || { echo "make preflight KO"; exit 1; }
+          make -n dry-run   | grep -q 'bash ./bootstrap.sh --dry-run' || { echo "make dry-run KO"; exit 1; }
+          echo "cibles make exec-bit-proof OK (version $(make version))"
+
       - name: Scale edition — modules compile & tests
         run: |
           python3 -m py_compile scale/*.py
