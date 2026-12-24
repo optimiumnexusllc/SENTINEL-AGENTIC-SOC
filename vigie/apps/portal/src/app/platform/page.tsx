@@ -5,6 +5,7 @@ import type { PlatformComplianceOverview } from '@/lib/types';
 import { ParcComplianceTable } from '@/components/ParcComplianceTable';
 import { IssueAllButton } from '@/components/IssueAllButton';
 import { ArchivalHealth } from '@/components/ArchivalHealth';
+import { LogIntegrity } from '@/components/LogIntegrity';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +44,8 @@ export default async function PlatformPage(): Promise<ReactElement> {
       {overview && <ArchivalHealth data={overview} />}
 
       {overview && <IssueAllButton />}
+
+      {overview && <LogIntegrity />}
 
       {loadError && (
         <p role="alert" className="banner banner-warn">

@@ -1,0 +1,146 @@
+'use client';
+
+import { useEffect, useState, type ReactElement } from 'react';
+import type { ChainVerifyResult, ExportLogHead } from '@/lib/types';
+
+type State =
+  | { kind: 'loading' }
+  | { kind: 'ready'; verify: ChainVerifyResult | null; head: ExportLogHead | null }
+  | { kind: 'error' };
+
+const HEAD_HASH_PREVIEW = 16;
+
+function headHashLabel(head: ExportLogHead): string {
+  if (head.head_hash === null) return 'journal vide (aucun export)';
+  return `${head.head_hash.slice(0, HEAD_HASH_PREVIEW)}…`;
+}
+
+function chainBanner(verify: ChainVerifyResult): { className: string; role: 'status' | 'alert'; text: string } {
+  if (verify.ok) {
+    return {
+      className: 'banner banner-ok',
+      role: 'status',
+      text: `Chaîne intègre : ${verify.checked}/${verify.total} maillon(s) vérifié(s).`,
+    };
+  }
+  const where = verify.broken_at === null ? '' : ` à l'entrée ${verify.broken_at}`;
+  const why = verify.reason === null ? '' : ` — ${verify.reason}`;
+  return {
+    className: 'banner banner-warn',
+    role: 'alert',
+    text: `Chaîne ROMPUE${where} (vérifiés ${verify.checked}/${verify.total})${why}.`,
+  };
+}
+
+async function settled<T>(path: string): Promise<T | null> {
+  try {
+    const res = await fetch(path, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Supervision de l'intégrité du registre chaîné des exports (vue plateforme).
+ * Appelle les BFF verify + head et affiche l'état de la chaîne, la tête scellée
+ * et horodatée, et un bouton pour télécharger head.json à ancrer chez un tiers
+ * (vérifiable ensuite par scripts/verify-anchor.sh, openssl seul). Dégradation
+ * honnête : un appel en échec donne « indisponible », jamais un faux « intègre ».
+ */
+export function LogIntegrity(): ReactElement {
+  const [state, setState] = useState<State>({ kind: 'loading' });
+
+  useEffect(() => {
+    let active = true;
+    const load = async (): Promise<void> => {
+      const [verify, head] = await Promise.all([
+        settled<ChainVerifyResult>('/api/export-log-verify'),
+        settled<ExportLogHead>('/api/export-log-head'),
+      ]);
+      if (!active) return;
+      if (verify === null && head === null) {
+        setState({ kind: 'error' });
+        return;
+      }
+      setState({ kind: 'ready', verify, head });
+    };
+    void load();
+    return (): void => {
+      active = false;
+    };
+  }, []);
+
+  if (state.kind === 'loading') {
+    return (
+      <section aria-labelledby="integrity-title">
+        <h2 id="integrity-title">Intégrité de la piste d'audit</h2>
+        <p role="status">Vérification du registre…</p>
+      </section>
+    );
+  }
+
+  if (state.kind === 'error') {
+    return (
+      <section aria-labelledby="integrity-title">
+        <h2 id="integrity-title">Intégrité de la piste d'audit</h2>
+        <p role="alert" className="banner banner-warn">
+          Supervision indisponible (rôle « platform » requis, ou service injoignable).
+        </p>
+      </section>
+    );
+  }
+
+  const { verify, head } = state;
+  const banner = verify === null ? null : chainBanner(verify);
+
+  return (
+    <section aria-labelledby="integrity-title">
+      <h2 id="integrity-title">Intégrité de la piste d'audit</h2>
+      <p>
+        Registre append-only chaîné des exports (chaque entrée scelle la précédente). L'état ci-dessous est recalculé
+        côté serveur à la demande.
+      </p>
+
+      {banner !== null && (
+        <p role={banner.role} className={banner.className}>
+          {banner.text}
+        </p>
+      )}
+      {verify === null && (
+        <p role="alert" className="banner banner-warn">
+          Vérification de la chaîne indisponible pour l'instant.
+        </p>
+      )}
+
+      {head !== null && (
+        <dl className="kv">
+          <dt>Tête de chaîne</dt>
+          <dd>
+            <code>{headHashLabel(head)}</code>
+          </dd>
+          <dt>Entrées</dt>
+          <dd>{head.count}</dd>
+          <dt>Algorithme</dt>
+          <dd>{head.algorithm}</dd>
+          <dt>Sceau HMAC</dt>
+          <dd>{head.signed ? 'présent' : 'absent (clé non configurée)'}</dd>
+          <dt>Horodatage RFC 3161</dt>
+          <dd>{head.timestamped ? 'obtenu' : 'absent (TSA non configurée ou injoignable)'}</dd>
+          <dt>Instant</dt>
+          <dd>{head.at}</dd>
+        </dl>
+      )}
+
+      {head !== null && head.head_hash !== null && (
+        <p>
+          <a href="/api/export-log-head?download=1" download>
+            Télécharger head.json à ancrer
+          </a>{' '}
+          — à horodater chez un tiers, puis vérifiable par scripts/verify-anchor.sh (openssl seul, sans Vigie).
+        </p>
+      )}
+    </section>
+  );
+}

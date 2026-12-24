@@ -837,6 +837,19 @@ contrôle déterministe.
 > `anchor.png`. Complète `verify-archive.sh` : l'auditeur valide **archives ET
 > ancres** du registre, openssl seul, sans Vigie.
 
+> ✅ **Supervision de l'intégrité de la piste d'audit (portail)** : panneau
+> `LogIntegrity` sur `/platform` qui appelle deux BFF (`/api/export-log-verify`,
+> `/api/export-log-head`) et affiche d'un coup d'œil l'état de la chaîne
+> append-only (intègre `checked/total`, ou **ROMPUE** en `role=alert` avec
+> l'entrée fautive et la raison), la tête scellée + horodatée RFC 3161 (empreinte,
+> nombre d'entrées, sceau HMAC, horodatage), et un bouton **Télécharger head.json
+> à ancrer** (vérifiable ensuite par `scripts/verify-anchor.sh`, openssl seul).
+> **Dégradation honnête** : un appel `verify` en échec affiche « indisponible »,
+> jamais un faux « intègre ». Getters client typés + BFF (jeton de session,
+> relais 502/403 sans masquage). Tests : **+9** (5 getters, 4 rendu dont la
+> non-régression du faux « intègre ») → portail **109**. Capture `integrity.png`.
+> Rend visible pour l'opérateur ce que `verify-anchor.sh` prouve côté auditeur.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

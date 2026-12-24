@@ -1,0 +1,66 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LogIntegrity } from '@/components/LogIntegrity';
+import type { ChainVerifyResult, ExportLogHead } from '@/lib/types';
+
+const HTTP_OK = 200;
+const HTTP_FORBIDDEN = 403;
+const TOTAL_LINKS = 4;
+const CHECKED_BEFORE_BREAK = 2;
+
+const okResponse = (body: unknown): Response => ({ ok: true, status: HTTP_OK, json: async () => body }) as Response;
+const errResponse = (): Response => ({ ok: false, status: HTTP_FORBIDDEN, json: async () => ({}) }) as Response;
+
+const HEAD: ExportLogHead = {
+  head_hash: '0123456789abcdef0123456789abcdef',
+  count: TOTAL_LINKS,
+  last_id: '4',
+  algorithm: 'sha256 + hmac-sha256',
+  signed: true,
+  seal: 'deadbeef',
+  timestamped: true,
+  timestamp_token: 'AAAA',
+  at: '2026-12-24T07:00:00.000Z',
+};
+
+function routeMock(verify: Response | null, head: Response): (path: string) => Promise<Response> {
+  const byVerify = (): Promise<Response> => (verify === null ? Promise.reject(new Error('down')) : Promise.resolve(verify));
+  const dispatch: Record<string, () => Promise<Response>> = {
+    '/api/export-log-verify': byVerify,
+    '/api/export-log-head': () => Promise.resolve(head),
+  };
+  return (path: string): Promise<Response> => (dispatch[path] ?? ((): Promise<Response> => Promise.reject(new Error('404'))))();
+}
+
+describe('LogIntegrity', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('affiche la chaîne intègre et la tête scellée + horodatée', async () => {
+    const intact: ChainVerifyResult = { ok: true, checked: TOTAL_LINKS, total: TOTAL_LINKS, broken_at: null, reason: null };
+    vi.stubGlobal('fetch', vi.fn((p: string) => routeMock(okResponse(intact), okResponse(HEAD))(p)));
+    render(<LogIntegrity />);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Chaîne intègre'));
+    expect(screen.getByText('Télécharger head.json à ancrer')).toBeInTheDocument();
+  });
+
+  it('signale une chaîne ROMPUE en role=alert, sans la travestir', async () => {
+    const broken: ChainVerifyResult = { ok: false, checked: CHECKED_BEFORE_BREAK, total: TOTAL_LINKS, broken_at: '3', reason: 'entry_hash mismatch' };
+    vi.stubGlobal('fetch', vi.fn((p: string) => routeMock(okResponse(broken), okResponse(HEAD))(p)));
+    render(<LogIntegrity />);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('ROMPUE'));
+  });
+
+  it('dégradation honnête : verify en échec n’affiche jamais un faux « intègre »', async () => {
+    vi.stubGlobal('fetch', vi.fn((p: string) => routeMock(null, okResponse(HEAD))(p)));
+    render(<LogIntegrity />);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('indisponible'));
+    const hasIntact = (content: string): boolean => content.includes('Chaîne intègre');
+    expect(screen.queryByText(hasIntact)).not.toBeInTheDocument();
+  });
+
+  it('affiche une erreur globale si les deux appels échouent', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(errResponse()));
+    render(<LogIntegrity />);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Supervision indisponible'));
+  });
+});

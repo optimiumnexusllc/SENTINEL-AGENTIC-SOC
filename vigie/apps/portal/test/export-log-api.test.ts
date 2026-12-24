@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getExportLogVerify, getExportLogHead } from '@/lib/api';
+import type { ChainVerifyResult, ExportLogHead } from '@/lib/types';
+
+const HTTP_OK = 200;
+const HTTP_FORBIDDEN = 403;
+
+const TOTAL_LINKS = 4;
+const CHECKED_BEFORE_BREAK = 2;
+
+const INTACT: ChainVerifyResult = { ok: true, checked: TOTAL_LINKS, total: TOTAL_LINKS, broken_at: null, reason: null };
+const BROKEN: ChainVerifyResult = { ok: false, checked: CHECKED_BEFORE_BREAK, total: TOTAL_LINKS, broken_at: '3', reason: 'entry_hash mismatch' };
+const HEAD: ExportLogHead = {
+  head_hash: 'abc123',
+  count: TOTAL_LINKS,
+  last_id: '4',
+  algorithm: 'sha256 + hmac-sha256',
+  signed: true,
+  seal: 'deadbeef',
+  timestamped: true,
+  timestamp_token: 'AAAA',
+  at: '2026-12-24T07:00:00.000Z',
+};
+
+describe('client API registre des exports', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('relaie un état de chaîne intègre', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => INTACT }));
+    const res = await getExportLogVerify('jeton');
+    expect(res.ok).toBe(true);
+    expect(res.checked).toBe(res.total);
+  });
+
+  it('relaie un état de chaîne rompue sans le travestir', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => BROKEN }));
+    const res = await getExportLogVerify('jeton');
+    expect(res.ok).toBe(false);
+    expect(res.broken_at).toBe('3');
+  });
+
+  it('cible la route verify et porte le jeton', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => INTACT });
+    vi.stubGlobal('fetch', fetchMock);
+    await getExportLogVerify('jeton');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/platform/compliance/export-log/verify');
+    const opts = (fetchMock.mock.calls[0]?.[1] ?? {}) as { headers: Record<string, string> };
+    expect(opts.headers.Authorization).toContain('jeton');
+  });
+
+  it('relaie la tête scellée + horodatée', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => HEAD }));
+    const res = await getExportLogHead('jeton');
+    expect(res.head_hash).toBe('abc123');
+    expect(res.signed).toBe(true);
+    expect(res.timestamped).toBe(true);
+  });
+
+  it('propage une erreur amont (403 rôle non-plateforme) plutôt que de la masquer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_FORBIDDEN, json: async () => ({}) }));
+    await expect(getExportLogVerify('jeton')).rejects.toThrow();
+  });
+});

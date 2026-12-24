@@ -9,6 +9,8 @@ import type {
   OpenDeadlines,
   PlatformComplianceOverview,
   IssueAllReport,
+  ChainVerifyResult,
+  ExportLogHead,
   Incident,
   NotificationDossier,
   PlaybookAction,
@@ -185,6 +187,18 @@ export async function getPlatformCompliance(token: string): Promise<PlatformComp
   const res = await fetch(`${apiBase()}/v1/platform/compliance`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API plateforme a répondu ${res.status}`);
   return (await res.json()) as PlatformComplianceOverview;
+}
+
+export async function getExportLogVerify(token: string): Promise<ChainVerifyResult> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance/export-log/verify`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API vérification du journal a répondu ${res.status}`);
+  return (await res.json()) as ChainVerifyResult;
+}
+
+export async function getExportLogHead(token: string): Promise<ExportLogHead> {
+  const res = await fetch(`${apiBase()}/v1/platform/compliance/export-log/head`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API tête du journal a répondu ${res.status}`);
+  return (await res.json()) as ExportLogHead;
 }
 
 export async function getPlatformComplianceCsv(token: string): Promise<string> {

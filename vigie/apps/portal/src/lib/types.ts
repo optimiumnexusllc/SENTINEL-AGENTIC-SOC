@@ -164,6 +164,26 @@ export interface IssueAllReport {
   totals: { candidates: number; issued: number; archived: number; failed: number };
 }
 
+export interface ChainVerifyResult {
+  ok: boolean;
+  checked: number;
+  total: number;
+  broken_at: string | null;
+  reason: string | null;
+}
+
+export interface ExportLogHead {
+  head_hash: string | null;
+  count: number;
+  last_id: string | null;
+  algorithm: string;
+  signed: boolean;
+  seal: string | null;
+  timestamped: boolean;
+  timestamp_token: string | null;
+  at: string;
+}
+
 export interface UsageLineItem {
   metric: string;
   quantity: number;
