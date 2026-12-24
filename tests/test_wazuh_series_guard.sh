@@ -6,9 +6,11 @@ set -Eeuo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALLER="$HERE/../install/sentinel-agentic-soc-install.sh"
-# _version_major tient sur une seule ligne : on l'extrait directement.
+# _version_major tient sur une seule ligne ; _series_guard_verdict est un bloc.
 FN=$(grep -E '^_version_major\(\) \{' "$INSTALLER")
+FN_VERDICT=$(sed -n '/^_series_guard_verdict() {/,/^}/p' "$INSTALLER")
 [[ -n "$FN" ]] || { echo "FAIL: _version_major introuvable"; exit 1; }
+[[ -n "$FN_VERDICT" ]] || { echo "FAIL: _series_guard_verdict introuvable"; exit 1; }
 
 pass=0; fail=0
 maj() {
@@ -51,6 +53,31 @@ decide() {
 
 decide OK    4.14 4.14.12-1   # socle actuel -> install continue
 decide REFUS 4.14 5.0.0       # socle 5.0 -> preflight refuse (garde-fou)
+
+# --- _series_guard_verdict : garde sur les 3 paquets coeur (mgr/idx/dash) ------
+# verdict <motif attendu> <want> <mgr> <idx> <dsh>
+verdict() {
+  local want_msg="$1" want="$2" mgr="$3" idx="$4" dsh="$5" out
+  out=$(bash -c '
+    set -Eeuo pipefail
+    '"$FN"'
+    '"$FN_VERDICT"'
+    _series_guard_verdict "'"$want"'" "'"$mgr"'" "'"$idx"'" "'"$dsh"'"
+  ' 2>&1) || out="<erreur>"
+  if grep -qE "$want_msg" <<<"$out"; then
+    printf 'ok   : verdict /%s/ -> "%s"\n' "$want_msg" "$out"; ((pass++)) || true
+  else
+    printf 'FAIL : verdict attendu /%s/ obtenu "%s"\n' "$want_msg" "$out"; ((fail++)) || true
+  fi
+}
+
+verdict '^OK$'               4 "" "" ""                              # install neuve
+verdict '^OK$'               4 "4.14.12-1" "4.14.12-1" "4.14.12-1"  # tout 4.14 -> OK
+verdict 'serie 5\.x'         4 "5.0.0" "5.0.0" "5.0.0"              # tout 5.0 -> refus
+verdict 'MIXTE'              4 "4.14.12-1" "5.0.0" "4.14.12-1"      # indexeur monte seul
+verdict 'MIXTE'              4 "5.0.0" "" "4.14.12-1"               # partiel (dashboard absent)
+verdict 'serie 5\.x'         4 "5.0.0" "" ""                        # manager seul en 5.x
+verdict '^OK$'               4 "4.14.12-1" "" ""                    # manager seul en 4.x -> OK
 
 echo "----"
 echo "wazuh-series-guard : $pass réussis, $fail échoués"

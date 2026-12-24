@@ -28,9 +28,15 @@ changements suivants touchent directement les hypothèses de l'intégration SENT
   série majeure 4).
 - **Gel** : `apt-mark hold wazuh-manager wazuh-indexer wazuh-dashboard filebeat`
   après installation — une MAJ `apt` n'emporte pas la plateforme par accident.
-- **Garde de série majeure (preflight)** : si un `wazuh-manager` d'une série
-  majeure différente de celle ciblée est détecté, le preflight **échoue vite** avec
-  la marche à suivre (plutôt que d'appliquer une intégration 4.x sur un socle 5.x).
+- **Garde de série majeure (preflight)** : le preflight inspecte les **trois
+  paquets cœur** (`wazuh-manager`, `wazuh-indexer`, `wazuh-dashboard`). Il **échoue
+  vite** avec la marche à suivre si :
+  - tous sont sur une **série majeure différente** de celle ciblée (ex. 5.x), ou
+  - ils sont dans un **état mixte** (montée de version partielle — p. ex. indexeur
+    déjà en 5.x alors que le manager est encore en 4.x), le cas le plus pénible à
+    diagnostiquer à la main.
+  La décision est rendue par une fonction pure (`_series_guard_verdict`) couverte
+  par des tests unitaires.
 - **`sentinel-soc upgrade-notes`** distingue désormais une montée **mineure** (même
   série, prise en charge) d'une montée **majeure vers 5.0** (non prise en charge).
 

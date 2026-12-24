@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.4"
+readonly SENTINEL_VERSION="4.38.5"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -95,6 +95,32 @@ is_true() { [[ "${1,,}" =~ ^(1|true|yes|on|oui)$ ]]; }
 # Numero de version majeur d'une chaine type "4.14.12-1" ou "5.0.0" -> "4"/"5".
 # Chaine vide si aucun chiffre en tete. Utilise par la garde de serie Wazuh.
 _version_major() { local v="${1%%.*}"; printf '%s' "$v" | grep -oE '^[0-9]+' || true; }
+
+# Verdict PUR (testable) de la garde de serie Wazuh. Arguments :
+#   <majeur cible> <ver manager> <ver indexeur> <ver dashboard>  (vide = absent)
+# Affiche "OK" si rien n'est installe (install neuve) ou si tous les paquets
+# presents sont sur le majeur cible ; sinon un diagnostic : soit une serie
+# majeure differente, soit un etat MIXTE (montee de version partielle, le pire
+# cas a diagnostiquer a la main). Ne touche a rien : il decrit, l'appelant decide.
+_series_guard_verdict() {
+  local want="$1" names=(manager indexer dashboard) vers=("$2" "$3" "$4")
+  local present="" i v m
+  local -a majors=()
+  for i in 0 1 2; do
+    v="${vers[$i]}"; [[ -z "$v" ]] && continue
+    m=$(_version_major "$v")
+    present+="${names[$i]}=${v} "
+    case " ${majors[*]} " in *" $m "*) : ;; *) majors+=("$m") ;; esac
+  done
+  [[ -z "$present" ]] && { echo OK; return; }
+  if ((${#majors[@]} > 1)); then
+    echo "etat Wazuh MIXTE (montee de version partielle) : ${present}-> cible ${want}.x"
+  elif [[ "${majors[0]}" != "$want" ]]; then
+    echo "Wazuh serie ${majors[0]}.x detectee (${present}) -> cible ${want}.x"
+  else
+    echo OK
+  fi
+}
 
 backup_original() { # keep a pristine copy of a vendor file, once
   local f=$1 dest="$SENTINEL_BACKUP/originals$1"
@@ -442,14 +468,14 @@ phase_preflight() {
   # monte en Wazuh 5.x (Filebeat supprime, analysisd remplace, OpenSearch 3,
   # detection cote indexeur) casserait silencieusement si on appliquait cette
   # integration. On echoue vite, avec la marche a suivre.
-  local want_major inst_ver inst_major
+  local want_major mgr_ver idx_ver dsh_ver verdict
   want_major=$(_version_major "$WAZUH_SERIES")
-  inst_ver=$(dpkg-query -W -f='${Version}' wazuh-manager 2>/dev/null || true)
-  if [[ -n "$inst_ver" ]]; then
-    inst_major=$(_version_major "$inst_ver")
-    [[ "$inst_major" == "$want_major" ]] ||
-      die "Wazuh $inst_ver detecte, mais SENTINEL ${SENTINEL_VERSION} cible la serie ${WAZUH_SERIES}.x. Wazuh 5.0 est un changement majeur et cassant (Filebeat supprime, analysisd remplace, OpenSearch 3) non encore pris en charge par l'integration. Procedure : sentinel-soc upgrade-notes ; details : docs/WAZUH-5-COMPAT.md"
-  fi
+  mgr_ver=$(dpkg-query -W -f='${Version}' wazuh-manager 2>/dev/null || true)
+  idx_ver=$(dpkg-query -W -f='${Version}' wazuh-indexer 2>/dev/null || true)
+  dsh_ver=$(dpkg-query -W -f='${Version}' wazuh-dashboard 2>/dev/null || true)
+  verdict=$(_series_guard_verdict "$want_major" "$mgr_ver" "$idx_ver" "$dsh_ver")
+  [[ "$verdict" == OK ]] ||
+    die "$verdict. Wazuh 5.0 (Filebeat supprime, analysisd remplace, OpenSearch 3) non pris en charge par SENTINEL ${SENTINEL_VERSION}. Procedure : sentinel-soc upgrade-notes ; details : docs/WAZUH-5-COMPAT.md"
   # Ports de la stack Wazuh : controle "machine vierge", ignore en re-run (ces
   # ports sont alors tenus par NOTRE propre stack, legitimement).
   if ((wazuh_present)); then

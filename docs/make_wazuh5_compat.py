@@ -37,11 +37,12 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {tr}
 
 <rect x="40" y="420" width="560" height="150" rx="12" fill="#06101d" stroke="{RED}"/>
-<text x="60" y="450" fill="{INK}" font-size="13" font-weight="700">Preflight — garde de série majeure</text>
-<text x="60" y="478" fill="{RED}" font-size="11.5" font-family="{MONO}">FATAL Wazuh 5.0.0 detecte, SENTINEL cible 4.14.x</text>
-<text x="60" y="498" fill="{SUB}" font-size="11.5" font-family="{MONO}">-> sentinel-soc upgrade-notes</text>
-<text x="60" y="518" fill="{SUB}" font-size="11.5" font-family="{MONO}">-> docs/WAZUH-5-COMPAT.md</text>
-<text x="60" y="546" fill="{GREEN}" font-size="11.5" font-family="{MONO}">4.14.12 -> OK  ·  5.0.0 -> REFUS (testé 9/9)</text>
+<text x="60" y="446" fill="{INK}" font-size="13" font-weight="700">Preflight — garde des 3 paquets cœur</text>
+<text x="60" y="470" fill="{RED}" font-size="11" font-family="{MONO}">FATAL Wazuh serie 5.x detectee -> cible 4.x</text>
+<text x="60" y="488" fill="{AMBER}" font-size="11" font-family="{MONO}">FATAL etat MIXTE (montee partielle : idx 5, mgr 4)</text>
+<text x="60" y="508" fill="{SUB}" font-size="11" font-family="{MONO}">-> upgrade-notes · docs/WAZUH-5-COMPAT.md</text>
+<text x="60" y="534" fill="{GREEN}" font-size="11" font-family="{MONO}">manager+indexer+dashboard verifies (fonction pure)</text>
+<text x="60" y="552" fill="{GREEN}" font-size="11" font-family="{MONO}">4.14 OK · 5.0 REFUS · MIXTE REFUS (testé 16/16)</text>
 
 <rect x="620" y="420" width="560" height="150" rx="12" fill="#06101d" stroke="{GREEN}"/>
 <text x="640" y="450" fill="{INK}" font-size="13" font-weight="700">Recommandation</text>
@@ -51,7 +52,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <text x="640" y="536" fill="{SUB}" font-size="11.5">manager 5.x (mode réduit) → migration sans</text>
 <text x="640" y="554" fill="{SUB}" font-size="11.5">casser les points de collecte.</text>
 
-<text x="40" y="590" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — SENTINEL-AGENTIC-SOC v4.38.4 · garde-fou + upgrade-notes + feuille de route 5.0</text>
+<text x="40" y="590" fill="{SUB}" font-size="12">OPTIMIUM NEXUS LLC — SENTINEL-AGENTIC-SOC v4.38.5 · garde 3 paquets (manager+indexeur+dashboard) + etat mixte</text>
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "wazuh5-compat.png")
