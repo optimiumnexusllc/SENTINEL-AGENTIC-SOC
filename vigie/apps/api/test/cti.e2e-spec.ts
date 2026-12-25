@@ -167,4 +167,31 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     const check = await srv().get('/v1/cti/CVE-2026-ATOMIC-OK').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
     expect(check.body.present).toBe(false);
   });
+
+  it('résumé SLA : signale un dépassement après antédatage de l’échéance', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    // Échéance dans le passé sur la vulnérabilité ouverte du tenant A.
+    await admin.query(`UPDATE vulnerability SET sla_due = now() - interval '2 days', state = 'open' WHERE tenant_id = $1 AND cve = $2`, [TENANT_A, CVE]);
+    await admin.end();
+
+    const res = await srv().get('/v1/vulnerabilities/sla').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.open).toBeGreaterThanOrEqual(1);
+    expect(res.body.overdue).toBeGreaterThanOrEqual(1);
+    // La vulnérabilité KEV+Internet est en P1 : le dépassement est ventilé en P1.
+    expect(res.body.by_band.P1.overdue).toBeGreaterThanOrEqual(1);
+  });
+
+  it('résumé SLA : isolé par tenant (B ne voit pas les dépassements de A)', async () => {
+    const res = await srv().get('/v1/vulnerabilities/sla').set('Authorization', `Bearer ${await token(TENANT_B, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.open).toBe(0);
+    expect(res.body.overdue).toBe(0);
+  });
 });

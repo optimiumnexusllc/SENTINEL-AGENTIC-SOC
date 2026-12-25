@@ -1043,6 +1043,19 @@ contrôle déterministe.
 > écrit si un élément est invalide) → API **211** ; RLS **10/10**. RUNBOOK §15.
 > Capture `cti-bulk.png`.
 
+> ✅ **Gouvernance des SLA de remédiation (`GET /vulnerabilities/sla`)** : le cœur
+> de la promesse SOC-as-a-Service — mesurer les dépassements — n'était pas outillé.
+> Un résumé lecture seule (RLS, tenant-scopé) expose les vulnérabilités ouvertes, en
+> dépassement, proches de l'échéance (fenêtre 72 h), ventilées par bande P1..P4.
+> Classification **pure et déterministe** (`vulnerabilities/sla.ts` : `slaStatus` +
+> `summarizeSla`, horodatage figé) ; seuls les états ouverts (`open`/`in_progress`)
+> comptent, une échéance absente vaut `on_track`. Contrat OpenAPI à jour. Portail :
+> bandeau SLA en tête de la page *Vulnérabilités* (rouge si dépassements, dégradation
+> honnête si l'appel échoue). Tests : `sla.spec` **7** (statuts, bornes, états clos,
+> ventilation, résumé vide) + e2e (dépassement après antédatage, **isolation tenant**)
+> → API **220** ; `sla-api.test` **2** → portail **120**. RLS **10/10**. RUNBOOK §16.
+> Capture `sla-summary.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

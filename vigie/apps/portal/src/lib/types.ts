@@ -1,5 +1,19 @@
 import type { Band } from './priority';
 
+export interface SlaBandCount {
+  open: number;
+  overdue: number;
+}
+
+export interface SlaSummary {
+  at: string;
+  open: number;
+  overdue: number;
+  due_soon: number;
+  on_track: number;
+  by_band: Record<string, SlaBandCount>;
+}
+
 export interface Vulnerability {
   id: string;
   cve: string | null;

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { auth } from '@/auth';
-import { listVulnerabilities } from '@/lib/api';
+import { listVulnerabilities, getSlaSummary } from '@/lib/api';
+import type { SlaSummary } from '@/lib/types';
 import { VulnerabilitiesTable } from '@/components/VulnerabilitiesTable';
 import { recomputeAction } from './actions';
 
@@ -41,7 +42,19 @@ export default async function VulnerabilitiesPage({
       ? `${staleCount} priorité(s) reposent sur un renseignement CTI périmé (> 7 j) — à rafraîchir.`
       : undefined;
   const canRecompute = session.roles?.includes(RESPONDER) ?? false;
-  const items = await listVulnerabilities(token);
+  // Le résumé SLA est indicatif : s'il échoue, la page reste utilisable.
+  const safeSla = async (): Promise<SlaSummary | null> => {
+    try {
+      return await getSlaSummary(token);
+    } catch {
+      return null;
+    }
+  };
+  const [items, sla] = await Promise.all([listVulnerabilities(token), safeSla()]);
+  const slaWarning =
+    sla !== null && sla.overdue > 0
+      ? `${sla.overdue} vulnérabilité(s) en dépassement de SLA (dont ${sla.by_band.P1?.overdue ?? 0} en P1).`
+      : undefined;
   return (
     <section>
       <h1>Vulnérabilités</h1>
@@ -49,6 +62,12 @@ export default async function VulnerabilitiesPage({
       {staleWarning && (
         <p role="status" className="banner banner-warn">
           {staleWarning}
+        </p>
+      )}
+      {sla !== null && (
+        <p role="status" className={slaWarning ? 'banner banner-warn' : 'banner banner-ok'}>
+          SLA : {sla.open} ouverte(s) · {sla.overdue} en dépassement
+          {' '}(dont {sla.by_band.P1?.overdue ?? 0} en P1) · {sla.due_soon} échéance &lt; 72 h
         </p>
       )}
       {canRecompute && (

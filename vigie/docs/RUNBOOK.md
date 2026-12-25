@@ -345,6 +345,26 @@ aucun tenant) : `vigie_cti_signals_total` et `vigie_cti_signals_stale`. L'alerte
 `for: 6h`) prévient quand des signaux se périment — même patron que
 `VigieAncrageObsolete`. Réponse : rafraîchir le flux CTI puis relancer le recalcul.
 
+## 16. Suivre les SLA de remédiation
+
+Chaque vulnérabilité porte une échéance `sla_due` (posée au scoring selon la bande
+P1..P4). Le résumé SLA du tenant :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$VIGIE_API/v1/vulnerabilities/sla" | jq '{open, overdue, due_soon, by_band}'
+```
+
+- `overdue` → échéance passée sur une vulnérabilité encore ouverte
+  (`open`/`in_progress`) : à traiter en priorité, ventilé par bande dans `by_band`.
+- `due_soon` → échéance dans moins de 72 h.
+- `on_track` → dans les temps (ou sans échéance).
+
+Une vulnérabilité `mitigated`, `resolved` ou `accepted` n'est plus soumise au SLA.
+Le portail affiche ce résumé en tête de la page *Vulnérabilités* (bandeau rouge si
+dépassements). Pour sortir du dépassement : remédier puis passer l'état à
+`mitigated`/`resolved`, ou `accepted` avec justification.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

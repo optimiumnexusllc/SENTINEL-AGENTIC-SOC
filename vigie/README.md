@@ -96,6 +96,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Upsert CTI en lot — rafraîchissement de flux atomique, idempotent, tout-ou-rien](docs/screenshots/cti-bulk.png)
 
+![Gouvernance des SLA de remédiation — dépassements par bande + bandeau portail](docs/screenshots/sla-summary.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une
@@ -117,8 +119,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **211** +
-> portail **118** + isolation RLS **10 contrôles** + overlays HA validés par schéma
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **220** +
+> portail **120** + isolation RLS **10 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :
 > [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).

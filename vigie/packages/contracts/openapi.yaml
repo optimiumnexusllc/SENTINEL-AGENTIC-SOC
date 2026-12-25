@@ -206,6 +206,35 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Page' } } } }
         '401': { $ref: '#/components/responses/Problem' }
+  /vulnerabilities/sla:
+    get:
+      summary: Résumé SLA de remédiation du tenant (lecture seule)
+      description: >
+        Nombre de vulnérabilités ouvertes, en dépassement de SLA, et proches de
+        l'échéance (fenêtre de 72 h), ventilées par bande P1..P4. Seuls les états
+        ouverts (open, in_progress) comptent ; une échéance absente vaut on_track.
+        Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Résumé SLA
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at:       { type: string, format: date-time }
+                  open:     { type: integer, description: vulnérabilités ouvertes soumises au SLA }
+                  overdue:  { type: integer, description: en dépassement (échéance passée) }
+                  due_soon: { type: integer, description: échéance dans < 72 h }
+                  on_track: { type: integer }
+                  by_band:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        open:    { type: integer }
+                        overdue: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
   /vulnerabilities/recompute:
     post:
       summary: Recalculer la priorité des vulnérabilités du tenant (CTI courant ; rôle responder)

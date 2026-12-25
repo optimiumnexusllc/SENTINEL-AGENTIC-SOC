@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.guard';
 import { DbService } from '../db/db.service';
 import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
 import { isCtiStale } from '../cti/cti-freshness';
+import { summarizeSla, type SlaRow, type SlaSummary } from './sla';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -36,6 +37,13 @@ const RESCORE_SELECT = `
   SELECT v.id, v.cve, v.cvss, v.band, a.criticality, a.exposure, a.active
   FROM vulnerability v LEFT JOIN asset a ON a.id = v.asset_id`;
 const RESPONDER_ROLE = 'responder';
+const SLA_SELECT = `SELECT sla_due, state, band FROM vulnerability`;
+
+interface SlaDbRow {
+  sla_due: Date | null;
+  state: string;
+  band: string | null;
+}
 
 @Controller('vulnerabilities')
 export class VulnerabilitiesController {
@@ -48,6 +56,25 @@ export class VulnerabilitiesController {
         return (await c.query<VulnRow>(`${LIST} WHERE band = $1 ORDER BY score DESC`, [band])).rows;
       }
       return (await c.query<VulnRow>(`${LIST} ORDER BY score DESC`)).rows;
+    });
+  }
+
+  /**
+   * Résumé SLA de remédiation du tenant (lecture seule, RLS) : nombre de
+   * vulnérabilités ouvertes, en dépassement, proches de l'échéance, ventilées par
+   * bande. Horodatage figé → classification déterministe. Agrégation pure (sla.ts).
+   */
+  @Get('sla')
+  sla(@Req() req: AuthedRequest): Promise<SlaSummary> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(req.auth.tenant, async (c) => {
+      const rows = (await c.query<SlaDbRow>(SLA_SELECT)).rows;
+      const asRows: SlaRow[] = rows.map((r) => ({
+        sla_due: r.sla_due === null ? null : r.sla_due.toISOString(),
+        state: r.state,
+        band: r.band,
+      }));
+      return summarizeSla(asRows, nowMs);
     });
   }
 

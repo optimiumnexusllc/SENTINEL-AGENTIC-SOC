@@ -23,6 +23,7 @@ import type {
   TenantSummary,
   UsageStatement,
   Vulnerability,
+  SlaSummary,
 } from './types';
 
 // Client de l'API Vigie (appels côté SERVEUR uniquement). Le tenant n'apparaît
@@ -77,6 +78,12 @@ export async function listVulnerabilities(token: string, band?: Band): Promise<V
   });
   if (!isOk(res.status)) throw new Error(`API vulnérabilités a répondu ${res.status}`);
   return (await res.json()) as Vulnerability[];
+}
+
+export async function getSlaSummary(token: string): Promise<SlaSummary> {
+  const res = await fetch(`${apiBase()}/v1/vulnerabilities/sla`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API résumé SLA a répondu ${res.status}`);
+  return (await res.json()) as SlaSummary;
 }
 
 export type RecomputeResult =
