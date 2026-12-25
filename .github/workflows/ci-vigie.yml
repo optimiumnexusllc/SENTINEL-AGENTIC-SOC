@@ -171,7 +171,11 @@ jobs:
           assert need <= set(cti), f'champs CTI manquants: {need - set(cti)}'
           rec = d['paths']['/vulnerabilities/recompute']['post']['responses']['200']['content']['application/json']['schema']['properties']
           assert 'stale_cti' in rec, 'recompute.stale_cti absent'
-          print('CTI OK — fraîcheur + stale_cti au contrat')
+          bulk = d['paths']['/cti/bulk']['post']
+          sig = bulk['requestBody']['content']['application/json']['schema']['properties']['signals']
+          assert sig['maxItems'] == 1000 and sig['minItems'] == 1, sig
+          assert 'upserted' in bulk['responses']['200']['content']['application/json']['schema']['properties']
+          print('CTI OK — fraîcheur + stale_cti + bulk au contrat')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

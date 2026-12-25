@@ -40,6 +40,11 @@ export class CtiService {
     return this.db.upsertCti(input.cve, input.kev, input.exploited, input.epss);
   }
 
+  /** Upsert atomique d'un lot pré-validé. Renvoie le nombre de signaux écrits. */
+  upsertBatch(signals: readonly CtiInput[]): Promise<number> {
+    return this.db.upsertCtiBatch(signals);
+  }
+
   /**
    * Lit un signal et y adjoint sa fraîcheur. Un CVE sans renseignement renvoie
    * une vue neutre (present=false) plutôt que null : l'appelant distingue

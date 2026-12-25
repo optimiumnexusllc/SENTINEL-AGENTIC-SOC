@@ -333,6 +333,29 @@ export class DbService implements OnModuleDestroy {
     );
   }
 
+  /**
+   * Upsert d'un LOT de signaux CTI en une seule instruction (donc atomique : tout
+   * ou rien). Le lot doit être pré-validé et dédoublonné (une même CVE deux fois
+   * ferait échouer ON CONFLICT). Renvoie le nombre de lignes écrites.
+   */
+  async upsertCtiBatch(
+    signals: readonly { cve: string; kev: boolean; exploited: boolean; epss: number | null }[],
+  ): Promise<number> {
+    const COLS = 4;
+    const colOffsets = Array.from({ length: COLS }, (_c, k) => k);
+    const values = signals.flatMap((s) => [s.cve, s.kev, s.exploited, s.epss]);
+    const tuples = signals
+      .map((_s, i) => `(${colOffsets.map((k) => `$${i * COLS + k + 1}`).join(', ')})`)
+      .join(', ');
+    const r = await this.writePool.query(
+      `INSERT INTO cti_signal (cve, kev, exploited, epss) VALUES ${tuples}
+       ON CONFLICT (cve) DO UPDATE SET kev = EXCLUDED.kev, exploited = EXCLUDED.exploited,
+         epss = EXCLUDED.epss, updated_at = now()`,
+      values,
+    );
+    return r.rowCount ?? 0;
+  }
+
   async getCti(
     cve: string,
   ): Promise<{ kev: boolean; exploited: boolean; epss: number | null; updated_at: string } | null> {

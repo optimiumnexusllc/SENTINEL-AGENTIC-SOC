@@ -12,6 +12,8 @@ const ASSET_A = 'a7a7a7a7-cccc-4ccc-8ccc-cccccccccccc';
 const CVE = 'CVE-2026-KEV';
 const CVSS = 7;
 const LEVEL_VULN = 10;
+const BULK_EPSS = 0.8;
+const BULK_COUNT = 2;
 
 describe('Enrichissement CTI (exploit -> priorité)', () => {
   let app: INestApplication;
@@ -135,5 +137,34 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     expect(rec.body.stale_cti).toBeGreaterThanOrEqual(1);
     // Le signal périmé ne casse pas le score : KEV+Internet reste P1.
     expect(await bandOf()).toBe('P1');
+  });
+
+  it('upsert en lot : écrit plusieurs signaux, lisibles ensuite', async () => {
+    const body = {
+      signals: [
+        { cve: 'CVE-2026-BULK1', kev: true, epss: BULK_EPSS },
+        { cve: 'CVE-2026-BULK2', exploited: true },
+      ],
+    };
+    const res = await srv().post('/v1/cti/bulk').set('Authorization', `Bearer ${await token(TENANT_A, ['cti'])}`).send(body);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.upserted).toBe(BULK_COUNT);
+    const one = await srv().get('/v1/cti/CVE-2026-BULK1').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(one.body.present).toBe(true);
+    expect(one.body.kev).toBe(true);
+  });
+
+  it('upsert en lot : réservé au rôle cti (403)', async () => {
+    const res = await srv().post('/v1/cti/bulk').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`).send({ signals: [{ cve: 'CVE-X' }] });
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('upsert en lot : un élément invalide rejette TOUT le lot (atomicité, rien écrit)', async () => {
+    const body = { signals: [{ cve: 'CVE-2026-ATOMIC-OK' }, { kev: true }] }; // 2e sans cve
+    const res = await srv().post('/v1/cti/bulk').set('Authorization', `Bearer ${await token(TENANT_A, ['cti'])}`).send(body);
+    expect(res.status).toBe(HttpStatus.BAD_REQUEST);
+    // Le 1er élément valide ne doit PAS avoir été écrit (tout ou rien).
+    const check = await srv().get('/v1/cti/CVE-2026-ATOMIC-OK').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(check.body.present).toBe(false);
   });
 });

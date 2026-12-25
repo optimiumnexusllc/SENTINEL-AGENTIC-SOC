@@ -13,6 +13,7 @@ import {
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { CtiService, type CtiSignalView } from './cti.service';
+import { parseCtiBatch } from './cti-bulk';
 
 type AuthedRequest = Request & { auth: AuthContext };
 const CTI_ROLE = 'cti';
@@ -35,6 +36,19 @@ export class CtiController {
       epss: typeof body?.epss === 'number' ? body.epss : null,
     });
     return { ok: true };
+  }
+
+  // Upsert d'un LOT de signaux (rafraîchissement de flux : KEV, abuse.ch, …).
+  // Atomique (tout ou rien) et idempotent ; rejet du lot entier si un élément est
+  // invalide (jamais d'application partielle silencieuse — CLAUDE.md §4/§5).
+  @Post('bulk')
+  @HttpCode(HttpStatus.OK)
+  async upsertBulk(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>): Promise<{ upserted: number }> {
+    if (!req.auth.roles.includes(CTI_ROLE)) throw new ForbiddenException(`rôle '${CTI_ROLE}' requis`);
+    const parsed = parseCtiBatch(body);
+    if (!parsed.ok) throw new BadRequestException(parsed.error);
+    const upserted = await this.svc.upsertBatch(parsed.signals);
+    return { upserted };
   }
 
   @Get(':cve')

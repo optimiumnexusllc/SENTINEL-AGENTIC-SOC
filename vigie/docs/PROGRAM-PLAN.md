@@ -1030,6 +1030,19 @@ contrôle déterministe.
 > rendus et validés `kubeconform` (28 ressources, alerte incluse). RLS **10/10**.
 > RUNBOOK §15. Capture `cti-posture.png`.
 
+> ✅ **Upsert CTI en lot (`POST /cti/bulk`)** : la pièce opérationnelle que les
+> alertes de fraîcheur réclament (« rafraîchir le flux CTI »). Jusqu'ici l'écriture
+> CTI était CVE par CVE ; un rafraîchissement de flux (KEV, abuse.ch) en apporte des
+> centaines. Désormais un lot (≤ 1000) est upserté en **une seule instruction**
+> (atomique) et **idempotent** (`ON CONFLICT (cve)`). Validation **pure et
+> déterministe** (`cti/cti-bulk.ts`) en amont : `cve` manquante, `epss` hors [0, 1]
+> ou CVE en double rejettent **tout** le lot en 400 — jamais d'application partielle
+> silencieuse (CLAUDE.md §4/§5). Rôle `cti`. Contrat OpenAPI à jour. Tests :
+> `cti-bulk.spec` **8** (valide, normalisation, vide, trop grand, cve manquante,
+> epss hors borne, doublon, corps invalide) + e2e (lot écrit, 403, atomicité : rien
+> écrit si un élément est invalide) → API **211** ; RLS **10/10**. RUNBOOK §15.
+> Capture `cti-bulk.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

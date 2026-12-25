@@ -321,6 +321,18 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 - `present=false` → aucun renseignement pour cette CVE (valeurs neutres) ;
 - `stale=true` → signal présent mais périmé : rafraîchir via `POST /cti`.
 
+**Rafraîchir un flux entier.** `POST /cti/bulk` (rôle `cti`) upserte un **lot** de
+signaux en une requête — atomique (tout ou rien), idempotent, lot ≤ 1000. Le lot
+est validé en amont : une CVE en double, une `epss` hors [0, 1] ou une `cve`
+manquante rejette **tout** le lot en 400 (aucune application partielle). À préférer
+aux appels unitaires pour un import KEV / abuse.ch.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data '{"signals":[{"cve":"CVE-2026-1337","kev":true,"epss":0.94}]}' \
+  "$VIGIE_API/v1/cti/bulk" | jq .upserted
+```
+
 Au recalcul des priorités, la réponse porte `stale_cti` : le nombre de priorités
 reposant sur un renseignement périmé. **Le score n'est pas modifié** (un KEV vrai
 le reste probablement) — l'écart est *signalé* (réponse, bandeau portail, journal
