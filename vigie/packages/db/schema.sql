@@ -330,6 +330,26 @@ $$;
 REVOKE EXECUTE ON FUNCTION parc_archival_metrics() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION parc_archival_metrics() TO vigie_app;
 
+-- Métriques SLA du parc (observabilité). SECURITY DEFINER : agrège TOUS les
+-- tenants pour exposer des COMPTES uniquement (open/overdue/due_soon) — jamais de
+-- données tenant. Seuls les états ouverts comptent. threshold_seconds = fenêtre
+-- « échéance proche ». Nourrit /metrics ; une alerte se déclenche si overdue > 0.
+CREATE OR REPLACE FUNCTION parc_sla_metrics(threshold_seconds integer)
+  RETURNS TABLE (open bigint, overdue bigint, due_soon bigint)
+  LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  WITH o AS (
+    SELECT sla_due FROM vulnerability WHERE state IN ('open', 'in_progress')
+  )
+  SELECT
+    (SELECT count(*) FROM o),
+    (SELECT count(*) FROM o WHERE sla_due IS NOT NULL AND sla_due < now()),
+    (SELECT count(*) FROM o WHERE sla_due IS NOT NULL AND sla_due >= now()
+       AND sla_due <= now() + make_interval(secs => threshold_seconds));
+$$;
+-- Exposée au seul rôle applicatif (ne divulgue que des comptes agrégés).
+REVOKE EXECUTE ON FUNCTION parc_sla_metrics(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION parc_sla_metrics(integer) TO vigie_app;
+
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
 -- report_issuance : append-only également (trace probante d'émission).

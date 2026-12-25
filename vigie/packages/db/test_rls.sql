@@ -202,6 +202,29 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+-- 11) Métriques SLA du parc (SECURITY DEFINER) : le rôle applicatif, aveugle aux
+-- autres tenants par la RLS, obtient des COMPTES agrégés inter-tenant (jamais de
+-- données). On sème deux vulnérabilités ouvertes (une par tenant, l'une en
+-- dépassement) via le propriétaire, puis on vérifie l'agrégat sous le rôle B.
+INSERT INTO vulnerability(tenant_id, state, band, sla_due)
+  VALUES ('11111111-1111-1111-1111-111111111111', 'open', 'P1', now() - interval '2 days');
+INSERT INTO vulnerability(tenant_id, state, band, sla_due)
+  VALUES ('22222222-2222-2222-2222-222222222222', 'open', 'P3', now() + interval '30 days');
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE m record;
+BEGIN
+  SELECT * INTO m FROM parc_sla_metrics(259200); -- fenêtre 72 h
+  IF m.open < 2 THEN
+    RAISE EXCEPTION 'FAIL SLA parc: open=% attendu >=2 (agrégat inter-tenant invisible)', m.open;
+  END IF;
+  IF m.overdue < 1 THEN
+    RAISE EXCEPTION 'FAIL SLA parc: overdue=% attendu >=1 (dépassement tenant A non vu)', m.overdue;
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (10 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (11 contrôles passés)'
 \echo '================================'

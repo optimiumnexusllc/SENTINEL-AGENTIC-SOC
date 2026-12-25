@@ -233,8 +233,9 @@ jobs:
             grep -q "VigieAncrageEchoue" /tmp/vigie-$ov.yaml || { echo "alerte d'ancrage absente du rendu $ov"; exit 1; }
             grep -q "VigieAncrageObsolete" /tmp/vigie-$ov.yaml || { echo "alerte d'obsolescence d'ancrage absente du rendu $ov"; exit 1; }
             grep -q "VigieRenseignementPerime" /tmp/vigie-$ov.yaml || { echo "alerte de péremption CTI absente du rendu $ov"; exit 1; }
+            grep -q "VigieSlaEnDepassement" /tmp/vigie-$ov.yaml || { echo "alerte de dépassement SLA absente du rendu $ov"; exit 1; }
           done
-          echo "sonde + ancrage + CTI + alertes présents dans les trois topologies"
+          echo "sonde + ancrage + CTI + SLA + alertes présents dans les trois topologies"
 
       - name: Politique d'admission — contrôle structurel
         run: python3 -I vigie/deploy/policy/validate_policy.py

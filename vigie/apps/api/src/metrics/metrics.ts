@@ -1,7 +1,7 @@
 // Rendu des métriques au format d'exposition Prometheus (texte), en fonction
 // PURE. N'expose que des COMPTES agrégés du parc — aucune donnée tenant. Une
 // alerte se déclenche typiquement si vigie_parc_reports_unarchived > 0.
-import type { ParcMetrics, CtiMetrics } from '../db/db.service';
+import type { ParcMetrics, CtiMetrics, SlaParcMetrics } from '../db/db.service';
 
 const MS_PER_SECOND = 1000;
 
@@ -52,10 +52,23 @@ function ctiMetricsOf(cti: CtiMetrics): Metric[] {
   ];
 }
 
+function slaMetricsOf(sla: SlaParcMetrics): Metric[] {
+  return [
+    { name: 'vigie_vulnerabilities_open', help: 'Vulnérabilités ouvertes soumises au SLA (tout le parc)', value: sla.open },
+    {
+      name: 'vigie_vulnerabilities_overdue',
+      help: 'Vulnérabilités en dépassement de SLA (signal d\'alerte)',
+      value: sla.overdue,
+    },
+    { name: 'vigie_vulnerabilities_due_soon', help: 'Vulnérabilités dont l\'échéance SLA est proche', value: sla.dueSoon },
+  ];
+}
+
 export function renderParcMetrics(
   m: ParcMetrics,
   lastAnchorAt: Date | null = null,
   cti: CtiMetrics | null = null,
+  sla: SlaParcMetrics | null = null,
 ): string {
   const blocks = metricsOf(m).map(renderMetric);
   const lastBlock = timestampBlock(
@@ -68,7 +81,8 @@ export function renderParcMetrics(
     'Horodatage Unix du dernier ancrage réussi de la tête (0 si aucun)',
     lastAnchorAt,
   );
-  // CTI optionnel pour la rétro-compatibilité : omis si non fourni.
+  // CTI et SLA optionnels pour la rétro-compatibilité : omis si non fournis.
   const ctiBlocks = cti === null ? [] : ctiMetricsOf(cti).map(renderMetric);
-  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks].join('\n')}\n`;
+  const slaBlocks = sla === null ? [] : slaMetricsOf(sla).map(renderMetric);
+  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks].join('\n')}\n`;
 }

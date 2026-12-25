@@ -1056,6 +1056,23 @@ contrôle déterministe.
 > → API **220** ; `sla-api.test` **2** → portail **120**. RLS **10/10**. RUNBOOK §16.
 > Capture `sla-summary.png`.
 
+> ✅ **Posture SLA du parc (métrique + alerte, agrégation sûre)** : le résumé SLA,
+> jusque-là tenant par tenant, devient un **front de supervision** du parc entier.
+> Nouvelle fonction SQL `parc_sla_metrics(threshold)` **SECURITY DEFINER** (sur le
+> patron de `parc_archival_metrics`) : agrège `vulnerability` (sous RLS) inter-tenant
+> en ne renvoyant **que des comptes** (open/overdue/due_soon) — jamais de ligne
+> tenant. `/metrics` expose `vigie_vulnerabilities_open|overdue|due_soon` (seuil de
+> fenêtre partagé avec l'API) ; alerte `VigieSlaEnDepassement` (groupe `vigie-sla`,
+> `overdue > 0`, `for: 1h`). Isolation **vérifiée** par un **contrôle RLS 11** (le
+> rôle applicatif, aveugle aux autres tenants, voit l'agrégat mais aucune ligne).
+> Tests : `metrics.spec` (gauges SLA + rétro-compat) + e2e (`/metrics` reflète 1
+> dépassement sur 2 ouvertes, résolue exclue) → API **223** ; RLS **11/11** ; overlays
+> prod + HA validés `kubeconform` (alerte incluse). RUNBOOK §16. Capture `sla-parc.png`.
+>
+> Les trois garanties de la promesse SOC-as-a-Service sont désormais mesurées **et**
+> alertées sur un même patron : ancrage (`VigieAncrageObsolete`), renseignement
+> (`VigieRenseignementPerime`), SLA (`VigieSlaEnDepassement`).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

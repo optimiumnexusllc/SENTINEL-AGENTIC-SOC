@@ -365,6 +365,14 @@ Le portail affiche ce résumé en tête de la page *Vulnérabilités* (bandeau r
 dépassements). Pour sortir du dépassement : remédier puis passer l'état à
 `mitigated`/`resolved`, ou `accepted` avec justification.
 
+**Supervision du parc.** `/metrics` expose trois compteurs agrégés inter-tenant
+(`vigie_vulnerabilities_open`, `vigie_vulnerabilities_overdue`,
+`vigie_vulnerabilities_due_soon`), calculés par la fonction `parc_sla_metrics()`
+(SECURITY DEFINER : comptes uniquement, jamais de ligne tenant — garanti par le
+contrôle RLS 11). L'alerte `VigieSlaEnDepassement` (groupe `vigie-sla`,
+`expr: vigie_vulnerabilities_overdue > 0`, `for: 1h`) prévient dès qu'une échéance
+est dépassée sur le parc ; le détail par tenant reste derrière `/v1/vulnerabilities/sla`.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

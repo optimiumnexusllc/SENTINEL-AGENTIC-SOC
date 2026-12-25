@@ -9,6 +9,9 @@ const NEVER = 1;
 const ISSUANCES = 7;
 const CTI_TOTAL = 12;
 const CTI_STALE = 3;
+const SLA_OPEN = 32;
+const SLA_OVERDUE = 3;
+const SLA_DUE_SOON = 5;
 const MS_PER_SECOND = 1000;
 const LAST_ISO = '2026-12-23T10:00:00.000Z';
 
@@ -64,5 +67,22 @@ describe('Rendu Prometheus de la posture d’archivage', () => {
   it('omet les compteurs CTI quand ils ne sont pas fournis (rétro-compatible)', () => {
     const out = renderParcMetrics(SAMPLE);
     expect(out).not.toContain('vigie_cti_signals_total');
+  });
+
+  it('expose les compteurs SLA du parc quand ils sont fournis', () => {
+    const out = renderParcMetrics(SAMPLE, null, null, {
+      open: SLA_OPEN,
+      overdue: SLA_OVERDUE,
+      dueSoon: SLA_DUE_SOON,
+    });
+    expect(out).toContain('# TYPE vigie_vulnerabilities_overdue gauge');
+    expect(out).toContain(`vigie_vulnerabilities_open ${SLA_OPEN}`);
+    expect(out).toContain(`vigie_vulnerabilities_overdue ${SLA_OVERDUE}`);
+    expect(out).toContain(`vigie_vulnerabilities_due_soon ${SLA_DUE_SOON}`);
+  });
+
+  it('omet les compteurs SLA quand ils ne sont pas fournis (rétro-compatible)', () => {
+    const out = renderParcMetrics(SAMPLE);
+    expect(out).not.toContain('vigie_vulnerabilities_overdue');
   });
 });

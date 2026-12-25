@@ -90,6 +90,12 @@ export interface CtiMetrics {
   stale: number; // signaux périmés (updated_at au-delà du seuil) — signal d'alerte
 }
 
+export interface SlaParcMetrics {
+  open: number; // vulnérabilités ouvertes soumises au SLA (tout le parc)
+  overdue: number; // en dépassement d'échéance — signal d'alerte
+  dueSoon: number; // échéance dans la fenêtre (proche)
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -163,6 +169,20 @@ export class DbService implements OnModuleDestroy {
     );
     const row = r.rows[0];
     return { total: Number(row.total), stale: Number(row.stale) };
+  }
+
+  /**
+   * Métriques SLA AGRÉGÉES de tout le parc (via la fonction SECURITY DEFINER
+   * parc_sla_metrics : ne renvoie que des comptes, jamais de données tenant).
+   * `thresholdSeconds` : fenêtre « échéance proche ». Alimente /metrics + alerte.
+   */
+  async parcSlaMetrics(thresholdSeconds: number): Promise<SlaParcMetrics> {
+    const r = await this.writePool.query<{ open: string; overdue: string; due_soon: string }>(
+      'SELECT open, overdue, due_soon FROM parc_sla_metrics($1)',
+      [thresholdSeconds],
+    );
+    const row = r.rows[0];
+    return { open: Number(row.open), overdue: Number(row.overdue), dueSoon: Number(row.due_soon) };
   }
 
   /**

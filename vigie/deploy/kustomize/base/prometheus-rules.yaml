@@ -118,3 +118,20 @@ spec:
               vieilli (le score n'est pas faussé, la confiance baisse). Rafraîchir
               le flux CTI (POST /v1/cti) puis relancer /v1/vulnerabilities/recompute.
               La fraîcheur par CVE est lisible via /v1/cti/{cve}.
+    - name: vigie-sla
+      rules:
+        - alert: VigieSlaEnDepassement
+          # Des vulnerabilites ouvertes ont depasse leur echeance de remediation
+          # (SLA) sur l'ensemble du parc. Coeur de la promesse SOC-as-a-Service :
+          # expose par /metrics (compte agrege inter-tenant, aucune donnee tenant).
+          expr: vigie_vulnerabilities_overdue > 0
+          for: 1h
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "Des vulnérabilités sont en dépassement de SLA"
+            description: >
+              {{ $value }} vulnérabilité(s) ouverte(s) ont dépassé leur échéance de
+              remédiation. Prioriser le traitement ; le détail par tenant et par
+              bande est lisible via /v1/vulnerabilities/sla (authentifié par tenant).

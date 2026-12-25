@@ -84,4 +84,26 @@ describe('Endpoint Prometheus /metrics (posture d’archivage du parc)', () => {
     expect(res.text).toContain('vigie_cti_signals_total 2');
     expect(res.text).toContain('vigie_cti_signals_stale 1');
   });
+
+  it('expose la posture SLA du parc (ouvertes + dépassements) au format Prometheus', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query('DELETE FROM vulnerability');
+    // Une ouverte en dépassement, une ouverte dans les temps, une résolue (hors SLA).
+    await admin.query(`INSERT INTO vulnerability(tenant_id, state, band, sla_due) VALUES ($1,'open','P1', now() - interval '2 days')`, [TENANT]);
+    await admin.query(`INSERT INTO vulnerability(tenant_id, state, band, sla_due) VALUES ($1,'open','P3', now() + interval '30 days')`, [TENANT]);
+    await admin.query(`INSERT INTO vulnerability(tenant_id, state, band, sla_due) VALUES ($1,'resolved','P1', now() - interval '5 days')`, [TENANT]);
+    await admin.end();
+
+    const res = await srv().get('/metrics');
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.text).toContain('# TYPE vigie_vulnerabilities_overdue gauge');
+    expect(res.text).toContain('vigie_vulnerabilities_open 2'); // la résolue est exclue
+    expect(res.text).toContain('vigie_vulnerabilities_overdue 1');
+  });
 });
