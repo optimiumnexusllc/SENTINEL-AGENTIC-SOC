@@ -1144,6 +1144,16 @@ contrôle déterministe.
 > 403 non-admin, **isolation tenant** : B ne voit pas l'activité de A) → API **257** ;
 > RLS **11/11**. RUNBOOK §18. Capture `audit-trail.png`.
 
+> ✅ **Piste d'audit au portail (vue admin)** : la lecture API de l'audit est rendue
+> dans la page *Administration* (sous les agents enrôlés). Getter `getAuditTrail`
+> (filtres limit/action transmis en query), composant `AuditTrailTable` (table
+> sémantique ; détail JSON **borné** à 120 car. pour rester lisible, jamais
+> d'exception). Chargée dans le même `Promise.all` admin : un non-admin (403) voit
+> l'avertissement de rôle, jamais une section vide trompeuse. Tests : `audit-api.test`
+> **3** (query limit+action, absence de query, 403) + `AuditTrailTable` **3** (table,
+> détail vide→tiret / long→troncature, piste vide) → portail **136**. Capture
+> `audit-portal.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

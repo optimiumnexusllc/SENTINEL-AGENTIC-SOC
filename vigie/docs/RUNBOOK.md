@@ -443,6 +443,10 @@ RLS garantit qu'un tenant ne voit **que** son activité. Le journal étant
 append-only (UPDATE/DELETE révoqués même au rôle applicatif), il ne peut être
 réécrit a posteriori.
 
+Au **portail**, la piste d'audit (100 plus récentes) s'affiche dans la page
+*Administration*, sous les agents enrôlés ; détail JSON borné, section visible
+seulement si le chargement admin réussit (sinon l'avertissement de rôle s'affiche).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

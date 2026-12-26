@@ -1,9 +1,12 @@
 import type { ReactElement } from 'react';
-import { getProfile, listAgents } from '@/lib/api';
+import { getProfile, listAgents, getAuditTrail } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
-import type { Agent, TenantProfile } from '@/lib/types';
+import type { Agent, TenantProfile, AuditEntry } from '@/lib/types';
 import { AgentsTable } from '@/components/AgentsTable';
+import { AuditTrailTable } from '@/components/AuditTrailTable';
 import { enrollAction, setProfileAction } from './actions';
+
+const AUDIT_LIMIT = 100;
 
 export const dynamic = 'force-dynamic';
 
@@ -58,9 +61,14 @@ export default async function AdminPage({
 
   let profile: TenantProfile = DEFAULT_PROFILE;
   let agents: Agent[] = [];
+  let audit: AuditEntry[] = [];
   let loadError = false;
   try {
-    [profile, agents] = await Promise.all([getProfile(token), listAgents(token)]);
+    [profile, agents, audit] = await Promise.all([
+      getProfile(token),
+      listAgents(token),
+      getAuditTrail(token, AUDIT_LIMIT),
+    ]);
   } catch {
     loadError = true; // typiquement 403 (non-admin) — signalé, jamais masqué
   }
@@ -108,6 +116,14 @@ export default async function AdminPage({
 
       <h2>Agents enrôlés</h2>
       <AgentsTable items={agents} />
+
+      {!loadError && (
+        <>
+          <h2>Piste d’audit</h2>
+          <p>Actions à effet sur votre organisation (recalcul, acceptations de risque, réponses SOAR…), 100 plus récentes.</p>
+          <AuditTrailTable items={audit} />
+        </>
+      )}
     </section>
   );
 }

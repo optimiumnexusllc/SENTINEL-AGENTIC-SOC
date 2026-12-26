@@ -25,6 +25,7 @@ import type {
   Vulnerability,
   SlaSummary,
   AcceptedEntry,
+  AuditEntry,
 } from './types';
 
 // Client de l'API Vigie (appels côté SERVEUR uniquement). Le tenant n'apparaît
@@ -98,6 +99,16 @@ export async function acceptVulnerability(
   });
   if (isOk(res.status)) return { ok: true };
   return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+export async function getAuditTrail(token: string, limit?: number, action?: string): Promise<AuditEntry[]> {
+  const params = new URLSearchParams();
+  if (limit !== undefined) params.set('limit', String(limit));
+  if (action !== undefined && action.length > 0) params.set('action', action);
+  const qs = params.toString();
+  const res = await fetch(`${apiBase()}/v1/audit${qs ? `?${qs}` : ''}`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API piste d'audit a répondu ${res.status}`);
+  return (await res.json()) as AuditEntry[];
 }
 
 export async function getAcceptedRegister(token: string): Promise<AcceptedEntry[]> {

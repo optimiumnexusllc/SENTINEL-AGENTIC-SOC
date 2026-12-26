@@ -14,6 +14,14 @@ export interface SlaSummary {
   by_band: Record<string, SlaBandCount>;
 }
 
+export interface AuditEntry {
+  at: string;
+  actor: string;
+  action: string;
+  target: string | null;
+  detail: unknown;
+}
+
 export type AcceptanceStatus = 'active' | 'expiring_soon' | 'expired';
 
 export interface AcceptedEntry {
