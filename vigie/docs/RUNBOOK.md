@@ -378,6 +378,11 @@ automatiquement dans le SLA** (comptée `open`/`overdue` partout : endpoint, mé
 parc, alerte) — une acceptation n'exempte jamais indéfiniment. Pour prolonger,
 ré-accepter avec une nouvelle échéance justifiée.
 
+Au **portail**, un responder accepte le risque directement depuis la page
+*Vulnérabilités* : chaque ligne encore ouverte propose « Accepter le risque »
+(justification + échéance). La validation reste côté API ; le résultat (succès,
+400, 403, 404) est reflété en bandeau.
+
 **Supervision du parc.** `/metrics` expose trois compteurs agrégés inter-tenant
 (`vigie_vulnerabilities_open`, `vigie_vulnerabilities_overdue`,
 `vigie_vulnerabilities_due_soon`), calculés par la fonction `parc_sla_metrics()`

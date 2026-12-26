@@ -1100,6 +1100,17 @@ contrôle déterministe.
 > tenant, ré-entrée après expiration) → API **243** ; RLS **11/11**. RUNBOOK §16.
 > Capture `risk-accept.png`.
 
+> ✅ **Acceptation de risque au portail (surface tenant)** : le geste d'acceptation,
+> jusque-là API seule, est désormais offert au responder depuis la page
+> *Vulnérabilités* — chaque ligne encore ouverte (`open`/`in_progress`) propose un
+> formulaire « Accepter le risque » (justification + échéance). Client
+> `acceptVulnerability` + server action `acceptAction` ; la **validation reste côté
+> API** (le client ne la duplique pas), et le résultat est reflété en bandeau
+> (succès, 400 invalide, 403, 404 hors tenant). `MutationReason` enrichi de
+> `not_found`. Tests : `accept-api.test` **3** (post, 400, 404) + `VulnerabilitiesTable`
+> **2** (colonne masquée sans droit ; formulaire sur état ouvert seulement) →
+> portail **125**. Capture `accept-portal.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

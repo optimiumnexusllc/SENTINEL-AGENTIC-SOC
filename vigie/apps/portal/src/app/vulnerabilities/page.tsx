@@ -15,6 +15,13 @@ const RECOMPUTE_MSG: Record<string, string> = {
   error: 'Erreur lors du recalcul.',
   bad_request: 'Requête invalide.',
 };
+const ACCEPT_MSG: Record<string, string> = {
+  ok: 'Risque accepté : la vulnérabilité sort du SLA jusqu’à l’échéance, puis y ré-entre.',
+  forbidden: "Rôle « responder » requis pour accepter un risque.",
+  bad_request: 'Acceptation refusée : justification (≥ 8 car.) et échéance future (≤ 365 j) requises.',
+  not_found: 'Vulnérabilité introuvable.',
+  error: 'Erreur lors de l’acceptation.',
+};
 
 export default async function VulnerabilitiesPage({
   searchParams,
@@ -36,6 +43,7 @@ export default async function VulnerabilitiesPage({
   }
   const sp = await searchParams;
   const msg = typeof sp.recompute === 'string' ? RECOMPUTE_MSG[sp.recompute] : undefined;
+  const acceptMsg = typeof sp.accept === 'string' ? ACCEPT_MSG[sp.accept] : undefined;
   const staleCount = typeof sp.stale === 'string' ? Number.parseInt(sp.stale, 10) : 0;
   const staleWarning =
     sp.recompute === 'ok' && Number.isFinite(staleCount) && staleCount > 0
@@ -59,6 +67,11 @@ export default async function VulnerabilitiesPage({
     <section>
       <h1>Vulnérabilités</h1>
       {msg && <p role="status">{msg}</p>}
+      {acceptMsg && (
+        <p role="status" className={sp.accept === 'ok' ? 'banner banner-ok' : 'banner banner-warn'}>
+          {acceptMsg}
+        </p>
+      )}
       {staleWarning && (
         <p role="status" className="banner banner-warn">
           {staleWarning}
@@ -75,7 +88,7 @@ export default async function VulnerabilitiesPage({
           <button type="submit">Recalculer les priorités (CTI courant)</button>
         </form>
       )}
-      <VulnerabilitiesTable items={items} />
+      <VulnerabilitiesTable items={items} canAccept={canRecompute} />
     </section>
   );
 }

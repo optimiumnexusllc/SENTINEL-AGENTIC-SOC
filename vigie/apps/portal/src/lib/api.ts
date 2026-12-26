@@ -40,7 +40,7 @@ const HTTP_CONFLICT = 409;
 
 // Résultat des mutations admin : les erreurs ATTENDUES (droit, conflit, saisie)
 // sont renvoyées comme données pour affichage, pas levées (seul l'inattendu lève).
-export type MutationReason = 'forbidden' | 'conflict' | 'bad_request' | 'error';
+export type MutationReason = 'forbidden' | 'conflict' | 'bad_request' | 'not_found' | 'error';
 export type EnrollResult =
   | { ok: true; status: string; agent_id: string; asset_id: string | null }
   | { ok: false; reason: MutationReason };
@@ -50,6 +50,7 @@ function reasonForStatus(status: number): MutationReason {
   if (status === HTTP_FORBIDDEN) return 'forbidden';
   if (status === HTTP_CONFLICT) return 'conflict';
   if (status === HTTP_BAD_REQUEST) return 'bad_request';
+  if (status === HTTP_NOT_FOUND) return 'not_found';
   return 'error';
 }
 
@@ -78,6 +79,24 @@ export async function listVulnerabilities(token: string, band?: Band): Promise<V
   });
   if (!isOk(res.status)) throw new Error(`API vulnérabilités a répondu ${res.status}`);
   return (await res.json()) as Vulnerability[];
+}
+
+export type AcceptResult = { ok: true } | { ok: false; reason: MutationReason };
+
+export async function acceptVulnerability(
+  token: string,
+  id: string,
+  reason: string,
+  until: string,
+): Promise<AcceptResult> {
+  const res = await fetch(`${apiBase()}/v1/vulnerabilities/${encodeURIComponent(id)}/accept`, {
+    method: 'POST',
+    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason, until }),
+    cache: 'no-store',
+  });
+  if (isOk(res.status)) return { ok: true };
+  return { ok: false, reason: reasonForStatus(res.status) };
 }
 
 export async function getSlaSummary(token: string): Promise<SlaSummary> {
