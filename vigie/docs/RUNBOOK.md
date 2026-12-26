@@ -373,6 +373,25 @@ contrôle RLS 11). L'alerte `VigieSlaEnDepassement` (groupe `vigie-sla`,
 `expr: vigie_vulnerabilities_overdue > 0`, `for: 1h`) prévient dès qu'une échéance
 est dépassée sur le parc ; le détail par tenant reste derrière `/v1/vulnerabilities/sla`.
 
+## 17. Santé opérationnelle de la plateforme (vue d'ensemble)
+
+Pour un point de situation unique de l'exploitant, sans dérouler les trois fronts :
+
+```bash
+curl -s -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  "$VIGIE_API/v1/platform/health/posture" | jq '{verdict, findings}'
+```
+
+- `verdict: ok` → les trois fronts sont sains (ancrage frais, aucun signal CTI
+  périmé, aucun dépassement de SLA sur le parc).
+- `verdict: degraded` → au moins un front en défaut ; `findings` liste chaque
+  écart. Renvois : ancrage obsolète → §12 ; CTI périmé → §15 ; dépassement SLA → §16.
+
+Un parc jamais ancré n'est pas « dégradé » de ce seul fait. La réponse ne contient
+que des comptes agrégés (aucune donnée tenant). Cette vue est **distincte** de
+`/compliance/posture` (intégrité de la chaîne probante) et des sondes k8s publiques
+(`/healthz`, `/readyz`, `/integrityz`).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

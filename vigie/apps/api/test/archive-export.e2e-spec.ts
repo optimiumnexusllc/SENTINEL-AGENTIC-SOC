@@ -271,6 +271,26 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
 
+  it('santé opérationnelle : agrège les trois fronts en un verdict + constats', async () => {
+    const res = await srv()
+      .get('/v1/platform/health/posture')
+      .set('Authorization', `Bearer ${await token(PLATFORM_TENANT, ['platform'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(['ok', 'degraded']).toContain(res.body.verdict);
+    // Les trois fronts sont présents dans la vue agrégée.
+    expect(res.body.fronts.anchoring).toBeDefined();
+    expect(res.body.fronts.cti).toBeDefined();
+    expect(res.body.fronts.sla).toBeDefined();
+    expect(Array.isArray(res.body.findings)).toBe(true);
+  });
+
+  it('réserve la santé opérationnelle au rôle plateforme (403 sinon)', async () => {
+    const res = await srv()
+      .get('/v1/platform/health/posture')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
   it('sert un index scellé léger sans générer toute l’archive', async () => {
     const res = await srv()
       .get('/v1/platform/compliance/archive-export/index')

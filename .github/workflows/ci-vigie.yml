@@ -177,7 +177,10 @@ jobs:
           assert 'upserted' in bulk['responses']['200']['content']['application/json']['schema']['properties']
           sla = d['paths']['/vulnerabilities/sla']['get']['responses']['200']['content']['application/json']['schema']['properties']
           assert {'open', 'overdue', 'due_soon', 'by_band'} <= set(sla), f"champs SLA manquants: {set(sla)}"
-          print('CTI + SLA OK — fraîcheur + stale_cti + bulk + sla au contrat')
+          health = d['paths']['/platform/health/posture']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert health['verdict']['enum'] == ['ok', 'degraded'], health['verdict']
+          assert {'anchoring', 'cti', 'sla'} <= set(health['fronts']['properties']), 'fronts santé incomplets'
+          print('CTI + SLA + santé OK — fraîcheur + stale_cti + bulk + sla + health au contrat')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

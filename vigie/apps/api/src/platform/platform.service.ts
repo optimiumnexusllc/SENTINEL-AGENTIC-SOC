@@ -13,6 +13,9 @@ import { buildManifest } from './manifest';
 import { buildIndex } from './export-index';
 import { verifyChain, type ChainVerifyResult } from './export-chain';
 import { buildPosture, type PostureReport } from './posture';
+import { buildPlatformHealth, type HealthReport } from './platform-health';
+import { CTI_STALE_THRESHOLD_SECONDS } from '../cti/cti-freshness';
+import { SLA_DUE_SOON_SECONDS } from '../vulnerabilities/sla';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -352,6 +355,25 @@ export class PlatformService {
   /** Historique des ancrages (plus récents d'abord). */
   anchorHistory(): Promise<AnchorLogRow[]> {
     return this.db.anchorHistory(RECENT_EXPORTS);
+  }
+
+  /**
+   * SANTÉ OPÉRATIONNELLE (capstone, lecture seule) : agrège les trois fronts de
+   * supervision — fraîcheur d'ancrage, péremption CTI, dépassements SLA du parc —
+   * en un verdict unique pour l'exploitant. Comptes agrégés, aucune donnée tenant.
+   */
+  async platformHealth(): Promise<HealthReport> {
+    const [lastAnchor, cti, sla] = await Promise.all([
+      this.db.lastAnchorSuccess(),
+      this.db.ctiFreshnessSummary(CTI_STALE_THRESHOLD_SECONDS),
+      this.db.parcSlaMetrics(SLA_DUE_SOON_SECONDS),
+    ]);
+    return buildPlatformHealth({
+      lastAnchorAt: lastAnchor === null ? null : lastAnchor.toISOString(),
+      cti,
+      sla,
+      nowMs: Date.now(),
+    });
   }
 
   /**

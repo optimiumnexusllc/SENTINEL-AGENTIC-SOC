@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { PlatformService, type IssueAllReport, type PlatformComplianceOverview, type SealedSnapshot, type ExportLogHeadSeal, type AnchorResult } from './platform.service';
 import type { PostureReport } from './posture';
+import type { HealthReport } from './platform-health';
 import type { ExportLogRow, AnchorLogRow } from '../db/db.service';
 import type { ChainVerifyResult } from './export-chain';
 import { overviewToCsv } from './csv';
@@ -88,6 +89,14 @@ export class PlatformController {
   compliancePosture(@Req() req: AuthedRequest): Promise<PostureReport> {
     requirePlatform(req);
     return this.svc.compliancePosture();
+  }
+
+  // SANTÉ OPÉRATIONNELLE (capstone, lecture seule) : les trois fronts de
+  // supervision (ancrage, CTI, SLA) agrégés en un verdict unique pour l'exploitant.
+  @Get('health/posture')
+  platformHealth(@Req() req: AuthedRequest): Promise<HealthReport> {
+    requirePlatform(req);
+    return this.svc.platformHealth();
   }
 
   // ANCRAGE de la tête : scelle + horodate + archive la tête dans le coffre WORM.

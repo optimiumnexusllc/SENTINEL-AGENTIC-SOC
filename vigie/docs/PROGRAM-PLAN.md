@@ -1073,6 +1073,18 @@ contrôle déterministe.
 > alertées sur un même patron : ancrage (`VigieAncrageObsolete`), renseignement
 > (`VigieRenseignementPerime`), SLA (`VigieSlaEnDepassement`).
 
+> ✅ **Santé opérationnelle de la plateforme (capstone, `GET /platform/health/posture`)** :
+> les trois fronts de supervision — fraîcheur d'ancrage, péremption CTI, dépassements
+> SLA du parc — agrégés en **un verdict unique** (`ok`/`degraded`) pour l'exploitant,
+> avec les constats. Agrégation **pure et déterministe** (`platform/platform-health.ts`),
+> réutilise les seuils partagés (ancrage 48 h, CTI 7 j, SLA 72 h) ; un parc jamais
+> ancré n'est pas dégradé de ce seul fait ; comptes agrégés, aucune donnée tenant.
+> **Distinct** de `/compliance/posture` (intégrité de la chaîne) et des sondes k8s
+> publiques. Rôle `platform`. Contrat OpenAPI à jour. Tests : `platform-health.spec`
+> **6** (ok, chaque front en défaut, jamais-ancré non dégradé, cumul) + e2e (forme
+> agrégée + 403) → API **231** ; RLS **11/11**. RUNBOOK §17. Capture
+> `platform-health.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
