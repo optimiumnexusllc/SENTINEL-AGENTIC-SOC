@@ -2,6 +2,7 @@ import { Controller, Get, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { DashboardService, type DashboardSummary } from './dashboard.service';
+import type { Worklist } from './worklist';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -12,5 +13,10 @@ export class DashboardController {
   @Get('summary')
   summary(@Req() req: AuthedRequest): Promise<DashboardSummary> {
     return this.svc.summary(req.auth.tenant);
+  }
+
+  @Get('worklist')
+  worklist(@Req() req: AuthedRequest): Promise<Worklist> {
+    return this.svc.worklist(req.auth.tenant);
   }
 }

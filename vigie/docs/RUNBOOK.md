@@ -514,6 +514,26 @@ Au **portail**, l'accueil affiche un bandeau `role=status` : « Posture : à tra
 (vert) sinon — le sens passe par le libellé et la liste, jamais par la couleur seule
 (WCAG 2.1 AA).
 
+### Worklist « à traiter »
+
+Le verdict dit *qu'il y a* du retard ; la worklist dit *lequel*. `GET /dashboard/worklist`
+rend les éléments **réellement** en dépassement pour le tenant, chacun avec son retard :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$VIGIE_API/v1/dashboard/worklist" | jq '{vulnerabilities, incidents}'
+# vulnerabilities[]: { id, cve, band, sla_due, overdue_seconds }
+# incidents[]:       { id, ref, severity, ack_due, overdue_seconds }
+```
+
+Les deux listes sont triées **du plus en retard au moins en retard** (`overdue_seconds`
+décroissant). La logique de dépassement n'est pas redéfinie : la worklist réutilise
+`slaStatus` (§16) et `ackStatus` (§19) et ne garde que le statut `overdue` — même
+source de vérité que la posture et les endpoints `/sla`. Lecture RLS tenant-scopée :
+un autre tenant obtient une worklist vide. Au **portail**, l'accueil n'affiche le
+panneau « À traiter » (liens vers `/vulnerabilities` et `/incidents`) que lorsque la
+posture est dégradée.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

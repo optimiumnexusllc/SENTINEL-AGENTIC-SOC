@@ -89,14 +89,38 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(res.body.posture.findings.length).toBeGreaterThanOrEqual(BOTH_FRONTS);
   });
 
+  it('expose la worklist « à traiter » : éléments en dépassement, triés et datés', async () => {
+    // L'état antidaté du test précédent persiste (vulns + incident de A en dépassement).
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/worklist')
+      .set('Authorization', `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['analyst'] })}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.vulnerabilities.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.incidents.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.vulnerabilities[0].overdue_seconds).toBeGreaterThan(0);
+    expect(res.body.incidents[0].overdue_seconds).toBeGreaterThan(0);
+    // Tri décroissant par retard sur les vulnérabilités.
+    const secs: number[] = res.body.vulnerabilities.map((v: { overdue_seconds: number }) => v.overdue_seconds);
+    const sorted = [...secs].sort((a, b) => b - a);
+    expect(secs).toEqual(sorted);
+  });
+
   it('isole les agrégats : le tenant B ne voit rien', async () => {
+    const token = `Bearer ${await oidc.sign({ sub: 'b', tenant: TENANT_B, roles: ['analyst'] })}`;
     const res = await request(app.getHttpServer())
       .get('/v1/dashboard/summary')
-      .set('Authorization', `Bearer ${await oidc.sign({ sub: 'b', tenant: TENANT_B, roles: ['analyst'] })}`);
+      .set('Authorization', token);
     expect(res.status).toBe(HttpStatus.OK);
     expect(res.body.incidents.total).toBe(0);
     expect(res.body.vulnerabilities.total).toBe(0);
     expect(res.body.playbooks.runs).toBe(0);
     expect(res.body.playbooks.pending_approvals).toBe(0);
+    // La worklist de B est vide (isolation tenant).
+    const work = await request(app.getHttpServer())
+      .get('/v1/dashboard/worklist')
+      .set('Authorization', token);
+    expect(work.status).toBe(HttpStatus.OK);
+    expect(work.body.vulnerabilities).toHaveLength(0);
+    expect(work.body.incidents).toHaveLength(0);
   });
 });

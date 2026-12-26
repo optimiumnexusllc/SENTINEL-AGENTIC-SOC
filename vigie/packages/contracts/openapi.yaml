@@ -218,6 +218,45 @@ paths:
                       incidents_overdue: { type: integer }
                       findings:          { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Problem' }
+  /dashboard/worklist:
+    get:
+      summary: Worklist « à traiter » du tenant (lecture seule)
+      description: >
+        Les éléments RÉELLEMENT en dépassement pour le tenant : vulnérabilités hors
+        délai de remédiation et incidents non acquittés dans les délais, chacun avec
+        son retard (overdue_seconds), triés du plus urgent au moins urgent. Fait le
+        pont entre le verdict de posture et l'action. Même logique de dépassement que
+        /vulnerabilities/sla et /incidents/sla. Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Éléments en dépassement
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at: { type: string, format: date-time }
+                  vulnerabilities:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:              { type: string, format: uuid }
+                        cve:             { type: string, nullable: true }
+                        band:            { type: string, nullable: true, enum: [P1, P2, P3, P4, null] }
+                        sla_due:         { type: string, format: date-time, nullable: true }
+                        overdue_seconds: { type: integer }
+                  incidents:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:              { type: string, format: uuid }
+                        ref:             { type: string }
+                        severity:        { type: string, nullable: true, enum: [S1, S2, S3, S4, null] }
+                        ack_due:         { type: string, format: date-time, nullable: true }
+                        overdue_seconds: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
   /audit:
     get:
       summary: Piste d'audit du tenant (qui a fait quoi, quand ; rôle admin)

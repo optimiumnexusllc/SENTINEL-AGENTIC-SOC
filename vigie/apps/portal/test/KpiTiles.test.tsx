@@ -13,6 +13,7 @@ const SUMMARY: DashboardSummary = {
   incidents: { total: INC_TOTAL, by_severity: { S1 } },
   vulnerabilities: { total: VULN_TOTAL, by_band: { P1: 1 } },
   playbooks: { runs: RUNS, pending_approvals: PENDING },
+  posture: { verdict: 'ok', sla_overdue: 0, incidents_overdue: 0, findings: [] },
 };
 
 describe('KpiTiles', () => {

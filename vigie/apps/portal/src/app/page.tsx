@@ -1,7 +1,9 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary } from '@/lib/api';
+import { getDashboardSummary, getWorklist } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
+import { WorklistPanel } from '@/components/WorklistPanel';
+import type { Worklist } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +24,8 @@ export default async function HomePage(): Promise<ReactElement> {
   const summary = await getDashboardSummary(token);
   const posture = summary.posture;
   const degraded = posture.verdict === 'degraded';
+  // La worklist concrétise le verdict : on ne la charge que si la posture dégrade.
+  const worklist: Worklist | null = degraded ? await getWorklist(token) : null;
   return (
     <section>
       <h1>Tableau de bord</h1>
@@ -29,6 +33,7 @@ export default async function HomePage(): Promise<ReactElement> {
         Posture : {degraded ? 'à traiter' : 'dans les clous'}
         {degraded && ` — ${posture.findings.join(' · ')}`}
       </p>
+      {worklist && <WorklistPanel worklist={worklist} />}
       <KpiTiles summary={summary} />
     </section>
   );

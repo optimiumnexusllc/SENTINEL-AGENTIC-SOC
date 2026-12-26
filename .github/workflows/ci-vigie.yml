@@ -194,7 +194,13 @@ jobs:
           post = dash['posture']['properties']
           assert post['verdict']['enum'] == ['ok', 'degraded'], post['verdict']
           assert {'sla_overdue', 'incidents_overdue', 'findings'} <= set(post), set(post)
-          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant OK — contrat complet')
+          work = d['paths']['/dashboard/worklist']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'at', 'vulnerabilities', 'incidents'} <= set(work), set(work)
+          wv = work['vulnerabilities']['items']['properties']
+          assert {'id', 'cve', 'band', 'sla_due', 'overdue_seconds'} <= set(wv), set(wv)
+          wi = work['incidents']['items']['properties']
+          assert {'id', 'ref', 'severity', 'ack_due', 'overdue_seconds'} <= set(wi), set(wi)
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

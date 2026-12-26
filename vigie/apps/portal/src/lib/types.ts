@@ -298,6 +298,28 @@ export interface DashboardSummary {
   posture: TenantPosture;
 }
 
+export interface WorklistVuln {
+  id: string;
+  cve: string | null;
+  band: string | null;
+  sla_due: string | null;
+  overdue_seconds: number;
+}
+
+export interface WorklistIncident {
+  id: string;
+  ref: string;
+  severity: string | null;
+  ack_due: string | null;
+  overdue_seconds: number;
+}
+
+export interface Worklist {
+  at: string;
+  vulnerabilities: WorklistVuln[];
+  incidents: WorklistIncident[];
+}
+
 export type ActionDecision = 'auto' | 'needs_approval' | 'blocked';
 export type ActionState = 'proposed' | 'approved' | 'rejected';
 

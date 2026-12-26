@@ -1186,7 +1186,7 @@ contrôle déterministe.
 > `acknowledgeIncident`, server action `ackIncidentAction` ; validation/audit **côté
 > API**. Chargement du résumé **résilient** (try/catch). Tests : `incident-sla-api.test`
 > **3** (résumé, ack + 404, 403) + `IncidentsTable` **2** (colonne masquée sans droit,
-> bouton sur incident ouvert seulement) → portail **143**. Capture
+> bouton sur incident ouvert seulement) → portail **145**. Capture
 > `incident-ack-portal.png`.
 
 > ✅ **Posture SLA d'acquittement du parc (métrique + alerte)** : symétrie avec le
@@ -1210,7 +1210,7 @@ contrôle déterministe.
 > et émet un constat dès qu'un incident dépasse son délai d'acquittement ; le service
 > lit `parcIncidentSlaMetrics`. Contrat OpenAPI à jour (fronts.incidents). Tests :
 > `platform-health.spec` **+1** (incident en défaut) + cas « quatre fronts » + e2e
-> (front incidents présent) → API **284** ; RLS **12/12**. Capture `platform-health.png`
+> (front incidents présent) → API **291** ; RLS **12/12**. Capture `platform-health.png`
 > régénérée (4 fronts). La vue ops couvre maintenant toute la promesse SOC managé.
 
 > ✅ **Posture tenant sur le tableau de bord** : le capstone `platform/health` est
@@ -1222,8 +1222,20 @@ contrôle déterministe.
 > donc hors vue tenant). OpenAPI : chemin `/dashboard/summary` ajouté avec le bloc
 > `posture`. Portail : type `TenantPosture`, bandeau `role=status` (libellé + liste,
 > jamais la couleur seule) sur l'accueil. Tests : `tenant-posture.spec` **+4** + e2e
-> posture (verdict ok puis dégradé après antidatage) → API **284** ; portail **143** ;
+> posture (verdict ok puis dégradé après antidatage) → API **291** ; portail **145** ;
 > RLS **12/12**. Capture `tenant-posture.png`. RUNBOOK §20.
+
+> ✅ **Worklist « à traiter » du tenant** : le verdict de posture dit *qu'il y a* du
+> retard ; cette brique dit *lequel*. `GET /dashboard/worklist` rend les éléments
+> **réellement** en dépassement (vulns hors délai SLA, incidents non acquittés),
+> chacun avec son `overdue_seconds`, triés du plus urgent au moins urgent.
+> `buildWorklist` (pur) réutilise `slaStatus` / `ackStatus` (source unique, pas de
+> re-définition des règles) et ne garde que le statut `overdue`. OpenAPI : chemin
+> `/dashboard/worklist`. Portail : type `Worklist`, composant `WorklistPanel` affiché
+> sur l'accueil quand la posture dégrade (liens vers les vues, retard lisible, WCAG).
+> Tests : `worklist.spec` **+6** + e2e (worklist non vide + tri, isolation tenant B
+> vide) ; portail **+2** → API **291** ; portail **145** ; RLS **12/12**. Capture
+> `worklist.png`. RUNBOOK §20.
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
