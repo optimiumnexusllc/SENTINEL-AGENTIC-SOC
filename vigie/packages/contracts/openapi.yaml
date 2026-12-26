@@ -179,6 +179,34 @@ paths:
       responses:
         '200': { description: OK }
         '401': { $ref: '#/components/responses/Problem' }
+  /audit:
+    get:
+      summary: Piste d'audit du tenant (qui a fait quoi, quand ; rôle admin)
+      description: >
+        Journal append-only tenant-scopé (RLS) des actions à effet : recalcul de
+        priorités, acceptations de risque, actions SOAR, etc. Réservé au rôle admin
+        (donnée d'activité sensible). Trié du plus récent au plus ancien. Filtre
+        optionnel par action ; pagination bornée (défaut 50, max 200).
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: action, in: query, required: false, schema: { type: string }, description: filtre sur une action (ex. risk_accept) }
+      responses:
+        '200':
+          description: Entrées de la piste d'audit
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    at:     { type: string, format: date-time }
+                    actor:  { type: string, description: identité (sub) de l'acteur }
+                    action: { type: string }
+                    target: { type: string, nullable: true }
+                    detail: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /assets:
     get:
       summary: Lister les actifs du tenant

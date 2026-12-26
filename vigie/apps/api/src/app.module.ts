@@ -26,6 +26,7 @@ import { PlatformService } from './platform/platform.service';
 import { ClusterController } from './cluster/cluster.controller';
 import { ClusterService } from './cluster/cluster.service';
 import { MetricsController } from './metrics/metrics.controller';
+import { AuditController } from './audit/audit.controller';
 import { RegTimerClient } from './regtimer/regtimer.client';
 import { DbService } from './db/db.service';
 
@@ -47,6 +48,7 @@ import { DbService } from './db/db.service';
     PlatformController,
     ClusterController,
     MetricsController,
+    AuditController,
   ],
   providers: [
     DbService,

@@ -425,6 +425,24 @@ que des comptes agrégés (aucune donnée tenant). Cette vue est **distincte** d
 `/compliance/posture` (intégrité de la chaîne probante) et des sondes k8s publiques
 (`/healthz`, `/readyz`, `/integrityz`).
 
+## 18. Consulter la piste d'audit
+
+Toutes les actions à effet (recalcul de priorités, acceptations de risque, actions
+SOAR…) sont journalisées dans `audit_log` (append-only, tenant-scopé). Un **admin**
+de l'organisation lit sa propre activité :
+
+```bash
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "$VIGIE_API/v1/audit?limit=100" | jq '.[] | {at, actor, action, target}'
+# filtrer : /v1/audit?action=risk_accept
+```
+
+Réservé au rôle `admin` (donnée d'activité sensible ; un analyst reçoit 403).
+Trié du plus récent au plus ancien ; pagination bornée (défaut 50, max 200). La
+RLS garantit qu'un tenant ne voit **que** son activité. Le journal étant
+append-only (UPDATE/DELETE révoqués même au rôle applicatif), il ne peut être
+réécrit a posteriori.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

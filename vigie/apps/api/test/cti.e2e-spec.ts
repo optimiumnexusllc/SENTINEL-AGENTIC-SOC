@@ -280,4 +280,37 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     const sla = await srv().get('/v1/vulnerabilities/sla').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
     expect(sla.body.overdue).toBeGreaterThanOrEqual(1);
   });
+
+  it('piste d’audit : un admin lit l’activité de son tenant (plus récent d’abord)', async () => {
+    const res = await srv().get('/v1/audit').set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.length).toBeGreaterThanOrEqual(1);
+    const actions = res.body.map((r: { action: string }) => r.action);
+    expect(actions).toContain('risk_accept'); // tracé plus haut
+    // Tri décroissant par date.
+    const dates = res.body.map((r: { at: string }) => Date.parse(r.at));
+    expect(dates).toEqual([...dates].sort((a: number, b: number) => b - a));
+  });
+
+  it('piste d’audit : filtre par action', async () => {
+    const res = await srv().get('/v1/audit?action=risk_accept').set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.every((r: { action: string }) => r.action === 'risk_accept')).toBe(true);
+  });
+
+  it('piste d’audit : réservée au rôle admin (403 sinon)', async () => {
+    const res = await srv().get('/v1/audit').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('piste d’audit : isolée par tenant (B ne voit pas l’activité de A)', async () => {
+    const res = await srv().get('/v1/audit').set('Authorization', `Bearer ${await token(TENANT_B, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    // B peut avoir ses propres entrées, mais JAMAIS celles de A (ni l'acceptation
+    // de A, ni son acteur) : la RLS cloisonne la piste d'audit.
+    const actions = res.body.map((r: { action: string }) => r.action);
+    expect(actions).not.toContain('risk_accept');
+    const actorA = `u-${TENANT_A}`;
+    expect(res.body.every((r: { actor: string }) => r.actor !== actorA)).toBe(true);
+  });
 });

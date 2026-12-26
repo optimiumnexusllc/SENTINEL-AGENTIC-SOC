@@ -184,7 +184,9 @@ jobs:
           assert acc['required'] == ['reason', 'until'], acc['required']
           reg = d['paths']['/vulnerabilities/accepted']['get']['responses']['200']['content']['application/json']['schema']['items']['properties']
           assert reg['status']['enum'] == ['active', 'expiring_soon', 'expired'], reg['status']
-          print('CTI + SLA + santé + accept + registre OK — contrat complet')
+          aud = d['paths']['/audit']['get']['responses']['200']['content']['application/json']['schema']['items']['properties']
+          assert {'at', 'actor', 'action', 'target', 'detail'} <= set(aud), set(aud)
+          print('CTI + SLA + santé + accept + registre + audit OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

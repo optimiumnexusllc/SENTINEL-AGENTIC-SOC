@@ -1132,6 +1132,18 @@ contrôle déterministe.
 > `AcceptedRegisterTable` **3** (table, statut textuel, registre vide) → portail **130**.
 > Capture `accept-register-portal.png`.
 
+> ✅ **Lecture de la piste d'audit (`GET /audit`)** : on écrivait dans `audit_log`
+> (recompute, SOAR, acceptation) mais rien ne permettait de la **lire** — une piste
+> d'audit illisible n'a aucune valeur probante. Nouveau `AuditController` : un
+> **admin** lit l'activité de son tenant (RLS), triée du plus récent au plus ancien,
+> filtrable par action, pagination **bornée** (module pur `audit-query.ts` :
+> `parseAuditLimit`, défaut 50, max 200, jamais d'erreur). Réservé au rôle admin
+> (donnée sensible ; analyst → 403). Le journal reste append-only (UPDATE/DELETE
+> révoqués). Contrat OpenAPI à jour. Tests : `audit-query.spec` **5** (défaut, non
+> numérique, borne haute, 0/négatif → min) + e2e (lecture triée, filtre par action,
+> 403 non-admin, **isolation tenant** : B ne voit pas l'activité de A) → API **257** ;
+> RLS **11/11**. RUNBOOK §18. Capture `audit-trail.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
