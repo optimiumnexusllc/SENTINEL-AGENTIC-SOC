@@ -102,6 +102,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Santé opérationnelle de la plateforme — trois fronts de supervision agrégés en un verdict](docs/screenshots/platform-health.png)
 
+![Acceptation de risque outillée — bornée, avec ré-entrée automatique au SLA à l'expiration](docs/screenshots/risk-accept.png)
+
 > **Exploitation** : le [runbook](docs/RUNBOOK.md) relie chaque procédure (DR,
 > supply‑chain, réponse SOAR, échéances, migration Wazuh) à un script ou endpoint
 > réel ; un validateur CI (`docs/validate_runbook.py`) casse le build si une
@@ -123,7 +125,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **231** +
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **243** +
 > portail **120** + isolation RLS **11 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :

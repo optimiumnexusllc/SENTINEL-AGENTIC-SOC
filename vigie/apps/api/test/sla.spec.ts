@@ -36,7 +36,18 @@ describe('slaStatus', () => {
   it('closed dès que l’état n’est plus soumis au SLA (même en dépassement)', () => {
     expect(slaStatus(at(-PAST_SECONDS), 'resolved', NOW_MS)).toBe('closed');
     expect(slaStatus(at(-PAST_SECONDS), 'mitigated', NOW_MS)).toBe('closed');
+    // Acceptation SANS échéance connue (hérité) : hors SLA.
     expect(slaStatus(at(-PAST_SECONDS), 'accepted', NOW_MS)).toBe('closed');
+  });
+
+  it('acceptation en cours (échéance future) : hors SLA (closed)', () => {
+    expect(slaStatus(at(-PAST_SECONDS), 'accepted', NOW_MS, at(FAR_SECONDS))).toBe('closed');
+  });
+
+  it('acceptation EXPIRÉE : ré-entrée dans le SLA (overdue si échéance passée)', () => {
+    // accepted_until dans le passé -> la vulnérabilité redevient soumise au SLA ;
+    // son sla_due étant lui aussi passé, elle est en dépassement.
+    expect(slaStatus(at(-PAST_SECONDS), 'accepted', NOW_MS, at(-PAST_SECONDS))).toBe('overdue');
   });
 });
 

@@ -235,6 +235,40 @@ paths:
                         open:    { type: integer }
                         overdue: { type: integer }
         '401': { $ref: '#/components/responses/Problem' }
+  /vulnerabilities/{id}/accept:
+    post:
+      summary: Accepter le risque d'une vulnérabilité, avec échéance (rôle responder)
+      description: >
+        Acceptation de risque TOUJOURS bornée : exige une justification (reason) et
+        une échéance (until, date future, horizon maximal 365 j). Passe l'état à
+        accepted et enregistre l'approbateur. À l'expiration de until, la
+        vulnérabilité ré-entre automatiquement dans le SLA (pas d'exemption muette).
+        Une vulnérabilité hors tenant est invisible (404).
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, until]
+              properties:
+                reason: { type: string, minLength: 8, maxLength: 500, description: justification de l'acceptation }
+                until:  { type: string, format: date-time, description: échéance (future, <= 365 j) }
+      responses:
+        '200':
+          description: Risque accepté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:             { type: string, format: uuid }
+                  state:          { type: string, enum: [accepted] }
+                  accepted_until: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /vulnerabilities/recompute:
     post:
       summary: Recalculer la priorité des vulnérabilités du tenant (CTI courant ; rôle responder)

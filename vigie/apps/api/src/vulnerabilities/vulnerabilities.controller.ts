@@ -1,10 +1,24 @@
-import { Controller, ForbiddenException, Get, HttpCode, HttpStatus, Post, Query, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { DbService } from '../db/db.service';
 import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
 import { isCtiStale } from '../cti/cti-freshness';
 import { summarizeSla, type SlaRow, type SlaSummary } from './sla';
+import { parseAccept } from './accept';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -37,12 +51,13 @@ const RESCORE_SELECT = `
   SELECT v.id, v.cve, v.cvss, v.band, a.criticality, a.exposure, a.active
   FROM vulnerability v LEFT JOIN asset a ON a.id = v.asset_id`;
 const RESPONDER_ROLE = 'responder';
-const SLA_SELECT = `SELECT sla_due, state, band FROM vulnerability`;
+const SLA_SELECT = `SELECT sla_due, state, band, accepted_until FROM vulnerability`;
 
 interface SlaDbRow {
   sla_due: Date | null;
   state: string;
   band: string | null;
+  accepted_until: Date | null;
 }
 
 @Controller('vulnerabilities')
@@ -73,8 +88,39 @@ export class VulnerabilitiesController {
         sla_due: r.sla_due === null ? null : r.sla_due.toISOString(),
         state: r.state,
         band: r.band,
+        accepted_until: r.accepted_until === null ? null : r.accepted_until.toISOString(),
       }));
       return summarizeSla(asRows, nowMs);
+    });
+  }
+
+  /**
+   * ACCEPTATION DE RISQUE d'une vulnérabilité (rôle responder). Décision à effet :
+   * exige une justification et une échéance bornée (parseAccept). RLS : une
+   * vulnérabilité hors tenant est invisible -> 404 (jamais de fuite d'existence).
+   * À l'expiration de l'échéance, la vulnérabilité ré-entre dans le SLA.
+   */
+  @Post(':id/accept')
+  @HttpCode(HttpStatus.OK)
+  async accept(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ id: string; state: string; accepted_until: string }> {
+    if (!req.auth.roles.includes(RESPONDER_ROLE)) throw new ForbiddenException(`rôle '${RESPONDER_ROLE}' requis`);
+    const parsed = parseAccept(body, Date.now());
+    if (!parsed.ok) throw new BadRequestException(parsed.error);
+    return this.db.withTenant(req.auth.tenant, async (c) => {
+      const r = await c.query(
+        `UPDATE vulnerability
+            SET state = 'accepted', accepted_reason = $1, accepted_until = $2,
+                accepted_by = $3, accepted_at = now()
+          WHERE id = $4
+        RETURNING id`,
+        [parsed.reason, parsed.until, req.auth.sub, id],
+      );
+      if (r.rowCount === 0) throw new NotFoundException('vulnérabilité introuvable');
+      return { id, state: 'accepted', accepted_until: parsed.until };
     });
   }
 

@@ -1085,6 +1085,21 @@ contrôle déterministe.
 > agrégée + 403) → API **231** ; RLS **11/11**. RUNBOOK §17. Capture
 > `platform-health.png`.
 
+> ✅ **Acceptation de risque outillée (`POST /vulnerabilities/{id}/accept`)** :
+> accepter une vulnérabilité est une décision à effet (§5) — elle exige désormais
+> une **justification** et une **échéance bornée** (validation pure/déterministe
+> `vulnerabilities/accept.ts` : reason ≥ 8 car., until futur ≤ 365 j), trace
+> l'approbateur (`sub`) et l'horodatage. **La clé** : à l'expiration de l'échéance,
+> la vulnérabilité **ré-entre automatiquement dans le SLA** — `sla.ts` et la fonction
+> `parc_sla_metrics` traitent une acceptation expirée comme ouverte, donc elle
+> réapparaît partout (endpoint tenant, métrique parc, alerte). Jamais d'exemption
+> muette (§4/§5). Nouvelles colonnes `accepted_reason/until/by/at` ; RLS : vuln hors
+> tenant invisible → 404. Contrat OpenAPI à jour. Tests : `accept.spec` **6**
+> (justification/échéance, horizon, champs manquants) + `sla.spec` (acceptation en
+> cours = hors SLA, expirée = ré-entrée) + e2e (accept 200, 400 invalide, 404 cross-
+> tenant, ré-entrée après expiration) → API **243** ; RLS **11/11**. RUNBOOK §16.
+> Capture `risk-accept.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

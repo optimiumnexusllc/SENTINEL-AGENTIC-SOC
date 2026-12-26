@@ -21,6 +21,19 @@ export interface SlaRow {
   readonly sla_due: string | null;
   readonly state: string;
   readonly band: string | null;
+  readonly accepted_until?: string | null; // échéance d'une acceptation de risque
+}
+
+/**
+ * Une vulnérabilité est encore soumise au SLA si son état est ouvert, OU si c'est
+ * une acceptation de risque dont l'échéance est passée (ré-entrée) : une
+ * acceptation n'exempte jamais indéfiniment (CLAUDE.md §5).
+ */
+function subjectToSla(state: string, acceptedUntil: string | null | undefined, nowMs: number): boolean {
+  if (OPEN_STATES.includes(state)) return true;
+  if (state !== 'accepted' || acceptedUntil === null || acceptedUntil === undefined) return false;
+  const until = Date.parse(acceptedUntil);
+  return !Number.isNaN(until) && until < nowMs;
 }
 
 export interface SlaBandCount {
@@ -41,8 +54,13 @@ export interface SlaSummary {
  * Statut SLA d'une vulnérabilité. `closed` si son état n'est plus soumis au SLA.
  * Une échéance absente vaut `on_track` (pas d'échéance → pas de dépassement).
  */
-export function slaStatus(slaDue: string | null, state: string, nowMs: number): SlaStatus {
-  if (!OPEN_STATES.includes(state)) return 'closed';
+export function slaStatus(
+  slaDue: string | null,
+  state: string,
+  nowMs: number,
+  acceptedUntil: string | null = null,
+): SlaStatus {
+  if (!subjectToSla(state, acceptedUntil, nowMs)) return 'closed';
   if (slaDue === null) return 'on_track';
   const due = Date.parse(slaDue);
   if (Number.isNaN(due)) return 'on_track';
@@ -63,7 +81,10 @@ function emptyBands(): Record<string, SlaBandCount> {
  * Seuls les états ouverts sont comptés ; les dépassements sont ventilés par bande.
  */
 export function summarizeSla(rows: readonly SlaRow[], nowMs: number): SlaSummary {
-  const statuses = rows.map((r) => ({ band: r.band, status: slaStatus(r.sla_due, r.state, nowMs) }));
+  const statuses = rows.map((r) => ({
+    band: r.band,
+    status: slaStatus(r.sla_due, r.state, nowMs, r.accepted_until ?? null),
+  }));
   const openOnes = statuses.filter((s) => s.status !== 'closed');
   const by_band = openOnes.reduce<Record<string, SlaBandCount>>((acc, s) => {
     if (s.band === null || !SLA_BANDS.includes(s.band)) return acc;

@@ -98,6 +98,12 @@ CREATE TABLE vulnerability (
   sla_due       timestamptz,
   state         text NOT NULL DEFAULT 'open'
                 CHECK (state IN ('open','in_progress','mitigated','resolved','accepted')),
+  -- Acceptation de risque (§5) : TOUJOURS bornée dans le temps. À l'expiration de
+  -- accepted_until, la vulnérabilité RÉ-ENTRE dans le SLA (pas d'exemption muette).
+  accepted_reason text,                       -- justification (obligatoire à l'acceptation)
+  accepted_until  timestamptz,                -- échéance de l'acceptation (obligatoire)
+  accepted_by     text,                        -- identité (sub) de l'approbateur
+  accepted_at     timestamptz,                 -- horodatage de l'acceptation
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
@@ -338,7 +344,10 @@ CREATE OR REPLACE FUNCTION parc_sla_metrics(threshold_seconds integer)
   RETURNS TABLE (open bigint, overdue bigint, due_soon bigint)
   LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
   WITH o AS (
-    SELECT sla_due FROM vulnerability WHERE state IN ('open', 'in_progress')
+    -- États ouverts, PLUS les acceptations de risque expirées (ré-entrée au SLA).
+    SELECT sla_due FROM vulnerability
+     WHERE state IN ('open', 'in_progress')
+        OR (state = 'accepted' AND accepted_until IS NOT NULL AND accepted_until < now())
   )
   SELECT
     (SELECT count(*) FROM o),

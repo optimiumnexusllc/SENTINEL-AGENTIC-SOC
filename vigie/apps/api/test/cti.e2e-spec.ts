@@ -14,6 +14,10 @@ const CVSS = 7;
 const LEVEL_VULN = 10;
 const BULK_EPSS = 0.8;
 const BULK_COUNT = 2;
+const DAY_MS = 86400000;
+const HOUR_MS = 3600000;
+const ACCEPT_DAYS = 30;
+const futureIso = (ms: number): string => new Date(Date.now() + ms).toISOString();
 
 describe('Enrichissement CTI (exploit -> priorité)', () => {
   let app: INestApplication;
@@ -193,5 +197,58 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     expect(res.status).toBe(HttpStatus.OK);
     expect(res.body.open).toBe(0);
     expect(res.body.overdue).toBe(0);
+  });
+
+  const vulnIdOf = async (): Promise<string> => {
+    const list = await srv().get('/v1/vulnerabilities').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    return list.body.find((v: { cve: string | null }) => v.cve === CVE)?.id;
+  };
+
+  it('acceptation de risque : exige justification + échéance, et sort la vuln du SLA', async () => {
+    const id = await vulnIdOf();
+    const until = futureIso(ACCEPT_DAYS * DAY_MS);
+    const res = await srv()
+      .post(`/v1/vulnerabilities/${id}/accept`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`)
+      .send({ reason: 'correctif planifié au prochain cycle', until });
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.state).toBe('accepted');
+    // Acceptée dans les temps -> ne compte plus comme overdue.
+    const sla = await srv().get('/v1/vulnerabilities/sla').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(sla.body.overdue).toBe(0);
+  });
+
+  it('acceptation : rejet d’une justification/échéance invalide (400)', async () => {
+    const id = await vulnIdOf();
+    const res = await srv()
+      .post(`/v1/vulnerabilities/${id}/accept`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`)
+      .send({ reason: 'x', until: futureIso(HOUR_MS) });
+    expect(res.status).toBe(HttpStatus.BAD_REQUEST);
+  });
+
+  it('acceptation : vuln d’un autre tenant invisible (404, pas de fuite d’existence)', async () => {
+    const id = await vulnIdOf();
+    const res = await srv()
+      .post(`/v1/vulnerabilities/${id}/accept`)
+      .set('Authorization', `Bearer ${await token(TENANT_B, ['responder'])}`)
+      .send({ reason: 'tentative hors tenant', until: futureIso(ACCEPT_DAYS * DAY_MS) });
+    expect(res.status).toBe(HttpStatus.NOT_FOUND);
+  });
+
+  it('acceptation EXPIRÉE : la vuln ré-entre dans le SLA', async () => {
+    const id = await vulnIdOf();
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    // Échéance d'acceptation ET SLA dans le passé -> ré-entrée + dépassement.
+    await admin.query(`UPDATE vulnerability SET state='accepted', accepted_until = now() - interval '1 day', sla_due = now() - interval '2 days' WHERE id = $1`, [id]);
+    await admin.end();
+    const sla = await srv().get('/v1/vulnerabilities/sla').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(sla.body.overdue).toBeGreaterThanOrEqual(1);
   });
 });

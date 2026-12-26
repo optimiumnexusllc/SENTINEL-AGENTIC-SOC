@@ -180,7 +180,9 @@ jobs:
           health = d['paths']['/platform/health/posture']['get']['responses']['200']['content']['application/json']['schema']['properties']
           assert health['verdict']['enum'] == ['ok', 'degraded'], health['verdict']
           assert {'anchoring', 'cti', 'sla'} <= set(health['fronts']['properties']), 'fronts santé incomplets'
-          print('CTI + SLA + santé OK — fraîcheur + stale_cti + bulk + sla + health au contrat')
+          acc = d['paths']['/vulnerabilities/{id}/accept']['post']['requestBody']['content']['application/json']['schema']
+          assert acc['required'] == ['reason', 'until'], acc['required']
+          print('CTI + SLA + santé + accept OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

@@ -360,10 +360,23 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 - `due_soon` → échéance dans moins de 72 h.
 - `on_track` → dans les temps (ou sans échéance).
 
-Une vulnérabilité `mitigated`, `resolved` ou `accepted` n'est plus soumise au SLA.
-Le portail affiche ce résumé en tête de la page *Vulnérabilités* (bandeau rouge si
-dépassements). Pour sortir du dépassement : remédier puis passer l'état à
-`mitigated`/`resolved`, ou `accepted` avec justification.
+Une vulnérabilité `mitigated` ou `resolved` n'est plus soumise au SLA. Une
+vulnérabilité `accepted` en sort **tant que son échéance d'acceptation est future**.
+
+**Accepter un risque** (décision bornée, rôle responder) :
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data '{"reason":"correctif planifié au prochain cycle","until":"2027-03-26T00:00:00Z"}' \
+  "$VIGIE_API/v1/vulnerabilities/$ID/accept"
+```
+
+Garde-fous : justification ≥ 8 caractères, échéance **future** et **≤ 365 j** ;
+l'approbateur (`sub`) et l'horodatage sont tracés. Une vuln hors tenant est
+invisible (404). **À l'expiration de `until`, la vulnérabilité ré-entre
+automatiquement dans le SLA** (comptée `open`/`overdue` partout : endpoint, métrique
+parc, alerte) — une acceptation n'exempte jamais indéfiniment. Pour prolonger,
+ré-accepter avec une nouvelle échéance justifiée.
 
 **Supervision du parc.** `/metrics` expose trois compteurs agrégés inter-tenant
 (`vigie_vulnerabilities_open`, `vigie_vulnerabilities_overdue`,
