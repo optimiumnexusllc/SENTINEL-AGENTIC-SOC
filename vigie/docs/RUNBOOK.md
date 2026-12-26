@@ -383,6 +383,19 @@ Au **portail**, un responder accepte le risque directement depuis la page
 (justification + échéance). La validation reste côté API ; le résultat (succès,
 400, 403, 404) est reflété en bandeau.
 
+**Registre et audit.** Chaque acceptation est journalisée dans `audit_log`
+(`action=risk_accept`, approbateur, `detail={id, until, reason}`) dans la **même
+transaction** que la mise à jour : pas d'acceptation sans trace. Le registre des
+acceptations en cours :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$VIGIE_API/v1/vulnerabilities/accepted" | jq '.[] | {cve, accepted_by, accepted_until, status}'
+```
+
+Statuts : `active`, `expiring_soon` (échéance < 72 h — renouveler ou corriger),
+`expired` (échéance passée, la vuln a ré-entré le SLA). Trié par échéance croissante.
+
 **Supervision du parc.** `/metrics` expose trois compteurs agrégés inter-tenant
 (`vigie_vulnerabilities_open`, `vigie_vulnerabilities_overdue`,
 `vigie_vulnerabilities_due_soon`), calculés par la fonction `parc_sla_metrics()`

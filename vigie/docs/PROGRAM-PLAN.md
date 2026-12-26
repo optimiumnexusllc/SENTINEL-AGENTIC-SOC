@@ -1111,6 +1111,18 @@ contrôle déterministe.
 > **2** (colonne masquée sans droit ; formulaire sur état ouvert seulement) →
 > portail **125**. Capture `accept-portal.png`.
 
+> ✅ **Acceptation de risque : auditée + registre (`GET /vulnerabilities/accepted`)** :
+> deux lacunes comblées. (1) L'acceptation est désormais **journalisée dans
+> `audit_log`** (`action=risk_accept`, approbateur, `detail={id, until, reason}`)
+> dans la **même transaction** que la mise à jour (`withTenant` = `BEGIN…COMMIT`) :
+> pas d'acceptation sans trace, pas de trace sans acceptation. (2) Un **registre**
+> lecture seule (RLS) liste les acceptations en cours — qui, pourquoi, jusqu'à quand
+> — avec un statut pur `acceptanceStatus` : `active`, `expiring_soon` (< 72 h, fenêtre
+> alignée sur le SLA), `expired` (ré-entrée), trié par échéance. Contrat OpenAPI à
+> jour. Tests : `accept.spec` **+3** (statut actif/proche/expiré) + e2e (audit écrit
+> et vérifié, registre liste la vuln + statut, isolation tenant) → API **248** ;
+> RLS **11/11**. RUNBOOK §16. Capture `accept-register.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

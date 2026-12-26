@@ -104,7 +104,7 @@ d'audit*).
 ## 6. Garanties de test
 
 - Isolation RLS : **11 contrôles** (`packages/db/test_rls.sql`).
-- API : **243** tests (dont e2e du bundle, de l'ancrage, de l'historique, de la posture).
+- API : **248** tests (dont e2e du bundle, de l'ancrage, de l'historique, de la posture).
 - Portail : **125** tests (panneau d'intégrité, export, ancrage, posture, SLA, acceptation).
 - Scripts auditeur : testés (`scripts/test-anchor-coverage.sh`), prouvés
   conformes→0 / falsifiés→1.

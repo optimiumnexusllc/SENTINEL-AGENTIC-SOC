@@ -216,6 +216,35 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     // Acceptée dans les temps -> ne compte plus comme overdue.
     const sla = await srv().get('/v1/vulnerabilities/sla').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
     expect(sla.body.overdue).toBe(0);
+
+    // La décision est journalisée (piste d'audit).
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    const audit = await admin.query(`SELECT actor, detail FROM audit_log WHERE action='risk_accept' AND tenant_id=$1 ORDER BY at DESC LIMIT 1`, [TENANT_A]);
+    await admin.end();
+    expect(audit.rowCount).toBe(1);
+    expect(audit.rows[0].detail.id).toBe(id);
+    expect(audit.rows[0].detail.reason).toContain('correctif');
+  });
+
+  it('registre des acceptations : liste la vuln acceptée avec son statut', async () => {
+    const res = await srv().get('/v1/vulnerabilities/accepted').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    const entry = res.body.find((r: { cve: string | null }) => r.cve === CVE);
+    expect(entry).toBeDefined();
+    expect(entry.accepted_reason).toContain('correctif');
+    expect(['active', 'expiring_soon']).toContain(entry.status);
+  });
+
+  it('registre des acceptations : isolé par tenant (B ne voit rien)', async () => {
+    const res = await srv().get('/v1/vulnerabilities/accepted').set('Authorization', `Bearer ${await token(TENANT_B, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body).toHaveLength(0);
   });
 
   it('acceptation : rejet d’une justification/échéance invalide (400)', async () => {

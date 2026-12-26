@@ -6,10 +6,26 @@
  *
  * Ce module est pur (aucune E/S) et déterministe : il valide/normalise l'entrée.
  */
+import { SLA_DUE_SOON_SECONDS } from './sla';
+
 export const ACCEPT_MAX_HORIZON_SECONDS = 31536000; // 365 j : horizon maximal d'une acceptation
 const MS_PER_SECOND = 1000;
 const REASON_MIN_LEN = 8;
 const REASON_MAX_LEN = 500;
+
+export type AcceptanceStatus = 'active' | 'expiring_soon' | 'expired';
+
+/**
+ * Statut d'une acceptation de risque d'après son échéance : expired (déjà passée,
+ * la vuln a ré-entré le SLA), expiring_soon (dans la fenêtre d'alerte, à
+ * renouveler ou corriger), active sinon. Fenêtre alignée sur le SLA (72 h).
+ */
+export function acceptanceStatus(acceptedUntil: string, nowMs: number): AcceptanceStatus {
+  const until = Date.parse(acceptedUntil);
+  if (Number.isNaN(until) || until < nowMs) return 'expired';
+  if (until - nowMs <= SLA_DUE_SOON_SECONDS * MS_PER_SECOND) return 'expiring_soon';
+  return 'active';
+}
 
 export type AcceptResult =
   | { readonly ok: true; readonly reason: string; readonly until: string }

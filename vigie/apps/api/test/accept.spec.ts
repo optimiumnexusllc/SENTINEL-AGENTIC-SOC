@@ -1,4 +1,5 @@
-import { parseAccept, ACCEPT_MAX_HORIZON_SECONDS } from '../src/vulnerabilities/accept';
+import { parseAccept, acceptanceStatus, ACCEPT_MAX_HORIZON_SECONDS } from '../src/vulnerabilities/accept';
+import { SLA_DUE_SOON_SECONDS } from '../src/vulnerabilities/sla';
 
 const NOW_MS = Date.parse('2026-12-26T09:00:00.000Z');
 const MS_PER_SECOND = 1000;
@@ -51,5 +52,23 @@ describe('parseAccept', () => {
     expect(parseAccept({ until: at(THIRTY_DAYS) }, NOW_MS).ok).toBe(false);
     expect(parseAccept({ reason: GOOD_REASON }, NOW_MS).ok).toBe(false);
     expect(parseAccept({ reason: GOOD_REASON, until: 'pas-une-date' }, NOW_MS).ok).toBe(false);
+  });
+});
+
+describe('acceptanceStatus', () => {
+  const WITHIN = 3600; // 1 h dans la fenêtre
+  const BEYOND = SLA_DUE_SOON_SECONDS + WITHIN;
+
+  it('active quand l’échéance est lointaine', () => {
+    expect(acceptanceStatus(at(BEYOND), NOW_MS)).toBe('active');
+  });
+
+  it('expiring_soon dans la fenêtre de 72 h (borne inclusive)', () => {
+    expect(acceptanceStatus(at(WITHIN), NOW_MS)).toBe('expiring_soon');
+    expect(acceptanceStatus(at(SLA_DUE_SOON_SECONDS), NOW_MS)).toBe('expiring_soon');
+  });
+
+  it('expired quand l’échéance est passée', () => {
+    expect(acceptanceStatus(at(-WITHIN), NOW_MS)).toBe('expired');
   });
 });

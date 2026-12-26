@@ -235,6 +235,33 @@ paths:
                         open:    { type: integer }
                         overdue: { type: integer }
         '401': { $ref: '#/components/responses/Problem' }
+  /vulnerabilities/accepted:
+    get:
+      summary: Registre des acceptations de risque du tenant (lecture seule)
+      description: >
+        Liste les vulnérabilités acceptées (qui, pourquoi, jusqu'à quand) avec leur
+        statut : active, expiring_soon (échéance dans < 72 h, à renouveler ou
+        corriger), expired (échéance passée — la vulnérabilité a ré-entré le SLA).
+        Tenant-scopé (RLS), trié par échéance croissante.
+      responses:
+        '200':
+          description: Registre des acceptations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:              { type: string, format: uuid }
+                    cve:             { type: string, nullable: true }
+                    component:       { type: string, nullable: true }
+                    accepted_reason: { type: string, nullable: true }
+                    accepted_by:     { type: string, nullable: true, description: identité (sub) de l'approbateur }
+                    accepted_at:     { type: string, format: date-time, nullable: true }
+                    accepted_until:  { type: string, format: date-time }
+                    status:          { type: string, enum: [active, expiring_soon, expired] }
+        '401': { $ref: '#/components/responses/Problem' }
   /vulnerabilities/{id}/accept:
     post:
       summary: Accepter le risque d'une vulnérabilité, avec échéance (rôle responder)

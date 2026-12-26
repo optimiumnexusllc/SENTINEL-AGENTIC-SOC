@@ -18,7 +18,7 @@ import { DbService } from '../db/db.service';
 import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
 import { isCtiStale } from '../cti/cti-freshness';
 import { summarizeSla, type SlaRow, type SlaSummary } from './sla';
-import { parseAccept } from './accept';
+import { parseAccept, acceptanceStatus, type AcceptanceStatus } from './accept';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -58,6 +58,35 @@ interface SlaDbRow {
   state: string;
   band: string | null;
   accepted_until: Date | null;
+}
+
+const ACCEPTED_SELECT = `
+  SELECT v.id, v.cve, a.hostname AS component, v.accepted_reason, v.accepted_by,
+         v.accepted_at, v.accepted_until
+    FROM vulnerability v
+    LEFT JOIN asset a ON a.id = v.asset_id
+   WHERE v.state = 'accepted' AND v.accepted_until IS NOT NULL
+   ORDER BY v.accepted_until ASC`;
+
+interface AcceptedDbRow {
+  id: string;
+  cve: string | null;
+  component: string | null;
+  accepted_reason: string | null;
+  accepted_by: string | null;
+  accepted_at: Date | null;
+  accepted_until: Date;
+}
+
+interface AcceptedRow {
+  id: string;
+  cve: string | null;
+  component: string | null;
+  accepted_reason: string | null;
+  accepted_by: string | null;
+  accepted_at: string | null;
+  accepted_until: string;
+  status: AcceptanceStatus;
 }
 
 @Controller('vulnerabilities')
@@ -120,7 +149,36 @@ export class VulnerabilitiesController {
         [parsed.reason, parsed.until, req.auth.sub, id],
       );
       if (r.rowCount === 0) throw new NotFoundException('vulnérabilité introuvable');
+      // Décision à effet -> journalisée dans la MÊME transaction (atomique).
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail)
+         VALUES ($1, $2, 'risk_accept', 'vulnerability', $3::jsonb)`,
+        [req.auth.tenant, req.auth.sub, JSON.stringify({ id, until: parsed.until, reason: parsed.reason })],
+      );
       return { id, state: 'accepted', accepted_until: parsed.until };
+    });
+  }
+
+  /**
+   * REGISTRE des acceptations de risque du tenant (lecture seule, RLS) : qui a
+   * accepté quoi, pourquoi, jusqu'à quand, avec le statut (active / proche de
+   * l'expiration / expirée — ré-entrée au SLA). Pour un suivi responder/audit.
+   */
+  @Get('accepted')
+  acceptedRegister(@Req() req: AuthedRequest): Promise<AcceptedRow[]> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(req.auth.tenant, async (c) => {
+      const rows = (await c.query<AcceptedDbRow>(ACCEPTED_SELECT)).rows;
+      return rows.map((r) => ({
+        id: r.id,
+        cve: r.cve,
+        component: r.component,
+        accepted_reason: r.accepted_reason,
+        accepted_by: r.accepted_by,
+        accepted_at: r.accepted_at === null ? null : r.accepted_at.toISOString(),
+        accepted_until: r.accepted_until.toISOString(),
+        status: acceptanceStatus(r.accepted_until.toISOString(), nowMs),
+      }));
     });
   }
 
