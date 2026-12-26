@@ -106,4 +106,25 @@ describe('Endpoint Prometheus /metrics (posture d’archivage du parc)', () => {
     expect(res.text).toContain('vigie_vulnerabilities_open 2'); // la résolue est exclue
     expect(res.text).toContain('vigie_vulnerabilities_overdue 1');
   });
+
+  it('expose la posture SLA d’acquittement des incidents (parc) au format Prometheus', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query('DELETE FROM incident');
+    // Un incident en attente et en dépassement, un acquitté (exclu).
+    await admin.query(`INSERT INTO incident(tenant_id, ref, severity, status, ack_due) VALUES ($1,'INC-M1','S1','open', now() - interval '1 hour')`, [TENANT]);
+    await admin.query(`INSERT INTO incident(tenant_id, ref, severity, status, ack_due, acknowledged_at) VALUES ($1,'INC-M2','S2','open', now() - interval '1 hour', now())`, [TENANT]);
+    await admin.end();
+
+    const res = await srv().get('/metrics');
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.text).toContain('# TYPE vigie_incidents_ack_overdue gauge');
+    expect(res.text).toContain('vigie_incidents_open 1'); // l'acquitté est exclu
+    expect(res.text).toContain('vigie_incidents_ack_overdue 1');
+  });
 });

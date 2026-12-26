@@ -1189,6 +1189,21 @@ contrôle déterministe.
 > bouton sur incident ouvert seulement) → portail **143**. Capture
 > `incident-ack-portal.png`.
 
+> ✅ **Posture SLA d'acquittement du parc (métrique + alerte)** : symétrie avec le
+> SLA remédiation — le SLA de prise en charge des incidents devient un **front de
+> supervision** du parc. Nouvelle fonction `parc_incident_sla_metrics(threshold)`
+> **SECURITY DEFINER** (comptes `open/overdue/due_soon` sur `incident` sous RLS,
+> jamais de ligne tenant ; en attente = ouvert ET non acquitté). `/metrics` expose
+> `vigie_incidents_open|ack_overdue|ack_due_soon` (seuil partagé `ACK_DUE_SOON_SECONDS`) ;
+> alerte `VigieIncidentNonAcquitte` (groupe `vigie-incidents`, `ack_overdue > 0`,
+> `for: 10m`). Isolation **vérifiée** par le **contrôle RLS 12**. Tests : `metrics.spec`
+> (gauges incident + rétro-compat) + e2e (`/metrics` reflète 1 dépassement, acquitté
+> exclu) → API **278** ; RLS **12/12** ; overlays prod + HA validés `kubeconform`
+> (alerte incluse). RUNBOOK §19. Capture `incident-parc.png`.
+>
+> Les **quatre fronts** de supervision sont désormais mesurés **et** alertés :
+> ancrage, renseignement CTI, SLA remédiation, SLA acquittement incident.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

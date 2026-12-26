@@ -361,6 +361,26 @@ $$;
 REVOKE EXECUTE ON FUNCTION parc_sla_metrics(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION parc_sla_metrics(integer) TO vigie_app;
 
+-- Métriques SLA d'ACQUITTEMENT des incidents, agrégées sur tout le parc.
+-- SECURITY DEFINER : comptes uniquement (open/overdue/due_soon), jamais de ligne
+-- tenant. Un incident « en attente » = ouvert (open/triage) ET non acquitté.
+CREATE OR REPLACE FUNCTION parc_incident_sla_metrics(threshold_seconds integer)
+  RETURNS TABLE (open bigint, overdue bigint, due_soon bigint)
+  LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  WITH o AS (
+    SELECT ack_due FROM incident
+     WHERE status IN ('open', 'triage') AND acknowledged_at IS NULL
+  )
+  SELECT
+    (SELECT count(*) FROM o),
+    (SELECT count(*) FROM o WHERE ack_due IS NOT NULL AND ack_due < now()),
+    (SELECT count(*) FROM o WHERE ack_due IS NOT NULL AND ack_due >= now()
+       AND ack_due <= now() + make_interval(secs => threshold_seconds));
+$$;
+-- Exposée au seul rôle applicatif (ne divulgue que des comptes agrégés).
+REVOKE EXECUTE ON FUNCTION parc_incident_sla_metrics(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION parc_incident_sla_metrics(integer) TO vigie_app;
+
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
 -- report_issuance : append-only également (trace probante d'émission).

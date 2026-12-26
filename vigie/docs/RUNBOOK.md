@@ -480,6 +480,13 @@ Au **portail**, la page *Incidents* affiche le résumé SLA en bandeau (rouge si
 dépassements) et un bouton « Acquitter » par incident ouvert (rôle responder) ;
 le résultat (ok / 403 / 404) est reflété en bandeau.
 
+**Supervision du parc.** `/metrics` expose trois compteurs agrégés inter-tenant
+(`vigie_incidents_open`, `vigie_incidents_ack_overdue`, `vigie_incidents_ack_due_soon`),
+calculés par `parc_incident_sla_metrics()` (SECURITY DEFINER : comptes uniquement,
+jamais de ligne tenant — garanti par le contrôle RLS 12). L'alerte
+`VigieIncidentNonAcquitte` (groupe `vigie-incidents`, `expr: vigie_incidents_ack_overdue > 0`,
+`for: 10m`) prévient dès qu'un incident dépasse son délai d'acquittement.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

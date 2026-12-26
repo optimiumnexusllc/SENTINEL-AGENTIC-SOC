@@ -1,7 +1,7 @@
 // Rendu des métriques au format d'exposition Prometheus (texte), en fonction
 // PURE. N'expose que des COMPTES agrégés du parc — aucune donnée tenant. Une
 // alerte se déclenche typiquement si vigie_parc_reports_unarchived > 0.
-import type { ParcMetrics, CtiMetrics, SlaParcMetrics } from '../db/db.service';
+import type { ParcMetrics, CtiMetrics, SlaParcMetrics, IncidentSlaParcMetrics } from '../db/db.service';
 
 const MS_PER_SECOND = 1000;
 
@@ -64,11 +64,24 @@ function slaMetricsOf(sla: SlaParcMetrics): Metric[] {
   ];
 }
 
+function incidentSlaMetricsOf(isla: IncidentSlaParcMetrics): Metric[] {
+  return [
+    { name: 'vigie_incidents_open', help: 'Incidents en attente de prise en charge (tout le parc)', value: isla.open },
+    {
+      name: 'vigie_incidents_ack_overdue',
+      help: 'Incidents dont le délai d\'acquittement est dépassé (signal d\'alerte)',
+      value: isla.overdue,
+    },
+    { name: 'vigie_incidents_ack_due_soon', help: 'Incidents dont l\'échéance d\'acquittement est proche', value: isla.dueSoon },
+  ];
+}
+
 export function renderParcMetrics(
   m: ParcMetrics,
   lastAnchorAt: Date | null = null,
   cti: CtiMetrics | null = null,
   sla: SlaParcMetrics | null = null,
+  incidentSla: IncidentSlaParcMetrics | null = null,
 ): string {
   const blocks = metricsOf(m).map(renderMetric);
   const lastBlock = timestampBlock(
@@ -81,8 +94,9 @@ export function renderParcMetrics(
     'Horodatage Unix du dernier ancrage réussi de la tête (0 si aucun)',
     lastAnchorAt,
   );
-  // CTI et SLA optionnels pour la rétro-compatibilité : omis si non fournis.
+  // CTI, SLA et SLA incident optionnels (rétro-compatibilité) : omis si non fournis.
   const ctiBlocks = cti === null ? [] : ctiMetricsOf(cti).map(renderMetric);
   const slaBlocks = sla === null ? [] : slaMetricsOf(sla).map(renderMetric);
-  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks].join('\n')}\n`;
+  const incidentBlocks = incidentSla === null ? [] : incidentSlaMetricsOf(incidentSla).map(renderMetric);
+  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks, ...incidentBlocks].join('\n')}\n`;
 }

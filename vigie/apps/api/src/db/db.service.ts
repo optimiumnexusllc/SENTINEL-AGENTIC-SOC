@@ -96,6 +96,12 @@ export interface SlaParcMetrics {
   dueSoon: number; // échéance dans la fenêtre (proche)
 }
 
+export interface IncidentSlaParcMetrics {
+  open: number; // incidents en attente de prise en charge (tout le parc)
+  overdue: number; // délai d'acquittement dépassé — signal d'alerte
+  dueSoon: number; // échéance d'acquittement proche
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -179,6 +185,19 @@ export class DbService implements OnModuleDestroy {
   async parcSlaMetrics(thresholdSeconds: number): Promise<SlaParcMetrics> {
     const r = await this.writePool.query<{ open: string; overdue: string; due_soon: string }>(
       'SELECT open, overdue, due_soon FROM parc_sla_metrics($1)',
+      [thresholdSeconds],
+    );
+    const row = r.rows[0];
+    return { open: Number(row.open), overdue: Number(row.overdue), dueSoon: Number(row.due_soon) };
+  }
+
+  /**
+   * Métriques SLA d'acquittement des incidents AGRÉGÉES de tout le parc (via la
+   * fonction SECURITY DEFINER parc_incident_sla_metrics : comptes uniquement).
+   */
+  async parcIncidentSlaMetrics(thresholdSeconds: number): Promise<IncidentSlaParcMetrics> {
+    const r = await this.writePool.query<{ open: string; overdue: string; due_soon: string }>(
+      'SELECT open, overdue, due_soon FROM parc_incident_sla_metrics($1)',
       [thresholdSeconds],
     );
     const row = r.rows[0];

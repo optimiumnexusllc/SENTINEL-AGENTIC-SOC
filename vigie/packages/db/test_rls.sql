@@ -225,6 +225,28 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- 12) Métriques SLA d'acquittement des incidents (SECURITY DEFINER) : même
+-- garantie — agrégat inter-tenant en comptes, jamais de ligne. Deux incidents
+-- non acquittés (un par tenant, l'un en dépassement d'acquittement).
+INSERT INTO incident(tenant_id, ref, severity, status, ack_due)
+  VALUES ('11111111-1111-1111-1111-111111111111', 'INC-A', 'S1', 'open', now() - interval '1 hour');
+INSERT INTO incident(tenant_id, ref, severity, status, ack_due)
+  VALUES ('22222222-2222-2222-2222-222222222222', 'INC-B', 'S3', 'open', now() + interval '2 hours');
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE m record;
+BEGIN
+  SELECT * INTO m FROM parc_incident_sla_metrics(900); -- fenêtre 15 min
+  IF m.open < 2 THEN
+    RAISE EXCEPTION 'FAIL incident SLA parc: open=% attendu >=2 (agrégat inter-tenant invisible)', m.open;
+  END IF;
+  IF m.overdue < 1 THEN
+    RAISE EXCEPTION 'FAIL incident SLA parc: overdue=% attendu >=1 (acquittement A en retard non vu)', m.overdue;
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (11 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (12 contrôles passés)'
 \echo '================================'

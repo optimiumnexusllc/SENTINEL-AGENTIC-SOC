@@ -26,7 +26,7 @@ l'objet de la supervision (section 3).
 | Sceau | HMAC-SHA256 de la tête + `key_id` (empreinte `sha256(clé)[0:16]`) versionnant la clé | `apps/api/src/compliance/seal.ts` |
 | Horodatage | jeton RFC 3161 (TSA), encodeur DER maison | `apps/api/src/compliance/tsa.ts` |
 | Archive WORM | PUT S3 SigV4 (client maison), objet immuable | `apps/api/src/compliance/archive.ts` |
-| Isolation | RLS fail-closed par tenant ; tables globales (export_log, anchor_log) hors RLS mais append-only | `packages/db/test_rls.sql` (**11 contrôles**) |
+| Isolation | RLS fail-closed par tenant ; tables globales (export_log, anchor_log) hors RLS mais append-only | `packages/db/test_rls.sql` (**12 contrôles**) |
 
 ![Tête de chaîne scellée + horodatée](screenshots/head.png)
 
@@ -103,8 +103,8 @@ d'audit*).
 
 ## 6. Garanties de test
 
-- Isolation RLS : **11 contrôles** (`packages/db/test_rls.sql`).
-- API : **275** tests (dont e2e du bundle, de l'ancrage, de l'historique, de la posture).
+- Isolation RLS : **12 contrôles** (`packages/db/test_rls.sql`).
+- API : **278** tests (dont e2e du bundle, de l'ancrage, de l'historique, de la posture).
 - Portail : **143** tests (panneau d'intégrité, export, ancrage, posture, SLA, acceptation, registre, audit, incidents).
 - Scripts auditeur : testés (`scripts/test-anchor-coverage.sh`), prouvés
   conformes→0 / falsifiés→1.

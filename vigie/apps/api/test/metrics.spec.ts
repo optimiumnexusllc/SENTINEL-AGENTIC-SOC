@@ -12,6 +12,9 @@ const CTI_STALE = 3;
 const SLA_OPEN = 32;
 const SLA_OVERDUE = 3;
 const SLA_DUE_SOON = 5;
+const INC_OPEN = 7;
+const INC_OVERDUE = 2;
+const INC_DUE_SOON = 1;
 const MS_PER_SECOND = 1000;
 const LAST_ISO = '2026-12-23T10:00:00.000Z';
 
@@ -84,5 +87,22 @@ describe('Rendu Prometheus de la posture d’archivage', () => {
   it('omet les compteurs SLA quand ils ne sont pas fournis (rétro-compatible)', () => {
     const out = renderParcMetrics(SAMPLE);
     expect(out).not.toContain('vigie_vulnerabilities_overdue');
+  });
+
+  it('expose les compteurs SLA d’acquittement des incidents quand ils sont fournis', () => {
+    const out = renderParcMetrics(SAMPLE, null, null, null, {
+      open: INC_OPEN,
+      overdue: INC_OVERDUE,
+      dueSoon: INC_DUE_SOON,
+    });
+    expect(out).toContain('# TYPE vigie_incidents_ack_overdue gauge');
+    expect(out).toContain(`vigie_incidents_open ${INC_OPEN}`);
+    expect(out).toContain(`vigie_incidents_ack_overdue ${INC_OVERDUE}`);
+    expect(out).toContain(`vigie_incidents_ack_due_soon ${INC_DUE_SOON}`);
+  });
+
+  it('omet les compteurs SLA incident quand ils ne sont pas fournis (rétro-compatible)', () => {
+    const out = renderParcMetrics(SAMPLE);
+    expect(out).not.toContain('vigie_incidents_ack_overdue');
   });
 });

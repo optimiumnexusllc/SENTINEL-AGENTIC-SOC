@@ -135,3 +135,20 @@ spec:
               {{ $value }} vulnérabilité(s) ouverte(s) ont dépassé leur échéance de
               remédiation. Prioriser le traitement ; le détail par tenant et par
               bande est lisible via /v1/vulnerabilities/sla (authentifié par tenant).
+    - name: vigie-incidents
+      rules:
+        - alert: VigieIncidentNonAcquitte
+          # Des incidents ouverts ont depasse leur delai de prise en charge
+          # (acquittement) sur l'ensemble du parc. Coeur de la promesse SOC manage :
+          # expose par /metrics (compte agrege inter-tenant, aucune donnee tenant).
+          expr: vigie_incidents_ack_overdue > 0
+          for: 10m
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "Des incidents ne sont pas acquittés dans les délais"
+            description: >
+              {{ $value }} incident(s) ouvert(s) ont dépassé leur délai de prise en
+              charge. Les acquitter au plus vite ; le détail par tenant et par
+              gravité est lisible via /v1/incidents/sla (authentifié par tenant).
