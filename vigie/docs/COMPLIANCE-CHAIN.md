@@ -105,7 +105,7 @@ d'audit*).
 
 - Isolation RLS : **11 contrôles** (`packages/db/test_rls.sql`).
 - API : **248** tests (dont e2e du bundle, de l'ancrage, de l'historique, de la posture).
-- Portail : **125** tests (panneau d'intégrité, export, ancrage, posture, SLA, acceptation).
+- Portail : **130** tests (panneau d'intégrité, export, ancrage, posture, SLA, acceptation, registre).
 - Scripts auditeur : testés (`scripts/test-anchor-coverage.sh`), prouvés
   conformes→0 / falsifiés→1.
 - Déploiement : overlays prod + actif/actif + actif/passif validés `kubeconform` ;

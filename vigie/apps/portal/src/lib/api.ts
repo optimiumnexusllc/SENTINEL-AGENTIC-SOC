@@ -24,6 +24,7 @@ import type {
   UsageStatement,
   Vulnerability,
   SlaSummary,
+  AcceptedEntry,
 } from './types';
 
 // Client de l'API Vigie (appels côté SERVEUR uniquement). Le tenant n'apparaît
@@ -97,6 +98,12 @@ export async function acceptVulnerability(
   });
   if (isOk(res.status)) return { ok: true };
   return { ok: false, reason: reasonForStatus(res.status) };
+}
+
+export async function getAcceptedRegister(token: string): Promise<AcceptedEntry[]> {
+  const res = await fetch(`${apiBase()}/v1/vulnerabilities/accepted`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API registre des acceptations a répondu ${res.status}`);
+  return (await res.json()) as AcceptedEntry[];
 }
 
 export async function getSlaSummary(token: string): Promise<SlaSummary> {

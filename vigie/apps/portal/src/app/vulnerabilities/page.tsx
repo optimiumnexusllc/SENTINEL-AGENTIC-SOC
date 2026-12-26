@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 import { auth } from '@/auth';
-import { listVulnerabilities, getSlaSummary } from '@/lib/api';
-import type { SlaSummary } from '@/lib/types';
+import { listVulnerabilities, getSlaSummary, getAcceptedRegister } from '@/lib/api';
+import type { SlaSummary, AcceptedEntry } from '@/lib/types';
 import { VulnerabilitiesTable } from '@/components/VulnerabilitiesTable';
+import { AcceptedRegisterTable } from '@/components/AcceptedRegisterTable';
 import { recomputeAction } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -58,7 +59,15 @@ export default async function VulnerabilitiesPage({
       return null;
     }
   };
-  const [items, sla] = await Promise.all([listVulnerabilities(token), safeSla()]);
+  // Registre des acceptations : indicatif, ne doit pas casser la page s'il échoue.
+  const safeAccepted = async (): Promise<AcceptedEntry[] | null> => {
+    try {
+      return await getAcceptedRegister(token);
+    } catch {
+      return null;
+    }
+  };
+  const [items, sla, accepted] = await Promise.all([listVulnerabilities(token), safeSla(), safeAccepted()]);
   const slaWarning =
     sla !== null && sla.overdue > 0
       ? `${sla.overdue} vulnérabilité(s) en dépassement de SLA (dont ${sla.by_band.P1?.overdue ?? 0} en P1).`
@@ -89,6 +98,12 @@ export default async function VulnerabilitiesPage({
         </form>
       )}
       <VulnerabilitiesTable items={items} canAccept={canRecompute} />
+      {accepted !== null && accepted.length > 0 && (
+        <section aria-labelledby="accepted-title" className="stack">
+          <h2 id="accepted-title">Acceptations de risque</h2>
+          <AcceptedRegisterTable items={accepted} />
+        </section>
+      )}
     </section>
   );
 }

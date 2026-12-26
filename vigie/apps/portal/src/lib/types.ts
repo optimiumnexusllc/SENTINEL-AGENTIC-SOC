@@ -14,6 +14,19 @@ export interface SlaSummary {
   by_band: Record<string, SlaBandCount>;
 }
 
+export type AcceptanceStatus = 'active' | 'expiring_soon' | 'expired';
+
+export interface AcceptedEntry {
+  id: string;
+  cve: string | null;
+  component: string | null;
+  accepted_reason: string | null;
+  accepted_by: string | null;
+  accepted_at: string | null;
+  accepted_until: string;
+  status: AcceptanceStatus;
+}
+
 export interface Vulnerability {
   id: string;
   cve: string | null;

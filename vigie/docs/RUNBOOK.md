@@ -395,6 +395,8 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 Statuts : `active`, `expiring_soon` (échéance < 72 h — renouveler ou corriger),
 `expired` (échéance passée, la vuln a ré-entré le SLA). Trié par échéance croissante.
+Au **portail**, ce registre s'affiche en bas de la page *Vulnérabilités* (section
+« Acceptations de risque »), statut porté par le texte (WCAG), chargement résilient.
 
 **Supervision du parc.** `/metrics` expose trois compteurs agrégés inter-tenant
 (`vigie_vulnerabilities_open`, `vigie_vulnerabilities_overdue`,

@@ -1123,6 +1123,15 @@ contrôle déterministe.
 > et vérifié, registre liste la vuln + statut, isolation tenant) → API **248** ;
 > RLS **11/11**. RUNBOOK §16. Capture `accept-register.png`.
 
+> ✅ **Registre des acceptations au portail** : la vue API du registre est désormais
+> rendue au portail (section « Acceptations de risque » sous la table des
+> vulnérabilités). Getter `getAcceptedRegister`, composant `AcceptedRegisterTable`
+> (table sémantique ; statut porté par le **texte** — WCAG — pas la couleur seule).
+> Chargement **résilient** (try/catch → la page reste utilisable si l'appel échoue).
+> Tests : `accepted-register-api.test` **2** (lecture, erreur non silencieuse) +
+> `AcceptedRegisterTable` **3** (table, statut textuel, registre vide) → portail **130**.
+> Capture `accept-register-portal.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
