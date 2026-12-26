@@ -1210,8 +1210,20 @@ contrôle déterministe.
 > et émet un constat dès qu'un incident dépasse son délai d'acquittement ; le service
 > lit `parcIncidentSlaMetrics`. Contrat OpenAPI à jour (fronts.incidents). Tests :
 > `platform-health.spec` **+1** (incident en défaut) + cas « quatre fronts » + e2e
-> (front incidents présent) → API **279** ; RLS **12/12**. Capture `platform-health.png`
+> (front incidents présent) → API **284** ; RLS **12/12**. Capture `platform-health.png`
 > régénérée (4 fronts). La vue ops couvre maintenant toute la promesse SOC managé.
+
+> ✅ **Posture tenant sur le tableau de bord** : le capstone `platform/health` est
+> *orienté opérateur* (tous tenants) ; cette brique ajoute un verdict **par tenant**
+> à `GET /dashboard/summary` (jusqu'ici sans posture et absent de l'OpenAPI).
+> `buildTenantPosture(slaOverdue, incidentsOverdue)` rend `ok`/`degraded` + les deux
+> compteurs + constats ; le service calcule les dépassements via `summarizeSla` /
+> `summarizeIncidentSla` sur les lignes du tenant (ancrage et CTI restent globaux,
+> donc hors vue tenant). OpenAPI : chemin `/dashboard/summary` ajouté avec le bloc
+> `posture`. Portail : type `TenantPosture`, bandeau `role=status` (libellé + liste,
+> jamais la couleur seule) sur l'accueil. Tests : `tenant-posture.spec` **+4** + e2e
+> posture (verdict ok puis dégradé après antidatage) → API **284** ; portail **143** ;
+> RLS **12/12**. Capture `tenant-posture.png`. RUNBOOK §20.
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,

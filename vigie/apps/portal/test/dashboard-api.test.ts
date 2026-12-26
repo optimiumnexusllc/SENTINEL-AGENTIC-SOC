@@ -8,7 +8,7 @@ describe('client API tableau de bord', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('récupère le résumé avec le jeton', async () => {
-    const body = { incidents: { total: 1, by_severity: { S1: 1 } }, vulnerabilities: { total: 0, by_band: {} }, playbooks: { runs: 1, pending_approvals: 1 } };
+    const body = { incidents: { total: 1, by_severity: { S1: 1 } }, vulnerabilities: { total: 0, by_band: {} }, playbooks: { runs: 1, pending_approvals: 1 }, posture: { verdict: 'ok', sla_overdue: 0, incidents_overdue: 0, findings: [] } };
     const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => body });
     vi.stubGlobal('fetch', fetchMock);
     const s = await getDashboardSummary('jeton');

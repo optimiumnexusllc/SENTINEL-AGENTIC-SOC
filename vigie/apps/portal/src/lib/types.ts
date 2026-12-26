@@ -284,10 +284,18 @@ export interface UsageStatement {
   note?: string;
 }
 
+export interface TenantPosture {
+  verdict: 'ok' | 'degraded';
+  sla_overdue: number;
+  incidents_overdue: number;
+  findings: string[];
+}
+
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
   vulnerabilities: { total: number; by_band: Record<string, number> };
   playbooks: { runs: number; pending_approvals: number };
+  posture: TenantPosture;
 }
 
 export type ActionDecision = 'auto' | 'needs_approval' | 'blocked';

@@ -490,5 +490,31 @@ jamais de ligne tenant — garanti par le contrôle RLS 12). L'alerte
 
 ---
 
+## 20. Posture du tenant (tableau de bord)
+
+Là où `/platform/health/posture` (§18) donne la vue **opérateur** (tous tenants),
+`GET /dashboard/summary` porte désormais un verdict **par tenant**, dérivé des
+mêmes règles SLA mais restreint aux lignes du tenant appelant.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$VIGIE_API/v1/dashboard/summary" | jq '.posture'
+# { "verdict": "ok|degraded", "sla_overdue": N, "incidents_overdue": M, "findings": [...] }
+```
+
+`verdict` vaut `degraded` dès qu'au moins une vulnérabilité est hors délai SLA de
+remédiation (§16) **ou** un incident hors délai d'acquittement (§19) ; sinon `ok`.
+Les compteurs sont calculés côté serveur par `summarizeSla` / `summarizeIncidentSla`
+sur les lignes du tenant — l'ancrage et le renseignement CTI sont **globaux**, donc
+absents de cette vue tenant (ils restent dans la posture plateforme). Hors tenant :
+rien n'est visible (isolation RLS, §2).
+
+Au **portail**, l'accueil affiche un bandeau `role=status` : « Posture : à traiter »
+(ambre) avec la liste des constats quand `degraded`, « Posture : dans les clous »
+(vert) sinon — le sens passe par le libellé et la liste, jamais par la couleur seule
+(WCAG 2.1 AA).
+
+---
+
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
 `docs/validate_runbook.py` en intégration continue.*

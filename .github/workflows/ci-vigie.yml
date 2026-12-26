@@ -190,7 +190,11 @@ jobs:
           isla = d['paths']['/incidents/sla']['get']['responses']['200']['content']['application/json']['schema']['properties']
           assert {'open', 'overdue', 'acknowledged', 'by_severity'} <= set(isla), set(isla)
           assert '/incidents/{id}/ack' in d['paths'], 'route ack incident absente'
-          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA OK — contrat complet')
+          dash = d['paths']['/dashboard/summary']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          post = dash['posture']['properties']
+          assert post['verdict']['enum'] == ['ok', 'degraded'], post['verdict']
+          assert {'sla_overdue', 'incidents_overdue', 'findings'} <= set(post), set(post)
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

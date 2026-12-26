@@ -1,11 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
+import { summarizeSla, type SlaRow } from '../vulnerabilities/sla';
+import { summarizeIncidentSla, type IncidentSlaRow } from '../incidents/incident-sla';
+import { buildTenantPosture, type TenantPosture } from './tenant-posture';
 
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
   vulnerabilities: { total: number; by_band: Record<string, number> };
   playbooks: { runs: number; pending_approvals: number };
+  posture: TenantPosture;
+}
+
+interface SlaDueRow {
+  sla_due: Date | null;
+  state: string;
+  band: string | null;
+  accepted_until: Date | null;
+}
+
+interface IncidentAckRow {
+  ack_due: Date | null;
+  acknowledged_at: Date | null;
+  status: string;
+  severity: string | null;
 }
 
 interface CountRow {
@@ -30,6 +48,7 @@ export class DashboardService {
   constructor(private readonly db: DbService) {}
 
   summary(tenant: string): Promise<DashboardSummary> {
+    const nowMs = Date.now();
     return this.db.withTenantRead(tenant, async (c: PoolClient) => {
       const incBy = await c.query<CountRow>('SELECT severity AS key, count(*)::int AS n FROM incident GROUP BY severity');
       const vulnBy = await c.query<CountRow>('SELECT band AS key, count(*)::int AS n FROM vulnerability GROUP BY band');
@@ -37,6 +56,31 @@ export class DashboardService {
       const pending = await c.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM playbook_action WHERE decision = 'needs_approval' AND state = 'proposed'`,
       );
+      // Posture tenant : dépassements de SLA de remédiation et d'acquittement,
+      // calculés par les mêmes agrégateurs purs que les endpoints /sla dédiés.
+      const vulnRows = (
+        await c.query<SlaDueRow>('SELECT sla_due, state, band, accepted_until FROM vulnerability')
+      ).rows;
+      const incRows = (
+        await c.query<IncidentAckRow>('SELECT ack_due, acknowledged_at, status, severity FROM incident')
+      ).rows;
+      const slaRows: SlaRow[] = vulnRows.map((r) => ({
+        sla_due: r.sla_due === null ? null : r.sla_due.toISOString(),
+        state: r.state,
+        band: r.band,
+        accepted_until: r.accepted_until === null ? null : r.accepted_until.toISOString(),
+      }));
+      const incSlaRows: IncidentSlaRow[] = incRows.map((r) => ({
+        ack_due: r.ack_due === null ? null : r.ack_due.toISOString(),
+        acknowledged_at: r.acknowledged_at === null ? null : r.acknowledged_at.toISOString(),
+        status: r.status,
+        severity: r.severity,
+      }));
+      const posture = buildTenantPosture(
+        summarizeSla(slaRows, nowMs).overdue,
+        summarizeIncidentSla(incSlaRows, nowMs).overdue,
+      );
+
       const incSeverity = tally(incBy.rows, SEVERITIES);
       const vulnBand = tally(vulnBy.rows, BANDS);
       return {
@@ -49,6 +93,7 @@ export class DashboardService {
           by_band: vulnBand,
         },
         playbooks: { runs: runs.rows[0].n, pending_approvals: pending.rows[0].n },
+        posture,
       };
     });
   }

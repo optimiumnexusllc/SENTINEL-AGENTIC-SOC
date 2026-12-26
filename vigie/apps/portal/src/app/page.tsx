@@ -20,9 +20,15 @@ export default async function HomePage(): Promise<ReactElement> {
     );
   }
   const summary = await getDashboardSummary(token);
+  const posture = summary.posture;
+  const degraded = posture.verdict === 'degraded';
   return (
     <section>
       <h1>Tableau de bord</h1>
+      <p role="status" className={degraded ? 'banner banner-warn' : 'banner banner-ok'}>
+        Posture : {degraded ? 'à traiter' : 'dans les clous'}
+        {degraded && ` — ${posture.findings.join(' · ')}`}
+      </p>
       <KpiTiles summary={summary} />
     </section>
   );

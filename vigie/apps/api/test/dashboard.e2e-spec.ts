@@ -10,6 +10,7 @@ const TENANT_A = 'd1d1d1d1-dddd-4ddd-8ddd-dddddddddddd';
 const TENANT_B = 'd2d2d2d2-dddd-4ddd-8ddd-dddddddddddd';
 const LEVEL_S1 = 12;
 const LEVEL_VULN = 10;
+const BOTH_FRONTS = 2;
 const CVSS = 9.1;
 
 describe('Tableau de bord — agrégats tenant-scopés', () => {
@@ -59,6 +60,33 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(res.body.playbooks.runs).toBeGreaterThanOrEqual(1);
     // L'incident rançongiciel crée une action à approuver (isolate_host).
     expect(res.body.playbooks.pending_approvals).toBeGreaterThanOrEqual(1);
+    // Posture présente : données fraîches -> aucun dépassement -> verdict ok.
+    expect(res.body.posture.verdict).toBe('ok');
+    expect(res.body.posture.sla_overdue).toBe(0);
+    expect(res.body.posture.incidents_overdue).toBe(0);
+  });
+
+  it('posture dégradée quand un SLA de remédiation ou d’acquittement est dépassé', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    // Antidate le SLA d'une vuln et l'échéance d'acquittement d'un incident de A.
+    await admin.query(`UPDATE vulnerability SET state='open', sla_due = now() - interval '2 days' WHERE tenant_id = $1`, [TENANT_A]);
+    await admin.query(`UPDATE incident SET status='open', acknowledged_at = NULL, ack_due = now() - interval '1 hour' WHERE tenant_id = $1`, [TENANT_A]);
+    await admin.end();
+
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/summary')
+      .set('Authorization', `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['analyst'] })}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.posture.verdict).toBe('degraded');
+    expect(res.body.posture.sla_overdue).toBeGreaterThanOrEqual(1);
+    expect(res.body.posture.incidents_overdue).toBeGreaterThanOrEqual(1);
+    expect(res.body.posture.findings.length).toBeGreaterThanOrEqual(BOTH_FRONTS);
   });
 
   it('isole les agrégats : le tenant B ne voit rien', async () => {

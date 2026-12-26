@@ -179,6 +179,45 @@ paths:
       responses:
         '200': { description: OK }
         '401': { $ref: '#/components/responses/Problem' }
+  /dashboard/summary:
+    get:
+      summary: Synthèse du tableau de bord du tenant (lecture seule)
+      description: >
+        Compteurs d'incidents (par gravité), de vulnérabilités (par bande) et de
+        playbooks, PLUS une posture opérationnelle : un verdict (ok/degraded) à
+        partir des dépassements de SLA de remédiation et d'acquittement du tenant.
+        Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Synthèse
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incidents:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      by_severity: { type: object, additionalProperties: { type: integer } }
+                  vulnerabilities:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      by_band: { type: object, additionalProperties: { type: integer } }
+                  playbooks:
+                    type: object
+                    properties:
+                      runs: { type: integer }
+                      pending_approvals: { type: integer }
+                  posture:
+                    type: object
+                    properties:
+                      verdict:           { type: string, enum: [ok, degraded] }
+                      sla_overdue:       { type: integer }
+                      incidents_overdue: { type: integer }
+                      findings:          { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
   /audit:
     get:
       summary: Piste d'audit du tenant (qui a fait quoi, quand ; rôle admin)

@@ -35,6 +35,7 @@ describe('KpiTiles', () => {
       incidents: { total: 0, by_severity: {} },
       vulnerabilities: { total: 0, by_band: {} },
       playbooks: { runs: 0, pending_approvals: 0 },
+      posture: { verdict: 'ok', sla_overdue: 0, incidents_overdue: 0, findings: [] },
     };
     render(<KpiTiles summary={empty} />);
     // Aucune tuile en alerte quand rien n'est en attente.
