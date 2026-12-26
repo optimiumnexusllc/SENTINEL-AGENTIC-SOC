@@ -455,6 +455,55 @@ paths:
       responses:
         '201': { description: Créé, content: { application/json: { schema: { $ref: '#/components/schemas/Incident' } } } }
         '422': { $ref: '#/components/responses/Problem' }
+  /incidents/sla:
+    get:
+      summary: Résumé SLA d'acquittement des incidents du tenant (lecture seule)
+      description: >
+        Incidents en attente de prise en charge, en dépassement du délai
+        d'acquittement, proches de l'échéance, et déjà acquittés — ventilés par
+        gravité S1..S4. Délai cible par gravité (S1 15 min, S2 1 h, S3 4 h, S4 24 h).
+        Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Résumé SLA d'acquittement
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at:           { type: string, format: date-time }
+                  open:         { type: integer, description: incidents en attente de prise en charge }
+                  overdue:      { type: integer, description: délai d'acquittement dépassé }
+                  due_soon:     { type: integer }
+                  acknowledged: { type: integer }
+                  by_severity:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        open:    { type: integer }
+                        overdue: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+  /incidents/{id}/ack:
+    post:
+      summary: Acquitter (prendre en charge) un incident (rôle responder)
+      description: >
+        Marque l'incident comme pris en charge (horodatage + approbateur tracés,
+        audité). Idempotent : le premier acquittement fait foi. Une vuln hors tenant
+        est invisible (404).
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200':
+          description: Acquitté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:           { type: string, format: uuid }
+                  acknowledged: { type: boolean }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /incidents/{id}/notification:
     get:
       summary: Dossier de notification réglementaire (CRA/NIS2/DORA/RGPD)

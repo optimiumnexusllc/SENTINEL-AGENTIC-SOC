@@ -1167,6 +1167,18 @@ contrôle déterministe.
 > jointe, 403) → API **264** ; `audit-csv-api.test` **2** → portail **138**.
 > RLS **11/11**. RUNBOOK §18. Capture `audit-csv.png`.
 
+> ✅ **SLA de prise en charge des incidents (`/incidents/sla`, `/incidents/{id}/ack`)** :
+> la colonne `ack_due` (§10) existait mais n'était **ni posée ni mesurée**. Câblée de
+> bout en bout : à la création, `ack_due = aware_at + délai/gravité` (module pur
+> `incident-sla.ts` : S1 15 min, S2 1 h, S3 4 h, S4 24 h) ; un responder **acquitte**
+> l'incident (`POST /incidents/{id}/ack`, **idempotent** — le 1er fait foi —, tracé
+> et **audité** `incident_ack` dans la même transaction, 404 hors tenant) ; un résumé
+> `GET /incidents/sla` compte attente / dépassements / proches / acquittés, ventilés
+> par gravité, avec un statut pur `ackStatus`. Contrat OpenAPI à jour. Tests :
+> `incident-sla.spec` **7** (délais, statuts, bornes, états clos, ventilation) + e2e
+> (S1 frais en attente, acquittement audité, 403 non-responder, 404 cross-tenant)
+> → API **275** ; RLS **11/11**. RUNBOOK §19. Capture `incident-sla.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

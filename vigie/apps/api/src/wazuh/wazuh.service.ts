@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
 import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../content/priority';
+import { ackMinutesFor } from '../incidents/incident-sla';
 import { SoarService } from '../soar/soar.service';
 import { normalize, type WazuhAlert } from './wazuh.adapter';
 
@@ -140,10 +141,11 @@ export class WazuhService {
         return { kind: 'vulnerability', id: r.rows[0].id, band };
       }
 
+      // ack_due = aware_at + délai d'acquittement selon la gravité (SLA §10).
       const r = await c.query<{ id: string }>(
-        `INSERT INTO incident (tenant_id, ref, severity, aware_at, personal_data)
-         VALUES ($1, $2, $3, now(), $4) RETURNING id`,
-        [agent.tenant, finding.ref, finding.severity, finding.personalData],
+        `INSERT INTO incident (tenant_id, ref, severity, aware_at, ack_due, personal_data)
+         VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4), $5) RETURNING id`,
+        [agent.tenant, finding.ref, finding.severity, ackMinutesFor(finding.severity), finding.personalData],
       );
       await this.soar.persistOnClient(c, agent.tenant, {
         kind: 'incident',

@@ -2,6 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { RegTimerClient } from '../regtimer/regtimer.client';
 import type { IncidentFacts, RegAssessment, RegRegime, RegStepStatus } from '../regtimer/regtimer.types';
+import { summarizeIncidentSla, type IncidentSlaSummary } from './incident-sla';
+
+interface IncidentSlaDbRow {
+  ack_due: Date | null;
+  acknowledged_at: Date | null;
+  status: string;
+  severity: string | null;
+}
 
 export interface IncidentRow {
   id: string;
@@ -88,6 +96,51 @@ export class IncidentsService {
         )
       ).rows,
     );
+  }
+
+  /**
+   * ACQUITTEMENT d'un incident (prise en charge). Idempotent : le premier
+   * acquittement fait foi (COALESCE), les suivants n'écrasent pas l'horodatage
+   * SLA. Audité dans la MÊME transaction. RLS -> hors tenant = introuvable.
+   * Renvoie false si l'incident est introuvable (le contrôleur traduit en 404).
+   */
+  acknowledge(tenant: string, id: string, actor: string): Promise<boolean> {
+    return this.db.withTenant(tenant, async (c) => {
+      const r = await c.query<{ ref: string }>(
+        `UPDATE incident
+            SET acknowledged_at = COALESCE(acknowledged_at, now()),
+                acknowledged_by = COALESCE(acknowledged_by, $2)
+          WHERE id = $1
+        RETURNING ref`,
+        [id, actor],
+      );
+      if (r.rowCount === 0) return false;
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail)
+         VALUES ($1, $2, 'incident_ack', 'incident', $3::jsonb)`,
+        [tenant, actor, JSON.stringify({ id, ref: r.rows[0].ref })],
+      );
+      return true;
+    });
+  }
+
+  /** Résumé SLA d'acquittement des incidents du tenant (lecture seule, RLS). */
+  slaSummary(tenant: string): Promise<IncidentSlaSummary> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c) => {
+      const rows = (
+        await c.query<IncidentSlaDbRow>('SELECT ack_due, acknowledged_at, status, severity FROM incident')
+      ).rows;
+      return summarizeIncidentSla(
+        rows.map((r) => ({
+          ack_due: r.ack_due === null ? null : r.ack_due.toISOString(),
+          acknowledged_at: r.acknowledged_at === null ? null : r.acknowledged_at.toISOString(),
+          status: r.status,
+          severity: r.severity,
+        })),
+        nowMs,
+      );
+    });
   }
 
   async notification(tenant: string, id: string): Promise<NotificationDossier | null> {

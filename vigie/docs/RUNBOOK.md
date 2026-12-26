@@ -452,6 +452,30 @@ sérialise la piste en CSV **RFC 4180** (colonnes `at,actor,action,target,detail
 Au portail, le lien « Exporter en CSV » de la page *Administration* télécharge le
 fichier via le BFF (le jeton de session n'est jamais exposé au navigateur).
 
+## 19. SLA de prise en charge des incidents
+
+Chaque incident reçoit, dès sa création, une échéance d'acquittement `ack_due`
+= `aware_at` + un délai selon la gravité (**S1 15 min, S2 1 h, S3 4 h, S4 24 h**).
+
+Acquitter (prendre en charge) un incident :
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  "$VIGIE_API/v1/incidents/$ID/ack"   # rôle responder
+```
+
+L'acquittement est **idempotent** (le premier fait foi), trace l'analyste et est
+**audité** (`incident_ack`). Une vuln hors tenant est invisible (404). Le résumé :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$VIGIE_API/v1/incidents/sla" | jq '{open, overdue, due_soon, acknowledged, by_severity}'
+```
+
+`open` = incidents en attente de prise en charge (ni acquittés, ni contenus/clos) ;
+`overdue` = délai d'acquittement dépassé ; ventilés par gravité. Pour sortir un
+incident de l'attente : l'acquitter, ou faire progresser son statut (contained…).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

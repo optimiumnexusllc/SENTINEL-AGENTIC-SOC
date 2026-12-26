@@ -116,7 +116,9 @@ CREATE TABLE incident (
   status        text NOT NULL DEFAULT 'open'
                 CHECK (status IN ('open','triage','contained','eradicated','closed')),
   aware_at      timestamptz,
-  ack_due       timestamptz,                  -- SLA prise en charge (§10)
+  ack_due       timestamptz,                  -- SLA prise en charge (§10) = aware_at + délai/gravité
+  acknowledged_at timestamptz,                -- prise en charge effective (acquittement)
+  acknowledged_by text,                        -- identité (sub) de l'analyste
   personal_data boolean NOT NULL DEFAULT false,
   high_risk     boolean NOT NULL DEFAULT false, -- RGPD art. 34 (risque élevé, déclaré analyste)
   created_at    timestamptz NOT NULL DEFAULT now(),

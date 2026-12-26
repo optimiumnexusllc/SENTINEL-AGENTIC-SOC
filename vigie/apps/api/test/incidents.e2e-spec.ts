@@ -169,4 +169,52 @@ describe('Boucle de notification réglementaire (ingestion -> reg_timer -> dossi
     const ranks = res.body.pending.map((p: { state: string }) => order.indexOf(p.state));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
   });
+
+  it('résumé SLA d’acquittement : un incident S1 frais est en attente (open)', async () => {
+    await ingestAndGetId('inc-agent-a', TENANT_A);
+    const res = await request(app.getHttpServer())
+      .get('/v1/incidents/sla')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.open).toBeGreaterThanOrEqual(1);
+    // ack_due = aware_at + 15 min (S1) : au moins due_soon, pas encore acquitté.
+    expect(res.body.acknowledged).toBe(0);
+    expect(res.body.by_severity.S1.open).toBeGreaterThanOrEqual(1);
+  });
+
+  it('acquittement : sort l’incident de l’attente et l’audite', async () => {
+    const id = await ingestAndGetId('inc-agent-a', TENANT_A);
+    const ack = await request(app.getHttpServer())
+      .post(`/v1/incidents/${id}/ack`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(ack.status).toBe(HttpStatus.OK);
+    expect(ack.body.acknowledged).toBe(true);
+
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    const a = await admin.query(`SELECT detail FROM audit_log WHERE action='incident_ack' AND tenant_id=$1 AND detail->>'id'=$2`, [TENANT_A, id]);
+    await admin.end();
+    expect(a.rowCount).toBe(1);
+  });
+
+  it('acquittement : réservé au rôle responder (403 sinon)', async () => {
+    const id = await ingestAndGetId('inc-agent-a', TENANT_A);
+    const res = await request(app.getHttpServer())
+      .post(`/v1/incidents/${id}/ack`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('acquittement : incident d’un autre tenant invisible (404)', async () => {
+    const id = await ingestAndGetId('inc-agent-a', TENANT_A);
+    const res = await request(app.getHttpServer())
+      .post(`/v1/incidents/${id}/ack`)
+      .set('Authorization', `Bearer ${await token(TENANT_B, ['responder'])}`);
+    expect(res.status).toBe(HttpStatus.NOT_FOUND);
+  });
 });

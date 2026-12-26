@@ -187,7 +187,10 @@ jobs:
           aud = d['paths']['/audit']['get']['responses']['200']['content']['application/json']['schema']['items']['properties']
           assert {'at', 'actor', 'action', 'target', 'detail'} <= set(aud), set(aud)
           assert 'text/csv' in d['paths']['/audit/export.csv']['get']['responses']['200']['content'], 'export CSV audit absent'
-          print('CTI + SLA + santé + accept + registre + audit + CSV OK — contrat complet')
+          isla = d['paths']['/incidents/sla']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'open', 'overdue', 'acknowledged', 'by_severity'} <= set(isla), set(isla)
+          assert '/incidents/{id}/ack' in d['paths'], 'route ack incident absente'
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)
