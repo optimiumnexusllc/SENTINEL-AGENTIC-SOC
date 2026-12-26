@@ -23,29 +23,30 @@ def t(x, y, col, s, size=12, mono=False, weight="400"):
 fronts = [
     ("Ancrage probant", "fresh", "il y a 6 h", GREEN, "frais"),
     ("Renseignement CTI", "stale", "2 périmés", AMBER, "à rafraîchir"),
-    ("SLA de remédiation", "overdue", "3 dépassements", RED, "en défaut"),
+    ("SLA remédiation", "overdue", "3 dépassements", RED, "en défaut"),
+    ("SLA acquittement", "ack_overdue", "1 incident", RED, "en défaut"),
 ]
 
 cards = ""
 for i, (title, metric, val, col, etat) in enumerate(fronts):
-    x = 40 + i * 372
-    cards += panel(x, 200, 344, 150, col)
-    cards += t(x + 24, 232, INK, title, 14, False, "700")
-    cards += f'<circle cx="{x + 300}" cy="226" r="8" fill="{col}"/>'
-    cards += t(x + 24, 268, SUB, metric, 12, True)
-    cards += t(x + 24, 298, INK, val, 16, False, "700")
-    cards += t(x + 24, 330, col, etat, 13, False, "700")
+    x = 40 + i * 278
+    cards += panel(x, 200, 258, 150, col)
+    cards += t(x + 20, 232, INK, title, 14, False, "700")
+    cards += f'<circle cx="{x + 228}" cy="226" r="8" fill="{col}"/>'
+    cards += t(x + 20, 268, SUB, metric, 11, True)
+    cards += t(x + 20, 298, INK, val, 15, False, "700")
+    cards += t(x + 20, 330, col, etat, 13, False, "700")
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
-{t(40, 46, INK, "Santé opérationnelle de la plateforme — un verdict, trois fronts", 20, False, "700")}
+{t(40, 46, INK, "Santé opérationnelle de la plateforme — un verdict, quatre fronts", 20, False, "700")}
 {t(40, 72, CYAN, "GET /platform/health/posture (rôle plateforme) — le capstone de supervision pour l'exploitant", 13)}
 
 {panel(40, 96, 1100, 72, AMBER)}
 <circle cx="78" cy="132" r="16" fill="{AMBER}"/>
 <text x="78" y="138" fill="#06101d" font-size="18" font-weight="700" text-anchor="middle">!</text>
 {t(108, 126, INK, "verdict : DÉGRADÉE", 16, False, "700")}
-{t(108, 150, SUB, "2 signal(aux) CTI périmé(s) · 3 vulnérabilité(s) en dépassement de SLA", 12, False)}
+{t(108, 150, SUB, "2 signal CTI périmés · 3 vulnérabilités en dépassement · 1 incident non acquitté", 12, False)}
 
 {cards}
 

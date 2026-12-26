@@ -12,7 +12,9 @@ const STALE_TWO = 2;
 const OVERDUE_THREE = 3;
 const OVERDUE_FIVE = 5;
 const STALE_ONE = 1;
-const FRONTS_IN_FAULT = 3;
+const INC_OPEN = 6;
+const OVERDUE_FOUR = 4;
+const FRONTS_IN_FAULT = 4;
 
 function anchorIso(agoSeconds: number): string {
   return new Date(NOW_MS - agoSeconds * MS_PER_SECOND).toISOString();
@@ -23,17 +25,19 @@ function healthy(over: Partial<HealthInput> = {}): HealthInput {
     lastAnchorAt: anchorIso(FRESH_AGO),
     cti: { total: CTI_TOTAL, stale: 0 },
     sla: { open: SLA_OPEN, overdue: 0, dueSoon: SLA_DUE_SOON },
+    incidents: { open: INC_OPEN, overdue: 0, dueSoon: 0 },
     nowMs: NOW_MS,
     ...over,
   };
 }
 
 describe('buildPlatformHealth', () => {
-  it('verdict ok quand les trois fronts sont sains, sans constat', () => {
+  it('verdict ok quand les quatre fronts sont sains, sans constat', () => {
     const r = buildPlatformHealth(healthy());
     expect(r.verdict).toBe('ok');
     expect(r.findings).toHaveLength(0);
     expect(r.fronts.anchoring.fresh).toBe(true);
+    expect(r.fronts.incidents.open).toBe(INC_OPEN);
     expect(r.at).toBe(new Date(NOW_MS).toISOString());
   });
 
@@ -64,12 +68,20 @@ describe('buildPlatformHealth', () => {
     expect(r.fronts.sla.overdue).toBe(OVERDUE_THREE);
   });
 
-  it('cumule les constats des fronts simultanément en défaut', () => {
+  it('degraded quand un incident n’est pas acquitté dans les délais', () => {
+    const r = buildPlatformHealth(healthy({ incidents: { open: INC_OPEN, overdue: OVERDUE_THREE, dueSoon: 0 } }));
+    expect(r.verdict).toBe('degraded');
+    expect(r.findings.some((f) => f.includes('incident'))).toBe(true);
+    expect(r.fronts.incidents.overdue).toBe(OVERDUE_THREE);
+  });
+
+  it('cumule les constats des quatre fronts simultanément en défaut', () => {
     const r = buildPlatformHealth(
       healthy({
         lastAnchorAt: anchorIso(STALE_AGO),
         cti: { total: CTI_TOTAL, stale: STALE_ONE },
         sla: { open: SLA_OPEN, overdue: OVERDUE_FIVE, dueSoon: SLA_DUE_SOON },
+        incidents: { open: INC_OPEN, overdue: OVERDUE_FOUR, dueSoon: 0 },
       }),
     );
     expect(r.verdict).toBe('degraded');

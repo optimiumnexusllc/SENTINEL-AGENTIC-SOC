@@ -281,6 +281,7 @@ describe('Export du coffre (tar.gz) vérifiable en lot', () => {
     expect(res.body.fronts.anchoring).toBeDefined();
     expect(res.body.fronts.cti).toBeDefined();
     expect(res.body.fronts.sla).toBeDefined();
+    expect(res.body.fronts.incidents).toBeDefined();
     expect(Array.isArray(res.body.findings)).toBe(true);
   });
 

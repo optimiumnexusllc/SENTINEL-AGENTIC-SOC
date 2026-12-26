@@ -1204,6 +1204,15 @@ contrôle déterministe.
 > Les **quatre fronts** de supervision sont désormais mesurés **et** alertés :
 > ancrage, renseignement CTI, SLA remédiation, SLA acquittement incident.
 
+> ✅ **Capstone étendu au front incidents** : `GET /platform/health/posture` agrège
+> désormais les **quatre** fronts (et non trois) — ancrage, CTI, SLA remédiation **et
+> SLA d'acquittement des incidents**. `buildPlatformHealth` prend un front `incidents`
+> et émet un constat dès qu'un incident dépasse son délai d'acquittement ; le service
+> lit `parcIncidentSlaMetrics`. Contrat OpenAPI à jour (fronts.incidents). Tests :
+> `platform-health.spec` **+1** (incident en défaut) + cas « quatre fronts » + e2e
+> (front incidents présent) → API **279** ; RLS **12/12**. Capture `platform-health.png`
+> régénérée (4 fronts). La vue ops couvre maintenant toute la promesse SOC managé.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

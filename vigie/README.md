@@ -100,7 +100,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Posture SLA du parc — métrique Prometheus + alerte, agrégée sans fuite de données (SECURITY DEFINER)](docs/screenshots/sla-parc.png)
 
-![Santé opérationnelle de la plateforme — trois fronts de supervision agrégés en un verdict](docs/screenshots/platform-health.png)
+![Santé opérationnelle de la plateforme — quatre fronts de supervision agrégés en un verdict](docs/screenshots/platform-health.png)
 
 ![Acceptation de risque outillée — bornée, avec ré-entrée automatique au SLA à l'expiration](docs/screenshots/risk-accept.png)
 
@@ -143,7 +143,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **278** +
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **279** +
 > portail **143** + isolation RLS **12 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :

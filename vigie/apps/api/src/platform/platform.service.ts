@@ -16,6 +16,7 @@ import { buildPosture, type PostureReport } from './posture';
 import { buildPlatformHealth, type HealthReport } from './platform-health';
 import { CTI_STALE_THRESHOLD_SECONDS } from '../cti/cti-freshness';
 import { SLA_DUE_SOON_SECONDS } from '../vulnerabilities/sla';
+import { ACK_DUE_SOON_SECONDS } from '../incidents/incident-sla';
 import { canonicalSnapshot, type ArchivalSnapshot, type UnarchivedTenant } from './snapshot';
 
 export interface TenantComplianceRow {
@@ -363,15 +364,17 @@ export class PlatformService {
    * en un verdict unique pour l'exploitant. Comptes agrégés, aucune donnée tenant.
    */
   async platformHealth(): Promise<HealthReport> {
-    const [lastAnchor, cti, sla] = await Promise.all([
+    const [lastAnchor, cti, sla, incidents] = await Promise.all([
       this.db.lastAnchorSuccess(),
       this.db.ctiFreshnessSummary(CTI_STALE_THRESHOLD_SECONDS),
       this.db.parcSlaMetrics(SLA_DUE_SOON_SECONDS),
+      this.db.parcIncidentSlaMetrics(ACK_DUE_SOON_SECONDS),
     ]);
     return buildPlatformHealth({
       lastAnchorAt: lastAnchor === null ? null : lastAnchor.toISOString(),
       cti,
       sla,
+      incidents,
       nowMs: Date.now(),
     });
   }

@@ -716,12 +716,13 @@ paths:
     get:
       summary: Santé opérationnelle agrégée de la plateforme (rôle plateforme)
       description: >
-        Capstone de supervision : agrège les trois fronts de la promesse
+        Capstone de supervision : agrège les quatre fronts de la promesse
         SOC-as-a-Service en un verdict unique pour l'exploitant — fraîcheur de
-        l'ancrage probant, péremption du renseignement CTI, dépassements de SLA du
-        parc. verdict=degraded si un front est en défaut ; les constats listent
-        chaque écart. Comptes agrégés (aucune donnée tenant). Distinct de
-        /compliance/posture (intégrité de la chaîne) et des sondes k8s publiques.
+        l'ancrage probant, péremption du renseignement CTI, dépassements de SLA de
+        remédiation, et incidents non acquittés dans les délais. verdict=degraded si
+        un front est en défaut ; les constats listent chaque écart. Comptes agrégés
+        (aucune donnée tenant). Distinct de /compliance/posture (intégrité de la
+        chaîne) et des sondes k8s publiques.
       responses:
         '200':
           description: Rapport de santé opérationnelle
@@ -747,6 +748,12 @@ paths:
                           total: { type: integer }
                           stale: { type: integer }
                       sla:
+                        type: object
+                        properties:
+                          open:     { type: integer }
+                          overdue:  { type: integer }
+                          due_soon: { type: integer }
+                      incidents:
                         type: object
                         properties:
                           open:     { type: integer }
