@@ -15,6 +15,7 @@ import type {
   AnchorLogEntry,
   PostureReport,
   Incident,
+  IncidentSlaSummary,
   NotificationDossier,
   PlaybookAction,
   PlaybookRun,
@@ -158,6 +159,24 @@ export async function listIncidents(token: string): Promise<Incident[]> {
   const res = await fetch(`${apiBase()}/v1/incidents`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API incidents a répondu ${res.status}`);
   return (await res.json()) as Incident[];
+}
+
+export async function getIncidentSlaSummary(token: string): Promise<IncidentSlaSummary> {
+  const res = await fetch(`${apiBase()}/v1/incidents/sla`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API SLA incidents a répondu ${res.status}`);
+  return (await res.json()) as IncidentSlaSummary;
+}
+
+export type AckResult = { ok: true } | { ok: false; reason: MutationReason };
+
+export async function acknowledgeIncident(token: string, id: string): Promise<AckResult> {
+  const res = await fetch(`${apiBase()}/v1/incidents/${encodeURIComponent(id)}/ack`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    cache: 'no-store',
+  });
+  if (isOk(res.status)) return { ok: true };
+  return { ok: false, reason: reasonForStatus(res.status) };
 }
 
 export async function getNotification(token: string, incidentId: string): Promise<NotificationDossier | null> {

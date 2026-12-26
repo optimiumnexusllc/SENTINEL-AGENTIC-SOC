@@ -1179,6 +1179,16 @@ contrôle déterministe.
 > (S1 frais en attente, acquittement audité, 403 non-responder, 404 cross-tenant)
 > → API **275** ; RLS **11/11**. RUNBOOK §19. Capture `incident-sla.png`.
 
+> ✅ **SLA incident + acquittement au portail** : la page *Incidents* expose le
+> résumé SLA d'acquittement en bandeau (rouge si dépassements) et un bouton
+> « Acquitter » par incident ouvert (rôle responder, colonne masquée sinon ;
+> bouton absent sur un incident contenu/clos). Getters `getIncidentSlaSummary` +
+> `acknowledgeIncident`, server action `ackIncidentAction` ; validation/audit **côté
+> API**. Chargement du résumé **résilient** (try/catch). Tests : `incident-sla-api.test`
+> **3** (résumé, ack + 404, 403) + `IncidentsTable` **2** (colonne masquée sans droit,
+> bouton sur incident ouvert seulement) → portail **143**. Capture
+> `incident-ack-portal.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

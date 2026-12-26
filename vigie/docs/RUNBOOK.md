@@ -476,6 +476,10 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 `overdue` = délai d'acquittement dépassé ; ventilés par gravité. Pour sortir un
 incident de l'attente : l'acquitter, ou faire progresser son statut (contained…).
 
+Au **portail**, la page *Incidents* affiche le résumé SLA en bandeau (rouge si
+dépassements) et un bouton « Acquitter » par incident ouvert (rôle responder) ;
+le résultat (ok / 403 / 404) est reflété en bandeau.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

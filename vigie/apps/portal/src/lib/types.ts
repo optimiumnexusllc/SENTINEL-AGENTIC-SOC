@@ -14,6 +14,15 @@ export interface SlaSummary {
   by_band: Record<string, SlaBandCount>;
 }
 
+export interface IncidentSlaSummary {
+  at: string;
+  open: number;
+  overdue: number;
+  due_soon: number;
+  acknowledged: number;
+  by_severity: Record<string, { open: number; overdue: number }>;
+}
+
 export interface AuditEntry {
   at: string;
   actor: string;
