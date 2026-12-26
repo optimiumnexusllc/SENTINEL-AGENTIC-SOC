@@ -120,7 +120,10 @@ export default async function AdminPage({
       {!loadError && (
         <>
           <h2>Piste d’audit</h2>
-          <p>Actions à effet sur votre organisation (recalcul, acceptations de risque, réponses SOAR…), 100 plus récentes.</p>
+          <p>
+            Actions à effet sur votre organisation (recalcul, acceptations de risque, réponses SOAR…), 100 plus récentes.{' '}
+            <a href="/api/audit-export" download>Exporter en CSV</a> — à remettre à un auditeur.
+          </p>
           <AuditTrailTable items={audit} />
         </>
       )}

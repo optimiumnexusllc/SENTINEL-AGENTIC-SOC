@@ -207,6 +207,23 @@ paths:
                     detail: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /audit/export.csv:
+    get:
+      summary: Export CSV (RFC 4180) de la piste d'audit (rôle admin)
+      description: >
+        Même lecture que /audit, sérialisée en CSV RFC 4180 (colonnes at, actor,
+        action, target, detail) à remettre à un auditeur. Mêmes filtres limit/action.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: action, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Fichier CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /assets:
     get:
       summary: Lister les actifs du tenant

@@ -186,7 +186,8 @@ jobs:
           assert reg['status']['enum'] == ['active', 'expiring_soon', 'expired'], reg['status']
           aud = d['paths']['/audit']['get']['responses']['200']['content']['application/json']['schema']['items']['properties']
           assert {'at', 'actor', 'action', 'target', 'detail'} <= set(aud), set(aud)
-          print('CTI + SLA + santé + accept + registre + audit OK — contrat complet')
+          assert 'text/csv' in d['paths']['/audit/export.csv']['get']['responses']['200']['content'], 'export CSV audit absent'
+          print('CTI + SLA + santé + accept + registre + audit + CSV OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

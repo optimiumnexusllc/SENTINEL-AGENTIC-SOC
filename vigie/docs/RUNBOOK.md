@@ -447,6 +447,11 @@ Au **portail**, la piste d'audit (100 plus récentes) s'affiche dans la page
 *Administration*, sous les agents enrôlés ; détail JSON borné, section visible
 seulement si le chargement admin réussit (sinon l'avertissement de rôle s'affiche).
 
+**Export pour auditeur.** `GET /v1/audit/export.csv` (rôle admin, mêmes filtres)
+sérialise la piste en CSV **RFC 4180** (colonnes `at,actor,action,target,detail`).
+Au portail, le lien « Exporter en CSV » de la page *Administration* télécharge le
+fichier via le BFF (le jeton de session n'est jamais exposé au navigateur).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

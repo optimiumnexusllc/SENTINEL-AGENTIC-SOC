@@ -111,6 +111,16 @@ export async function getAuditTrail(token: string, limit?: number, action?: stri
   return (await res.json()) as AuditEntry[];
 }
 
+export async function getAuditCsv(token: string, limit?: number, action?: string): Promise<string> {
+  const params = new URLSearchParams();
+  if (limit !== undefined) params.set('limit', String(limit));
+  if (action !== undefined && action.length > 0) params.set('action', action);
+  const qs = params.toString();
+  const res = await fetch(`${apiBase()}/v1/audit/export.csv${qs ? `?${qs}` : ''}`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API export CSV audit a répondu ${res.status}`);
+  return res.text();
+}
+
 export async function getAcceptedRegister(token: string): Promise<AcceptedEntry[]> {
   const res = await fetch(`${apiBase()}/v1/vulnerabilities/accepted`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API registre des acceptations a répondu ${res.status}`);

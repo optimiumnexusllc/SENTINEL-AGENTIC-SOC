@@ -313,4 +313,18 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     const actorA = `u-${TENANT_A}`;
     expect(res.body.every((r: { actor: string }) => r.actor !== actorA)).toBe(true);
   });
+
+  it('export CSV de la piste d’audit : en-tête RFC 4180, type et pièce jointe', async () => {
+    const res = await srv().get('/v1/audit/export.csv').set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.headers['content-type']).toContain('text/csv');
+    expect(res.headers['content-disposition']).toContain('piste-audit-vigie.csv');
+    expect(res.text.startsWith('at,actor,action,target,detail\r\n')).toBe(true);
+    expect(res.text).toContain('risk_accept');
+  });
+
+  it('export CSV de la piste d’audit : réservé au rôle admin (403 sinon)', async () => {
+    const res = await srv().get('/v1/audit/export.csv').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
 });

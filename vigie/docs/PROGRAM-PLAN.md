@@ -1154,6 +1154,19 @@ contrôle déterministe.
 > détail vide→tiret / long→troncature, piste vide) → portail **136**. Capture
 > `audit-portal.png`.
 
+> ✅ **Export CSV de la piste d'audit (`GET /audit/export.csv`)** : un admin pouvait
+> lire l'audit mais pas le remettre à un auditeur sous forme de fichier. Nouveau
+> sérialiseur **pur** `audit-csv.ts` (RFC 4180, calqué sur l'exporter de parc) :
+> en-tête `at,actor,action,target,detail`, échappement **sans regex** (virgule /
+> guillemet / saut de ligne → champ entre guillemets, guillemets internes doublés),
+> détail JSON dans une cellule unique échappée, lignes en CRLF. Même garde que
+> `/audit` (admin, RLS, filtres). Au portail : lien « Exporter en CSV » (page
+> *Administration*) via une route **BFF** `audit-export` (le jeton reste serveur).
+> Tests : `audit-csv.spec` **5** (en-tête/CRLF, détail JSON échappé, guillemets/
+> virgules/retours, cellules nulles, piste vide) + e2e (CSV `text/csv` + pièce
+> jointe, 403) → API **264** ; `audit-csv-api.test` **2** → portail **138**.
+> RLS **11/11**. RUNBOOK §18. Capture `audit-csv.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
