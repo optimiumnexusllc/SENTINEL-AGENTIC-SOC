@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Tests de la bibliotheque de detection ATT&CK — stdlib unittest, sans reseau.
+
+Lancer : python3 -m unittest discover -s content/tests -v
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import sentinel_detections as det  # noqa: E402
+import sentinel_playbooks as pb    # noqa: E402
+
+CRITICAL = "critical"
+MIN_TECHNIQUES = 40
+
+
+class TestCatalogIntegrity(unittest.TestCase):
+    def test_validate_ok(self):
+        ok, errs = det.validate()
+        self.assertTrue(ok, errs)
+
+    def test_unique_and_sized(self):
+        rs = det.rules()
+        ids = [r["technique"] for r in rs]
+        self.assertEqual(len(ids), len(set(ids)), "techniques dupliquees")
+        self.assertGreaterEqual(len(ids), MIN_TECHNIQUES)
+
+    def test_every_tactic_known(self):
+        for r in det.rules():
+            self.assertIn(r["tactic"], det.TACTICS)
+            self.assertIn(r["severity"], det.SEVERITIES)
+
+    def test_playbook_triggers_are_catalogued(self):
+        # Chaque technique declencheuse d'un playbook livre doit exister au catalogue.
+        cat = {r["technique"] for r in det.rules()}
+        for playbook in pb.load_all().values():
+            for m in (playbook.get("trigger") or {}).get("mitre") or []:
+                self.assertIn(m.upper(), cat, f"{m} absent (playbook {playbook['id']})")
+
+
+class TestCoverage(unittest.TestCase):
+    def test_broad_tactic_coverage(self):
+        cov = det.coverage()
+        # Large couverture : au moins 12 des 14 tactiques portent des techniques.
+        self.assertGreaterEqual(cov["tactics_covered"], 12)
+        self.assertEqual(cov["tactics_total"], len(det.TACTICS))
+
+    def test_all_fourteen_tactics_listed(self):
+        # Les angles morts restent VISIBLES : les 14 tactiques sont enumerees.
+        cov = det.coverage()
+        self.assertEqual(len(cov["by_tactic"]), len(det.TACTICS))
+
+    def test_counts_reconcile(self):
+        cov = det.coverage()
+        with_pb = sum(s["with_playbook"] for s in cov["by_tactic"])
+        techs = sum(s["techniques"] for s in cov["by_tactic"])
+        self.assertEqual(with_pb, cov["techniques_with_playbook"])
+        self.assertEqual(techs, cov["techniques_total"])
+        self.assertEqual(cov["detection_only"], techs - with_pb)
+        self.assertEqual(len(cov["gaps"]), cov["detection_only"])
+
+
+class TestEnrich(unittest.TestCase):
+    def test_ransomware_maps_to_playbook(self):
+        env = {"finding": {"mitre": ["T1486"]}}
+        out = det.enrich(env)
+        self.assertEqual(len(out["detections"]), 1)
+        d = out["detections"][0]
+        self.assertEqual(d["severity"], CRITICAL)
+        self.assertEqual(d["tactic"], "TA0040")
+        self.assertTrue(d["covered"])
+        self.assertIn("pb-ransomware", [p["id"] for p in d["playbooks"]])
+
+    def test_sorted_by_severity_then_id(self):
+        env = {"finding": {"mitre": ["T1083", "T1486", "T1110"]}}
+        out = det.enrich(env)
+        order = [d["technique"] for d in out["detections"]]
+        # critical (T1486) avant high (T1110) avant low (T1083).
+        self.assertEqual(order, ["T1486", "T1110", "T1083"])
+
+    def test_unknown_technique_is_reported_not_crashed(self):
+        env = {"finding": {"mitre": ["T9999", "T1486"]}}
+        out = det.enrich(env)
+        self.assertIn("T9999", out["unknown"])
+        self.assertEqual([d["technique"] for d in out["detections"]], ["T1486"])
+
+    def test_string_or_absent_mitre(self):
+        self.assertEqual(det.enrich({"finding": {"mitre": "T1566"}})["detections"][0]["technique"], "T1566")
+        self.assertEqual(det.enrich({"finding": {}})["detections"], [])
+        self.assertEqual(det.enrich({})["detections"], [])
+
+    def test_detection_only_has_no_playbook(self):
+        # Une technique sans playbook (ex. Decouverte) est detectee mais non couverte.
+        env = {"finding": {"mitre": ["T1046"]}}
+        d = det.enrich(env)["detections"][0]
+        self.assertFalse(d["covered"])
+        self.assertEqual(d["playbooks"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

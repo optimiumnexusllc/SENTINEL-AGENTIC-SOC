@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""SENTINEL-AGENTIC-SOC — Content pack · bibliotheque de detection ATT&CK.
+
+Le normaliseur OCSF (scale/sentinel_ocsf.py) produit une enveloppe portant un
+`finding.mitre` (ID de technique, tel que tague par le moteur de regles). Un ID
+brut n'est pas actionnable. Cette bibliotheque est la couche de DETECTION
+ENGINEERING de la plateforme : un catalogue CURE de techniques ATT&CK, chacune
+enrichie d'une tactique, d'une severite, de sources de donnees et d'un groupe de
+regle qui la relie a un playbook de reponse. Elle fournit aussi un rapport de
+COUVERTURE honnete (techniques detectables vs. techniques dotees d'un playbook),
+pour piloter le detection-engineering continu.
+
+stdlib uniquement. Aucune E/S reseau, aucun effet : enrichir un evenement est
+une operation deterministe (CLAUDE.md §5). Le mapping technique -> playbook est
+DERIVE des playbooks livres (sentinel_playbooks), jamais recopie : source unique.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import sentinel_playbooks as playbooks  # noqa: E402
+
+# Tactiques ATT&CK Enterprise (id -> libelle). Ordre de la kill chain.
+TACTICS = {
+    "TA0043": "Reconnaissance",
+    "TA0042": "Developpement de ressources",
+    "TA0001": "Acces initial",
+    "TA0002": "Execution",
+    "TA0003": "Persistance",
+    "TA0004": "Elevation de privileges",
+    "TA0005": "Evasion defensive",
+    "TA0006": "Acces aux identifiants",
+    "TA0007": "Decouverte",
+    "TA0008": "Deplacement lateral",
+    "TA0009": "Collecte",
+    "TA0011": "Commande et controle",
+    "TA0010": "Exfiltration",
+    "TA0040": "Impact",
+}
+
+SEVERITIES = ("info", "low", "medium", "high", "critical")
+_SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
+
+# Groupes de regle de la plateforme (families Wazuh/SENTINEL) utilises pour relier
+# une technique a un playbook. Doivent correspondre aux trigger.rule_groups des
+# playbooks livres ; la coherence est verifiee par validate() et les tests.
+#
+# Chaque entree : (technique, tactique, libelle, severite, groupe, sources)
+_CATALOG = (
+    # Reconnaissance
+    ("T1595", "TA0043", "Scan actif", "low", "recon", ("network",)),
+    ("T1589", "TA0043", "Collecte d'infos d'identite", "low", "recon", ("network", "email")),
+    # Acces initial
+    ("T1566", "TA0001", "Hameconnage", "high", "phishing", ("email",)),
+    ("T1190", "TA0001", "Exploitation d'appli exposee", "critical", "exploit", ("network", "web")),
+    ("T1133", "TA0001", "Services distants externes", "high", "authentication", ("authentication", "network")),
+    ("T1078", "TA0001", "Comptes valides", "high", "authentication_success", ("authentication",)),
+    ("T1200", "TA0001", "Ajout materiel", "medium", "device", ("host",)),
+    # Execution
+    ("T1059", "TA0002", "Interpreteur de commandes/scripts", "high", "sentinel_ai", ("process",)),
+    ("T1204", "TA0002", "Execution par l'utilisateur", "medium", "sentinel_ai", ("process", "email")),
+    ("T1053", "TA0002", "Tache/job planifie", "medium", "persistence", ("process", "file")),
+    ("T1047", "TA0002", "Instrumentation WMI", "medium", "sentinel_ai", ("process",)),
+    ("T1569", "TA0002", "Services systeme", "medium", "sentinel_ai", ("process",)),
+    # Persistance
+    ("T1136", "TA0003", "Creation de compte", "high", "authentication", ("authentication",)),
+    ("T1543", "TA0003", "Creation/modif de processus systeme", "high", "persistence", ("process", "registry")),
+    ("T1547", "TA0003", "Autostart au demarrage/ouverture", "medium", "persistence", ("registry", "file")),
+    ("T1505", "TA0003", "Composant logiciel serveur (web shell)", "critical", "web", ("web", "file")),
+    # Elevation de privileges
+    ("T1068", "TA0004", "Exploitation pour elevation", "critical", "exploit", ("process",)),
+    ("T1548", "TA0004", "Abus de controle d'elevation", "high", "sentinel_ai", ("process",)),
+    ("T1055", "TA0004", "Injection de processus", "high", "sentinel_ai", ("process",)),
+    # Evasion defensive
+    ("T1070", "TA0005", "Effacement d'indicateurs (logs)", "high", "sentinel_ai", ("host", "file")),
+    ("T1562", "TA0005", "Degradation des defenses", "high", "sentinel_ai", ("host", "process")),
+    ("T1027", "TA0005", "Fichiers/informations obfusques", "medium", "yara", ("file",)),
+    ("T1112", "TA0005", "Modification du registre", "medium", "sentinel_ai", ("registry",)),
+    ("T1218", "TA0005", "Execution par binaire systeme (LOLBAS)", "high", "sentinel_ai", ("process",)),
+    # Acces aux identifiants
+    ("T1110", "TA0006", "Force brute", "high", "authentication_failed", ("authentication",)),
+    ("T1003", "TA0006", "Vidage d'identifiants OS", "critical", "sentinel_ai", ("process", "file")),
+    ("T1552", "TA0006", "Identifiants non securises", "high", "sentinel_ai", ("file",)),
+    ("T1558", "TA0006", "Vol/forge de tickets Kerberos", "critical", "authentication", ("authentication",)),
+    ("T1056", "TA0006", "Capture de saisie", "high", "sentinel_ai", ("process",)),
+    # Decouverte
+    ("T1087", "TA0007", "Decouverte de comptes", "low", "recon", ("process",)),
+    ("T1083", "TA0007", "Decouverte fichiers/repertoires", "low", "recon", ("process", "file")),
+    ("T1046", "TA0007", "Decouverte de services reseau", "medium", "recon", ("network",)),
+    ("T1018", "TA0007", "Decouverte de systemes distants", "low", "recon", ("network",)),
+    ("T1082", "TA0007", "Decouverte d'infos systeme", "low", "recon", ("process",)),
+    # Deplacement lateral
+    ("T1021", "TA0008", "Services distants (RDP/SSH/SMB)", "high", "authentication_success", ("authentication", "network")),
+    ("T1570", "TA0008", "Transfert lateral d'outil", "medium", "firewall", ("network", "file")),
+    # Collecte
+    ("T1560", "TA0009", "Archivage des donnees collectees", "medium", "sentinel_ai", ("file", "process")),
+    ("T1005", "TA0009", "Donnees du systeme local", "low", "sentinel_ai", ("file",)),
+    ("T1113", "TA0009", "Capture d'ecran", "medium", "sentinel_ai", ("process",)),
+    # Commande et controle
+    ("T1071", "TA0011", "Protocole de couche applicative", "high", "firewall", ("network", "dns")),
+    ("T1105", "TA0011", "Transfert d'outil entrant", "high", "virustotal", ("network", "file")),
+    ("T1572", "TA0011", "Tunnel de protocole", "high", "firewall", ("network",)),
+    ("T1090", "TA0011", "Proxy", "medium", "firewall", ("network",)),
+    ("T1095", "TA0011", "Protocole hors couche applicative", "medium", "firewall", ("network",)),
+    # Exfiltration
+    ("T1041", "TA0010", "Exfiltration via le canal C2", "critical", "sentinel_ai", ("network",)),
+    ("T1048", "TA0010", "Exfiltration via protocole alternatif", "high", "firewall", ("network", "dns")),
+    ("T1567", "TA0010", "Exfiltration via service web", "high", "firewall", ("network",)),
+    ("T1030", "TA0010", "Limitation de taille de transfert", "medium", "firewall", ("network",)),
+    # Impact
+    ("T1486", "TA0040", "Donnees chiffrees (rancongiciel)", "critical", "ransomware", ("file",)),
+    ("T1490", "TA0040", "Inhibition de la restauration", "critical", "ransomware", ("process", "file")),
+    ("T1489", "TA0040", "Arret de service", "high", "ransomware", ("process",)),
+    ("T1485", "TA0040", "Destruction de donnees", "critical", "ransomware", ("file",)),
+    ("T1498", "TA0040", "Deni de service reseau", "high", "firewall", ("network",)),
+    ("T1496", "TA0040", "Detournement de ressources", "medium", "sentinel_ai", ("process",)),
+)
+
+
+def rules():
+    """Catalogue complet, une entree-dict par technique."""
+    return [
+        {"technique": t, "tactic": tac, "tactic_name": TACTICS[tac],
+         "name": name, "severity": sev, "rule_group": grp,
+         "data_sources": list(src)}
+        for (t, tac, name, sev, grp, src) in _CATALOG
+    ]
+
+
+def _index():
+    return {r["technique"]: r for r in rules()}
+
+
+def by_technique(technique):
+    """Fiche d'une technique (None si hors catalogue)."""
+    if not isinstance(technique, str):
+        return None
+    return _index().get(technique.strip().upper())
+
+
+def severity_rank(severity):
+    """Rang numerique d'une severite (info=0 .. critical=4) ; -1 si inconnue."""
+    return _SEV_RANK.get(str(severity).lower(), -1)
+
+
+def _event_techniques(event):
+    """Extrait les IDs de technique d'une enveloppe OCSF-lite. Accepte une liste,
+    une chaine, ou un champ absent. Retourne une liste dedupliquee, ordre stable."""
+    mitre = ((event or {}).get("finding") or {}).get("mitre")
+    if mitre is None:
+        return []
+    raw = mitre if isinstance(mitre, list) else [mitre]
+    seen, out = set(), []
+    for m in raw:
+        if m is None:
+            continue
+        tid = str(m).strip().upper()
+        if tid and tid not in seen:
+            seen.add(tid)
+            out.append(tid)
+    return out
+
+
+def enrich(event, pbs=None):
+    """Enrichit une enveloppe OCSF-lite : pour chaque technique taguee et connue
+    du catalogue, rend une detection actionnable (tactique, severite, sources,
+    playbook recommande). Les playbooks sont DERIVES de sentinel_playbooks (source
+    unique). Techniques non cataloguees -> ignorees mais comptees dans `unknown`.
+    Deterministe, trie par severite decroissante puis par ID de technique."""
+    catalog = _index()
+    loaded = pbs if pbs is not None else playbooks.load_all()
+    detections, unknown = [], []
+    for tid in _event_techniques(event):
+        rule = catalog.get(tid)
+        if rule is None:
+            unknown.append(tid)
+            continue
+        matched = playbooks.match(alert_groups=[rule["rule_group"]],
+                                  mitre_ids=[tid], playbooks=loaded)
+        detections.append({
+            "technique": tid,
+            "tactic": rule["tactic"],
+            "tactic_name": rule["tactic_name"],
+            "name": rule["name"],
+            "severity": rule["severity"],
+            "rule_group": rule["rule_group"],
+            "data_sources": rule["data_sources"],
+            "playbooks": matched,
+            "covered": bool(matched),
+        })
+    detections.sort(key=lambda d: (-severity_rank(d["severity"]), d["technique"]))
+    return {"detections": detections, "unknown": unknown}
+
+
+def coverage(pbs=None):
+    """Rapport de couverture HONNETE. Par tactique : nombre de techniques du
+    catalogue et combien disposent d'un playbook de reponse. Expose la liste des
+    techniques DETECTABLES MAIS SANS PLAYBOOK (lacune de detection-engineering a
+    combler), conformement a l'exigence « pas d'echec silencieux »."""
+    loaded = pbs if pbs is not None else playbooks.load_all()
+    # Toutes les tactiques sont enumerees, meme a zero technique : un angle mort
+    # (ex. Developpement de ressources, pre-compromission) doit rester VISIBLE.
+    per_tactic = {t: {"tactic": t, "tactic_name": TACTICS[t],
+                      "techniques": 0, "with_playbook": 0} for t in TACTICS}
+    gaps = []
+    for r in rules():
+        matched = playbooks.match(alert_groups=[r["rule_group"]],
+                                  mitre_ids=[r["technique"]], playbooks=loaded)
+        slot = per_tactic[r["tactic"]]
+        slot["techniques"] += 1
+        if matched:
+            slot["with_playbook"] += 1
+        else:
+            gaps.append({"technique": r["technique"], "name": r["name"],
+                         "tactic": r["tactic"]})
+    ordered = [per_tactic[t] for t in TACTICS]
+    covered = sum(1 for s in ordered if s["techniques"] > 0)
+    total = len(_CATALOG)
+    with_pb = sum(s["with_playbook"] for s in ordered)
+    blind = [s["tactic"] for s in ordered if s["techniques"] == 0]
+    return {
+        "techniques_total": total,
+        "tactics_covered": covered,
+        "tactics_total": len(TACTICS),
+        "techniques_with_playbook": with_pb,
+        "detection_only": len(gaps),
+        "blind_tactics": blind,
+        "by_tactic": ordered,
+        "gaps": sorted(gaps, key=lambda g: g["technique"]),
+    }
+
+
+def validate(pbs=None):
+    """Controle d'integrite du catalogue (utilise par les tests). Retourne
+    (ok, erreurs). Verifie : IDs de technique uniques et bien formes, tactiques
+    connues, severites valides, et coherence du mapping vers les playbooks."""
+    errs = []
+    seen = set()
+    for (t, tac, name, sev, grp, src) in _CATALOG:
+        if t in seen:
+            errs.append(f"technique dupliquee: {t}")
+        seen.add(t)
+        if not (t.startswith("T") and t[1:].split(".")[0].isdigit()):
+            errs.append(f"ID de technique malforme: {t}")
+        if tac not in TACTICS:
+            errs.append(f"tactique inconnue: {tac} ({t})")
+        if sev not in SEVERITIES:
+            errs.append(f"severite invalide: {sev} ({t})")
+        if not name or not src:
+            errs.append(f"fiche incomplete: {t}")
+    # Les techniques declencheuses des playbooks doivent exister au catalogue.
+    loaded = pbs if pbs is not None else playbooks.load_all()
+    for pb in loaded.values():
+        for m in (pb.get("trigger") or {}).get("mitre") or []:
+            if m.strip().upper() not in seen:
+                errs.append(f"technique de playbook absente du catalogue: {m} ({pb['id']})")
+    return (not errs, errs)

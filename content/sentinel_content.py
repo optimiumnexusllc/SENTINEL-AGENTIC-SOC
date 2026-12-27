@@ -15,6 +15,9 @@ Commandes :
   playbooks list              catalogue des playbooks IR
   playbooks match <groupes>   playbooks pertinents pour des groupes de regle
   playbooks show <id>         rend un playbook en Markdown
+  detections list             catalogue de detection ATT&CK (--tactic TAxxxx)
+  detections coverage         couverture ATT&CK (techniques, tactiques, lacunes)
+  detections enrich <f|->     enrichit une enveloppe OCSF-lite en detections
 """
 import argparse
 import json
@@ -29,6 +32,7 @@ import sentinel_atomic as atomic        # noqa: E402
 import sentinel_playbooks as playbooks  # noqa: E402
 import sentinel_vex as vexgen           # noqa: E402
 import sentinel_reg_timer as regtimer    # noqa: E402
+import sentinel_detections as detections  # noqa: E402
 
 C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
      "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
@@ -68,6 +72,10 @@ def cmd_status(args):
     except OSError:
         pass
     print(f"  Playbooks : {C['b']}{len(playbooks.load_all(cfg))}{C['r']}")
+    cov = detections.coverage(playbooks.load_all(cfg))
+    print(f"  Detection ATT&CK : {C['b']}{cov['techniques_total']}{C['r']} techniques · "
+          f"{cov['tactics_covered']}/{cov['tactics_total']} tactiques · "
+          f"{C['dim']}{cov['detection_only']} sans playbook{C['r']}")
 
 
 def cmd_cti_pull(args):
@@ -120,6 +128,36 @@ def cmd_pb_list(args):
 def cmd_pb_match(args):
     res = playbooks.match(alert_groups=args.groups, mitre_ids=args.mitre or [], cfg=_cfg())
     print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+def cmd_det_list(args):
+    rs = detections.rules()
+    if args.tactic:
+        rs = [r for r in rs if r["tactic"] == args.tactic.upper()]
+    for r in rs:
+        pb = "●" if playbooks.match(alert_groups=[r["rule_group"]], mitre_ids=[r["technique"]], cfg=_cfg()) else "○"
+        print(f"  {pb} {r['technique']:<8} {C['dim']}{r['tactic']}{C['r']} {C['b']}{r['name']}{C['r']} "
+              f"{C['dim']}[{r['severity']}] grp={r['rule_group']}{C['r']}")
+    print(f"\n  {C['dim']}●/○ = playbook de reponse associe / absent{C['r']}")
+
+
+def cmd_det_coverage(args):
+    cov = detections.coverage(playbooks.load_all(_cfg()))
+    print(f"  {C['b']}Couverture ATT&CK{C['r']} : {cov['techniques_total']} techniques · "
+          f"{cov['tactics_covered']}/{cov['tactics_total']} tactiques · "
+          f"{cov['techniques_with_playbook']} avec playbook · "
+          f"{cov['detection_only']} detection-only\n")
+    for s in cov["by_tactic"]:
+        mark = C["g"] if s["techniques"] else C["red"]
+        print(f"  {mark}{s['tactic']}{C['r']} {s['tactic_name']:<28} "
+              f"{s['techniques']:>2} tech · {s['with_playbook']:>2} playbook")
+    if cov["blind_tactics"]:
+        print(f"\n  {C['y']}Angles morts (0 technique) : {', '.join(cov['blind_tactics'])}{C['r']}")
+
+
+def cmd_det_enrich(args):
+    doc = json.loads(sys.stdin.read()) if args.file == "-" else json.loads(open(args.file, encoding="utf-8").read())
+    print(json.dumps(detections.enrich(doc, playbooks.load_all(_cfg())), indent=2, ensure_ascii=False))
 
 
 def cmd_vex(args):
@@ -223,6 +261,13 @@ def build_parser():
     ps.add_parser("list").set_defaults(func=cmd_pb_list)
     pm = ps.add_parser("match"); pm.add_argument("groups", nargs="*"); pm.add_argument("--mitre", nargs="*"); pm.set_defaults(func=cmd_pb_match)
     psh = ps.add_parser("show"); psh.add_argument("id"); psh.set_defaults(func=cmd_pb_show)
+
+    dt = sub.add_parser("detections", help="bibliotheque de detection ATT&CK (catalogue, couverture, enrichissement)")
+    ds = dt.add_subparsers(dest="x", required=True)
+    dl = ds.add_parser("list"); dl.add_argument("--tactic", default=""); dl.set_defaults(func=cmd_det_list)
+    ds.add_parser("coverage").set_defaults(func=cmd_det_coverage)
+    de = ds.add_parser("enrich", help="enrichit une enveloppe OCSF-lite (fichier JSON ou - pour stdin)")
+    de.add_argument("file"); de.set_defaults(func=cmd_det_enrich)
     return p
 
 

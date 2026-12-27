@@ -61,6 +61,22 @@ sentinel-content playbooks show pb-ransomware                 # rendu Markdown
 
 Chargeables dans le module Playbooks de la console ; les étapes post-incident renvoient vers l'expert de notification réglementaire (RGPD/NIS2/DORA/CRA).
 
+## 4bis. Bibliothèque de détection ATT&CK
+
+Le normaliseur OCSF (`scale/sentinel_ocsf.py`) produit une enveloppe portant un `finding.mitre` — l'ID de technique tel que tagué par le moteur de règles. Un ID brut n'est pas actionnable. `content/sentinel_detections.py` est la couche de **detection-engineering** de la plateforme : un **catalogue curé de 54 techniques réparties sur 13 des 14 tactiques** ATT&CK Enterprise, chacune enrichie d'une tactique, d'une sévérité, de sources de données et d'un **groupe de règle** qui la relie à un playbook de réponse.
+
+```bash
+sentinel-content detections coverage                 # matrice ATT&CK : techniques, tactiques, lacunes
+sentinel-content detections list --tactic TA0006     # techniques d'une tactique (Accès aux identifiants)
+echo '{"finding":{"mitre":["T1486","T1490"]}}' | sentinel-content detections enrich -
+```
+
+- **Enrichissement déterministe** : `enrich()` prend une enveloppe OCSF-lite et rend, pour chaque technique connue, une détection triée par sévérité, avec le **playbook recommandé**. Le mapping technique → playbook est **dérivé** des playbooks livrés (`sentinel_playbooks`) — jamais recopié : source unique de vérité.
+- **Couverture honnête** (exigence « pas d'échec silencieux ») : les **17 techniques détectables mais sans playbook** sont listées comme lacunes à combler, et les **14 tactiques** sont toujours affichées — une tactique sans technique (ex. *Développement de ressources*, pré-compromission) reste un **angle mort visible**, pas masqué.
+- **Robuste** : `finding.mitre` absent, chaîne unique, liste, ou technique hors catalogue — aucune exception, les inconnues sont rapportées dans `unknown`.
+
+![Couverture ATT&CK de la bibliothèque de détection](../vigie/docs/screenshots/detections.png)
+
 ## 5. VEX CycloneDX
 
 `sentinel_vex.py` génère un document **VEX CycloneDX 1.5** valide à partir de l'inventaire de vulnérabilités, avec les signaux de priorisation (CVSS, EPSS, KEV, exposition) en `properties`. États et justifications conformes au schéma CycloneDX.
@@ -83,7 +99,7 @@ sentinel-content regtimer --aware 2026-12-13T03:40:00Z --manufacturer --severe-i
 
 ## Tests & CI
 
-`content/tests/test_content.py` (14 tests stdlib, sans réseau) couvre les parseurs CTI, le store (dédoublonnage/TTL/export), le catalogue Atomic (+ parseur de secours), et les playbooks (validation, mapping, rendu). Exécutés en CI.
+`content/tests/` (**65 tests** stdlib, sans réseau) couvre les parseurs CTI, le store (dédoublonnage/TTL/export), le catalogue Atomic (+ parseur de secours), les playbooks (validation, mapping, rendu), le scoring de priorité, le fuzz des parseurs, et la **bibliothèque de détection** (`test_detections.py` : intégrité du catalogue, cohérence de la couverture, enrichissement et tri par sévérité, robustesse aux entrées hostiles). Exécutés en CI (`python3 -m unittest discover -s content/tests`).
 
 ```bash
 python3 -m unittest discover -s content/tests -v
