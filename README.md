@@ -94,7 +94,7 @@ Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives
 | **Conformité & GRC** | Contrôles NIST, PCI-DSS, ISO 27001/27002 évalués sur preuves réelles **+** minuteur réglementaire UE (CRA/NIS2/RGPD/DORA) ancré dans le texte officiel cité, avec export du dossier de notification. |
 | **Rapports** | Exécutif + technique, par tenant, planifiés ou à la demande, avec graphiques natifs. |
 | **White-label** | De la console jusqu'au boot de l'OS. |
-| **Scale (opt-in)** | Bus sémantique (DLQ, replay, topics par tenant) + normalisation OCSF-lite ; architecture en couches activable par capacités. |
+| **Scale (opt-in)** | Bus sémantique (DLQ, replay, topics par tenant) + normalisation OCSF-lite + **connecteurs multi-source** (CloudTrail, Entra ID, CrowdStrike) ; architecture en couches activable par capacités. |
 | **Contenu (opt-in)** | Feeds CTI abuse.ch, catalogue Atomic Red Team (BAS), sources Sigma/YARA curées, playbooks IR, générateur **VEX CycloneDX**. |
 
 ---
@@ -202,12 +202,17 @@ Besoin d'aller au-delà de la VM unique ? L'**édition Scale** introduit l'archi
 
 La **Couche 0 est livrée (GA)** : un **bus sémantique** durable (DLQ, replay, topics par tenant) avec normalisation **OCSF-lite**, **stdlib-only** (backend fichier par défaut, bascule Kafka/Redpanda sans changement de code applicatif).
 
+**Ingestion multi-source** — un SOC managé ne corrèle pas que Wazuh. Des **connecteurs** (`sentinel_connectors.py`) mappent **AWS CloudTrail** (cloud/identité), **Microsoft Entra ID** (identité) et **CrowdStrike Falcon** (EDR) vers la **même enveloppe OCSF-lite** que Wazuh : toutes les sources convergent vers le **même bus cloisonné par tenant**, puis la **même détection ATT&CK** et les **mêmes playbooks**. Un événement illisible part en DLQ — jamais perdu, jamais bloquant.
+
 ```bash
 sudo ./scale/install-scale.sh        # installateur opt-in, idempotent
 sentinel-scale status                # carte des capacités (Couche 0→5)
-sentinel-scale bus stats             # topics, offsets, lag, DLQ
-sentinel-scale bus replay events.ingest.dlq --to events.<tenant>   # rejeu
+sentinel-scale connectors sources    # sources prises en charge
+sentinel-scale connectors ingest falcon.jsonl --source crowdstrike   # EDR -> bus
+sentinel-scale bus replay events.ingest.dlq --to events.<tenant>     # rejeu
 ```
+
+![Connecteurs d'ingestion multi-source — EDR/cloud/identité vers une enveloppe OCSF commune, un seul pipeline détection → playbooks](vigie/docs/screenshots/connectors.png)
 
 > Guide complet, ordre de déploiement par ROI, et chemin de montée en charge : [`docs/SCALE.md`](docs/SCALE.md).
 
@@ -274,7 +279,7 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 
 ![Correctif reverse_proxy — démarrage robuste du frontal nginx](docs/screenshots/reverse-proxy-fix.png)
 - **Diagnostic `check`** — [`tests/test_check_command.sh`](tests/test_check_command.sh) (9 cas) couvre les blocages (port tenu, mauvaise série Wazuh, état mixte, cumul) **et** la posture de sécurité : `ADMIN_CIDR=any` est signalé comme recommandation de durcissement (SSH + API 55000 ouverts) sans bloquer l'installation, tandis qu'un CIDR restreint est confirmé OK.
-- **Édition Scale** — 15 tests du bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités).
+- **Édition Scale** — 29 tests : le bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités) **et les connecteurs multi-source** (`test_connectors.py` : parité de schéma des 4 sources, mappings ATT&CK CloudTrail/Entra/CrowdStrike, robustesse, et intégration bus prouvant que des sources distinctes convergent vers des topics cloisonnés par tenant).
 - **Pack de contenu** — 65 tests stdlib (CTI, store, Atomic, playbooks, scoring de priorité, fuzz) dont la **bibliothèque de détection ATT&CK** (`test_detections.py` : intégrité du catalogue de 54 techniques, cohérence de la couverture, enrichissement OCSF trié par sévérité, robustesse aux entrées hostiles).
 - **Cohérence de version** — `VERSION`, la version de l'installateur **et le badge du README** sont alignés (garde CI anti-dérive).
 - **Installateur prêt à l'emploi** — `bootstrap.sh` et les installateurs sont versionnés **exécutables** (une garde CI vérifie le bit `+x`), donc `sudo ./bootstrap.sh` fonctionne dès le `git clone`.

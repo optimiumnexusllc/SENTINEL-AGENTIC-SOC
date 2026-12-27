@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, "/opt/sentinel-soc/scale")
 import capabilities  # noqa: E402
 import sentinel_bus  # noqa: E402
+import sentinel_connectors  # noqa: E402
 
 C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
      "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
@@ -156,6 +157,47 @@ def cmd_bus_compact_all(args):
     print(f"{total} segment(s) supprime(s) sur {len(bus.topics())} topic(s)")
 
 
+INGEST_DLQ_TOPIC = "events.ingest.dlq"
+
+
+def cmd_conn_sources(args):
+    for s in sentinel_connectors.SOURCES:
+        print(f"  {s}")
+
+
+def _read_json_docs(path, lines):
+    """Lit un document JSON (ou JSONL si `lines`) depuis un fichier ou stdin."""
+    text = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
+    if lines:
+        return [json.loads(ln) for ln in text.splitlines() if ln.strip()]
+    doc = json.loads(text)
+    return doc if isinstance(doc, list) else [doc]
+
+
+def cmd_conn_normalize(args):
+    docs = _read_json_docs(args.file, args.jsonl)
+    envs, errs = sentinel_connectors.ingest(
+        docs, source=args.source or None, default_tenant=args.tenant)
+    out = envs[0] if (len(envs) == 1 and not args.jsonl) else envs
+    print(json.dumps({"normalized": out, "errors": errs} if errs or args.jsonl else out,
+                     indent=2, ensure_ascii=False))
+
+
+def cmd_conn_ingest(args):
+    docs = _read_json_docs(args.file, True)
+    envs, errs = sentinel_connectors.ingest(
+        docs, source=args.source or None, default_tenant=args.tenant)
+    bus = _bus()
+    published = 0
+    for env in envs:
+        bus.publish(args.topic, env, tenant=env.get("tenant"),
+                    key=env.get("finding", {}).get("rule_id"))
+        published += 1
+    for err in errs:
+        bus.backend.publish(INGEST_DLQ_TOPIC, {**err, "ts": int(time.time() * 1000)})
+    print(json.dumps({"published": published, "dlq": len(errs), "topic": args.topic}))
+
+
 def cmd_bridge(args):
     # delegue au module de pont (memes variables d'env)
     import sentinel_bus_bridge
@@ -228,6 +270,22 @@ def build_parser():
     g.add_argument("--once", action="store_true")
     g.add_argument("--run", action="store_true")
     br.set_defaults(func=cmd_bridge)
+
+    cn = sub.add_parser("connectors", help="ingestion multi-source (EDR/cloud/identite) -> OCSF")
+    cs = cn.add_subparsers(dest="ccmd", required=True)
+    cs.add_parser("sources", help="sources prises en charge").set_defaults(func=cmd_conn_sources)
+    nz = cs.add_parser("normalize", help="normalise un evenement (fichier JSON/JSONL ou -)")
+    nz.add_argument("file")
+    nz.add_argument("--source", default="", choices=["", *sentinel_connectors.SOURCES])
+    nz.add_argument("--tenant", default="default")
+    nz.add_argument("--jsonl", action="store_true", help="une entree JSON par ligne")
+    nz.set_defaults(func=cmd_conn_normalize)
+    ig = cs.add_parser("ingest", help="normalise un JSONL et publie sur le bus (events.<tenant>)")
+    ig.add_argument("file")
+    ig.add_argument("--source", default="", choices=["", *sentinel_connectors.SOURCES])
+    ig.add_argument("--tenant", default="default")
+    ig.add_argument("--topic", default="events")
+    ig.set_defaults(func=cmd_conn_ingest)
     return p
 
 

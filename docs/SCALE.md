@@ -13,6 +13,7 @@ Cette approche évite le piège du *big-bang* : vous ne troquez pas votre avanta
 |---|---|---|---|---|---|
 | **0** | **Bus sémantique** (DLQ, replay, topics/tenant) | fichier (journaux segmentés) | Kafka / Redpanda | ⭐ 1 | **GA** |
 | **0** | **Normalisation OCSF-lite** | intégré | — | ⭐ 1 | **GA** |
+| **0** | **Connecteurs multi-source** (CloudTrail, Entra ID, CrowdStrike) | adaptateurs intégrés | — | ⭐ 1 | **GA** |
 | 1 | Threat intelligence (CTI) | enrichissement local | OpenCTI / MISP | 2 | beta |
 | 1 | Mémoire vectorielle (RAG copilot) | index fichier (cosinus) | Qdrant | 2 | beta |
 | 1 | Ontologie graphe | requêtes sur index | Neo4j | 4 | planned |
@@ -45,18 +46,29 @@ Le seul **vrai manque structurel** de la plateforme était la résilience d'inge
 - **Replay** : rejeu par plage de temps, par offset, ou **depuis la DLQ** (on corrige le décodeur, on rejoue).
 - **Rétention** : compaction automatique par âge (timer quotidien).
 - **Normalisation OCSF-lite** : chaque alerte Wazuh devient une enveloppe inspirée d'OCSF (famille, sévérité 1–6, observables IP/user/host/hash/CVE), le document original conservé sous `raw`.
+- **Connecteurs multi-source** : au-delà de Wazuh, des adaptateurs mappent **AWS CloudTrail** (cloud/identité), **Microsoft Entra ID** (identité) et **CrowdStrike Falcon** (EDR) vers la **même enveloppe OCSF-lite** — donc le même bus, la même détection ATT&CK et les mêmes playbooks. Auto-détection de la source par signature ; source inconnue → DLQ.
 
 ### Architecture
 
 ```
-alerts.json (Wazuh)
-   │  tail idempotent (inode+offset persistés)
+Wazuh · CloudTrail · Entra ID · CrowdStrike
+   │  tail idempotent (Wazuh) / lot JSONL (connecteurs)
    ▼
-sentinel-scale-bridge  ──►  normalisation OCSF-lite  ──►  bus: events.<tenant>
-                                     │ (erreur)                     │
-                                     ▼                              ▼
-                              events.ingest.dlq            consommateurs (copilot, exporteurs, agents…)
+sentinel_connectors.normalize  ──►  enveloppe OCSF-lite commune  ──►  bus: events.<tenant>
+                                     │ (source inconnue / illisible)          │
+                                     ▼                                        ▼
+                              events.ingest.dlq        détection ATT&CK → playbooks · copilot · exporteurs
 ```
+
+### Ingestion multi-source
+
+```bash
+sentinel-scale connectors sources                                   # wazuh, cloudtrail, entra_id, crowdstrike
+sentinel-scale connectors normalize event.json --source cloudtrail  # aperçu d'une enveloppe
+sentinel-scale connectors ingest falcon.jsonl --source crowdstrike  # publie sur events.<tenant>
+```
+
+Chaque adaptateur produit un `finding.mitre` : une alerte EDR, un événement CloudTrail de suppression de trace (`StopLogging` → T1562) ou un échec de connexion Entra ID (code 50126 → T1110) atteignent automatiquement la bibliothèque de détection et le playbook associé. **Le cloisonnement par tenant est préservé** (`events.<tenant>`) et prouvé par test d'intégration.
 
 ### Activer
 

@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""SENTINEL-AGENTIC-SOC — Scale edition · connecteurs d'ingestion multi-source.
+
+Le pont historique (sentinel_bus_bridge) n'ingere que des alertes Wazuh. Un SOC
+managé corrèle bien au-dela : EDR, cloud, identité. Ce module est la couche
+d'ADAPTATION : il mappe un evenement d'une source tierce vers la MEME enveloppe
+OCSF-lite que `sentinel_ocsf.normalize` (Wazuh), de sorte que toutes les sources
+convergent vers le meme bus cloisonné par tenant, puis le meme pipeline de
+detection (content/sentinel_detections.enrich) et de playbooks.
+
+Sources prises en charge (schemas JSON reels) :
+  - wazuh       : delegue a sentinel_ocsf.normalize (canonique) ;
+  - cloudtrail  : AWS CloudTrail (plan de controle cloud, identite/API) ;
+  - entra_id    : Microsoft Entra ID / Azure AD — journaux de connexion ;
+  - crowdstrike : CrowdStrike Falcon — DetectionSummaryEvent (EDR endpoint).
+
+Principes : fonctions PURES, stdlib uniquement, deterministes (aucun effet). Le
+document source est conserve sous "raw" (enrichir, jamais appauvrir). Une source
+inconnue ou un evenement illisible leve ValueError — a charge de l'appelant de le
+router en DLQ (jamais perdre, jamais bloquer).
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import sentinel_ocsf as ocsf  # noqa: E402
+
+PRODUCT = "SENTINEL-AGENTIC-SOC"
+VENDOR = "Optimium Nexus"
+SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike")
+
+# Libelle de severite -> OCSF severity_id (1 Informational .. 6 Critical).
+_SEV_LABEL = {
+    "info": 1, "informational": 1, "low": 3, "medium": 4, "moderate": 4,
+    "high": 5, "critical": 6, "severe": 6,
+}
+
+
+def _sev(label, default=4):
+    return _SEV_LABEL.get(str(label).strip().lower(), default)
+
+
+def _dedupe_observables(pairs):
+    """[(type, value), ...] -> observables OCSF dedupliquees, ordre stable."""
+    seen, out = set(), []
+    for kind, value in pairs:
+        if value in (None, ""):
+            continue
+        item = (kind, str(value)[:256])
+        if item not in seen:
+            seen.add(item)
+            out.append({"type": item[0], "value": item[1]})
+    return out
+
+
+def _envelope(family, *, severity_id, time, message, feature, tenant, raw,
+              mitre=None, tactic=None, rule_id=None, level=None,
+              device=None, observables=None):
+    """Construit l'enveloppe OCSF-lite — MEME schema que sentinel_ocsf.normalize."""
+    class_uid, class_name = ocsf.CLASS.get(family, ocsf.CLASS["security"])
+    return {
+        "class_uid": class_uid,
+        "class_name": class_name,
+        "family": family,
+        "severity_id": severity_id,
+        "time": time,
+        "time_ms": ocsf._ts_ms(time),
+        "message": message,
+        "finding": {"rule_id": rule_id, "level": level, "mitre": mitre, "tactic": tactic},
+        "device": device or {"hostname": None, "uid": None, "ip": None},
+        "observables": observables or [],
+        "metadata": {
+            "product": {"name": PRODUCT, "vendor_name": VENDOR, "feature": feature},
+            "version": "ocsf-lite/1.0",
+        },
+        "tenant": tenant,
+        "raw": raw,
+    }
+
+
+def _tenant(event, keys, default):
+    """Premier identifiant de tenant non vide parmi `keys`, sinon `default`."""
+    override = event.get("sentinel_tenant")
+    if isinstance(override, str) and override.strip():
+        return override.strip().lower()
+    for k in keys:
+        v = event.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip().lower()
+    return str(default).lower()
+
+
+# --------------------------------------------------------------------------
+# AWS CloudTrail — plan de controle (identite/API). eventName -> (famille, ATT&CK).
+# Techniques restreintes au catalogue de detection (content/sentinel_detections).
+_CLOUDTRAIL = {
+    "CreateUser": ("authentication", "T1136", "TA0003", "high"),
+    "CreateAccessKey": ("authentication", "T1136", "TA0003", "high"),
+    "CreateLoginProfile": ("authentication", "T1136", "TA0003", "high"),
+    "StopLogging": ("detection", "T1562", "TA0005", "high"),
+    "DeleteTrail": ("detection", "T1562", "TA0005", "high"),
+    "DeleteFlowLogs": ("detection", "T1562", "TA0005", "high"),
+    "GetSecretValue": ("authentication", "T1552", "TA0006", "medium"),
+    "BatchGetSecretValue": ("authentication", "T1552", "TA0006", "high"),
+    "DeleteBucket": ("file", "T1485", "TA0040", "critical"),
+    "DeleteDBInstance": ("file", "T1485", "TA0040", "critical"),
+    "AuthorizeSecurityGroupIngress": ("network", "T1562", "TA0005", "medium"),
+}
+
+
+def from_cloudtrail(event, default_tenant="default"):
+    if not isinstance(event, dict) or "eventName" not in event:
+        raise ValueError("evenement CloudTrail invalide")
+    name = str(event.get("eventName"))
+    err = event.get("errorCode")
+    if name == "ConsoleLogin":
+        failed = str(_result(event)).lower() == "failure" or err
+        fam, mitre, tactic, sev = (
+            ("authentication", "T1110", "TA0006", "high") if failed
+            else ("authentication", "T1078", "TA0001", "medium"))
+    else:
+        fam, mitre, tactic, sev = _CLOUDTRAIL.get(
+            name, ("security", None, None, "low"))
+    actor = ocsf._dig(event, "userIdentity.arn") or ocsf._dig(event, "userIdentity.userName")
+    obs = _dedupe_observables([
+        ("ip", event.get("sourceIPAddress")),
+        ("user", actor),
+        ("hostname", event.get("recipientAccountId")),
+    ])
+    msg = f"CloudTrail {name}" + (f" ({err})" if err else "")
+    return _envelope(
+        fam, severity_id=_sev(sev), time=event.get("eventTime"), message=msg,
+        feature="AWS CloudTrail", tenant=_tenant(event, ("recipientAccountId",), default_tenant),
+        raw=event, mitre=mitre, tactic=tactic, rule_id=name,
+        device={"hostname": event.get("recipientAccountId"),
+                "uid": event.get("awsRegion"), "ip": None},
+        observables=obs)
+
+
+def _result(event):
+    re = event.get("responseElements")
+    if isinstance(re, dict):
+        return re.get("ConsoleLogin")
+    return None
+
+
+# --------------------------------------------------------------------------
+# Microsoft Entra ID / Azure AD — journaux de connexion.
+# Codes d'echec d'authentification classiques (invalid/locked/expired/MFA).
+_ENTRA_FAIL = {50126, 50053, 50055, 50056, 50074, 50076}
+
+
+def from_entra_id(event, default_tenant="default"):
+    if not isinstance(event, dict) or "userPrincipalName" not in event:
+        raise ValueError("evenement Entra ID invalide")
+    code = ocsf._dig(event, "status.errorCode")
+    try:
+        code = int(code)
+    except (TypeError, ValueError):
+        code = None
+    risky = str(event.get("riskState", "")).lower() in ("atrisk", "confirmed")
+    if code in _ENTRA_FAIL:
+        mitre, tactic, sev = "T1110", "TA0006", "high"
+        msg = "Entra ID: echec d'authentification"
+    elif risky:
+        mitre, tactic, sev = "T1078", "TA0001", "high"
+        msg = "Entra ID: connexion a risque (compte valide)"
+    else:
+        mitre, tactic, sev = None, None, "info"
+        msg = "Entra ID: connexion"
+    obs = _dedupe_observables([
+        ("ip", event.get("ipAddress")),
+        ("user", event.get("userPrincipalName")),
+    ])
+    return _envelope(
+        "authentication", severity_id=_sev(sev), time=event.get("createdDateTime"),
+        message=msg, feature="Microsoft Entra ID",
+        tenant=_tenant(event, ("resourceTenantId", "homeTenantId"), default_tenant),
+        raw=event, mitre=mitre, tactic=tactic, rule_id=event.get("appId") or "signin",
+        device={"hostname": event.get("appDisplayName"), "uid": None, "ip": event.get("ipAddress")},
+        observables=obs)
+
+
+# --------------------------------------------------------------------------
+# CrowdStrike Falcon — DetectionSummaryEvent. Porte directement la technique ATT&CK.
+_CS_SEV = {1: "info", 2: "low", 3: "medium", 4: "high", 5: "critical"}
+
+
+def from_crowdstrike(event, default_tenant="default"):
+    if not isinstance(event, dict):
+        raise ValueError("evenement CrowdStrike invalide")
+    body = event.get("event") if isinstance(event.get("event"), dict) else event
+    if "DetectName" not in body and "TechniqueId" not in body and "Technique" not in body:
+        raise ValueError("evenement CrowdStrike invalide")
+    technique = body.get("TechniqueId") or body.get("Technique")
+    mitre = str(technique).strip() if technique else None
+    sev_label = body.get("SeverityName") or _CS_SEV.get(body.get("Severity"), "medium")
+    obs = _dedupe_observables([
+        ("ip", body.get("LocalIP")),
+        ("hostname", body.get("ComputerName")),
+        ("user", body.get("UserName")),
+        ("hash", body.get("SHA256HashData")),
+        ("file", body.get("FileName") or body.get("FilePath")),
+    ])
+    msg = f"CrowdStrike: {body.get('DetectName') or body.get('DetectDescription') or 'detection'}"
+    ts = (body.get("timestamp") or ocsf._dig(event, "metadata.eventCreationTime")
+          or body.get("ProcessStartTime"))
+    return _envelope(
+        "detection", severity_id=_sev(sev_label), time=ts,
+        message=msg, feature="CrowdStrike Falcon",
+        tenant=_tenant(body, ("cid",), default_tenant), raw=event,
+        mitre=mitre, tactic=body.get("Tactic"), rule_id=body.get("DetectId") or body.get("DetectName"),
+        device={"hostname": body.get("ComputerName"), "uid": body.get("AgentIdString"),
+                "ip": body.get("LocalIP")},
+        observables=obs)
+
+
+_ADAPTERS = {
+    "cloudtrail": from_cloudtrail,
+    "entra_id": from_entra_id,
+    "crowdstrike": from_crowdstrike,
+}
+
+
+def detect_source(event):
+    """Devine la source d'un evenement par ses champs signature. None si indecis."""
+    if not isinstance(event, dict):
+        return None
+    if isinstance(event.get("rule"), dict) and "id" in event["rule"]:
+        return "wazuh"
+    if "eventName" in event and "eventSource" in event:
+        return "cloudtrail"
+    if "userPrincipalName" in event and "status" in event:
+        return "entra_id"
+    body = event.get("event") if isinstance(event.get("event"), dict) else event
+    if isinstance(body, dict) and ("DetectName" in body or "TechniqueId" in body):
+        return "crowdstrike"
+    return None
+
+
+def normalize(event, source=None, default_tenant="default"):
+    """Normalise un evenement (toute source) en enveloppe OCSF-lite. `source`
+    force l'adaptateur ; sinon auto-detection. Leve ValueError si la source est
+    inconnue ou l'evenement illisible."""
+    src = (source or detect_source(event) or "").lower()
+    if src == "wazuh":
+        env = ocsf.normalize(event)
+        if default_tenant != "default" and env.get("tenant") == "default":
+            env["tenant"] = str(default_tenant).lower()
+        return env
+    adapter = _ADAPTERS.get(src)
+    if adapter is None:
+        raise ValueError(f"source inconnue: {src or '?'}")
+    return adapter(event, default_tenant=default_tenant)
+
+
+def ingest(events, source=None, default_tenant="default"):
+    """Normalise un lot. Retourne (enveloppes, erreurs) — les evenements
+    illisibles sont collectes, jamais levés (pour un routage DLQ par l'appelant)."""
+    envelopes, errors = [], []
+    for i, ev in enumerate(events):
+        try:
+            envelopes.append(normalize(ev, source=source, default_tenant=default_tenant))
+        except ValueError as exc:
+            errors.append({"index": i, "error": str(exc)})
+    return envelopes, errors

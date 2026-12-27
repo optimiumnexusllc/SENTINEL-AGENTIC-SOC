@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Tests des connecteurs d'ingestion multi-source — stdlib unittest, sans service.
+
+Lancer : python3 -m unittest discover -s scale/tests -v
+"""
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import sentinel_connectors as conn  # noqa: E402
+import sentinel_bus as B            # noqa: E402
+
+CLOUDTRAIL = {
+    "eventSource": "iam.amazonaws.com", "eventName": "CreateUser",
+    "eventTime": "2026-12-27T09:00:00Z", "sourceIPAddress": "203.0.113.5",
+    "userIdentity": {"arn": "arn:aws:iam::111:user/adm"},
+    "recipientAccountId": "acct-alpha", "awsRegion": "eu-west-1",
+}
+ENTRA = {
+    "userPrincipalName": "bob@corp.com", "status": {"errorCode": 50126},
+    "ipAddress": "198.51.100.9", "createdDateTime": "2026-12-27T09:01:00Z",
+    "appDisplayName": "Office365", "resourceTenantId": "CORP",
+}
+CROWDSTRIKE = {
+    "metadata": {"eventType": "DetectionSummaryEvent", "eventCreationTime": "2026-12-27T09:02:00Z"},
+    "event": {"DetectName": "Ransomware", "TechniqueId": "T1486", "Tactic": "Impact",
+              "ComputerName": "WS-42", "LocalIP": "10.0.0.9", "SHA256HashData": "ab12",
+              "SeverityName": "Critical", "cid": "cust-7"},
+}
+WAZUH = {
+    "rule": {"id": "100901", "level": 12, "groups": ["authentication_failed", "sshd"],
+             "mitre": {"id": ["T1110"]}, "description": "SSH brute"},
+    "agent": {"id": "3", "name": "srv", "ip": "10.0.0.7"},
+    "data": {"srcip": "203.0.113.9", "sentinel_tenant": "defense"},
+    "timestamp": "2026-12-27T09:03:00+0000",
+}
+
+ENVELOPE_KEYS = {"class_uid", "class_name", "family", "severity_id", "time",
+                 "time_ms", "message", "finding", "device", "observables",
+                 "metadata", "tenant", "raw"}
+SEV_HIGH = 5
+SEV_CRITICAL = 6
+
+
+class TestDetectSource(unittest.TestCase):
+    def test_signatures(self):
+        self.assertEqual(conn.detect_source(CLOUDTRAIL), "cloudtrail")
+        self.assertEqual(conn.detect_source(ENTRA), "entra_id")
+        self.assertEqual(conn.detect_source(CROWDSTRIKE), "crowdstrike")
+        self.assertEqual(conn.detect_source(WAZUH), "wazuh")
+        self.assertIsNone(conn.detect_source({"nope": 1}))
+        self.assertIsNone(conn.detect_source("not-a-dict"))
+
+
+class TestSchemaParity(unittest.TestCase):
+    def test_all_sources_same_envelope_schema(self):
+        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH):
+            env = conn.normalize(ev)
+            self.assertEqual(set(env), ENVELOPE_KEYS, conn.detect_source(ev))
+            self.assertEqual(set(env["finding"]), {"rule_id", "level", "mitre", "tactic"})
+            self.assertEqual(env["raw"], ev)
+
+
+class TestCloudTrail(unittest.TestCase):
+    def test_create_user_maps_to_persistence(self):
+        env = conn.normalize(CLOUDTRAIL)
+        self.assertEqual(env["family"], "authentication")
+        self.assertEqual(env["finding"]["mitre"], "T1136")
+        self.assertEqual(env["tenant"], "acct-alpha")
+        self.assertEqual(env["metadata"]["product"]["feature"], "AWS CloudTrail")
+        self.assertIn({"type": "ip", "value": "203.0.113.5"}, env["observables"])
+
+    def test_console_login_failure_is_brute_force(self):
+        ev = {"eventSource": "signin", "eventName": "ConsoleLogin",
+              "eventTime": "2026-12-27T09:00:00Z", "errorCode": "Failed authentication",
+              "recipientAccountId": "a"}
+        env = conn.normalize(ev)
+        self.assertEqual(env["finding"]["mitre"], "T1110")
+        self.assertEqual(env["severity_id"], SEV_HIGH)
+
+
+class TestEntraId(unittest.TestCase):
+    def test_failed_signin_is_brute_force(self):
+        env = conn.normalize(ENTRA)
+        self.assertEqual(env["finding"]["mitre"], "T1110")
+        self.assertEqual(env["tenant"], "corp")
+        self.assertEqual(env["severity_id"], SEV_HIGH)
+
+    def test_risky_success_is_valid_accounts(self):
+        ev = {**ENTRA, "status": {"errorCode": 0}, "riskState": "atRisk"}
+        env = conn.normalize(ev)
+        self.assertEqual(env["finding"]["mitre"], "T1078")
+
+
+class TestCrowdStrike(unittest.TestCase):
+    def test_technique_passthrough_and_severity(self):
+        env = conn.normalize(CROWDSTRIKE)
+        self.assertEqual(env["family"], "detection")
+        self.assertEqual(env["finding"]["mitre"], "T1486")
+        self.assertEqual(env["severity_id"], SEV_CRITICAL)
+        self.assertEqual(env["tenant"], "cust-7")
+        self.assertIn({"type": "hash", "value": "ab12"}, env["observables"])
+
+
+class TestDispatchAndRobustness(unittest.TestCase):
+    def test_wazuh_passthrough(self):
+        env = conn.normalize(WAZUH)
+        self.assertEqual(env["tenant"], "defense")
+        self.assertEqual(env["finding"]["mitre"], ["T1110"])
+
+    def test_unknown_source_raises(self):
+        with self.assertRaises(ValueError):
+            conn.normalize({"totally": "unknown"})
+
+    def test_forced_source_validates_shape(self):
+        with self.assertRaises(ValueError):
+            conn.normalize({"no": "fields"}, source="cloudtrail")
+
+    def test_ingest_collects_errors_without_raising(self):
+        envs, errs = conn.ingest([CLOUDTRAIL, {"junk": 1}, ENTRA])
+        self.assertEqual(len(envs), 2)
+        self.assertEqual(len(errs), 1)
+        self.assertEqual(errs[0]["index"], 1)
+
+    def test_tenant_override_key(self):
+        env = conn.normalize({**CLOUDTRAIL, "sentinel_tenant": "Override"})
+        self.assertEqual(env["tenant"], "override")
+
+
+class TestBusIntegration(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.bus = B.Bus(root=self.d)
+
+    def test_multisource_converges_to_isolated_tenant_topics(self):
+        # CrowdStrike rattache au meme tenant que l'Entra pour prouver que DEUX
+        # sources differentes convergent dans le meme topic cloisonne.
+        cs_corp = {"event": {**CROWDSTRIKE["event"], "cid": "corp"}}
+        envs, errs = conn.ingest([CLOUDTRAIL, ENTRA, cs_corp, WAZUH])
+        self.assertEqual(errs, [])
+        for env in envs:
+            self.bus.publish("events", env, tenant=env["tenant"])
+        topics = self.bus.topics()
+        # Quatre sources -> trois tenants distincts, chacun cloisonne.
+        for tenant in ("acct-alpha", "corp", "defense"):
+            self.assertIn(f"events.{tenant}", topics)
+        # Isolation : le tenant corp ne voit que ses 2 evenements (Entra + CrowdStrike).
+        corp = self.bus.consumer("g", "events", tenant="corp").poll()
+        self.assertEqual(len(corp), 2)
+        features = {r[1]["v"]["metadata"]["product"]["feature"] for r in corp}
+        self.assertEqual(features, {"Microsoft Entra ID", "CrowdStrike Falcon"})
+
+
+if __name__ == "__main__":
+    unittest.main()
