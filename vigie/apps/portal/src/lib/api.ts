@@ -7,6 +7,7 @@ import type {
   CreatedTenant,
   DashboardSummary,
   Worklist,
+  Scorecard,
   OpenDeadlines,
   PlatformComplianceOverview,
   IssueAllReport,
@@ -379,6 +380,12 @@ export async function getWorklist(token: string): Promise<Worklist> {
   const res = await fetch(`${apiBase()}/v1/dashboard/worklist`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API worklist a répondu ${res.status}`);
   return (await res.json()) as Worklist;
+}
+
+export async function getScorecard(token: string): Promise<Scorecard> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/scorecard`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API scorecard a répondu ${res.status}`);
+  return (await res.json()) as Scorecard;
 }
 
 // ---- SOAR / playbooks ----

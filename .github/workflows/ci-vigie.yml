@@ -209,7 +209,11 @@ jobs:
           assert '/vulnerabilities/{id}/remediate' in d['paths'], 'route remediate absente'
           rem = d['paths']['/vulnerabilities/remediation-metrics']['get']['responses']['200']['content']['application/json']['schema']['properties']
           assert {'mttr_minutes', 'remediated', 'open', 'unassigned_open'} <= set(rem), set(rem)
-          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation OK — contrat complet')
+          assert '/dashboard/scorecard' in d['paths'], 'route scorecard absente'
+          sc = d['paths']['/dashboard/scorecard']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert sc['grade']['enum'] == ['A', 'B', 'C', 'D', 'F'], sc['grade']
+          assert {'score', 'incidents', 'vulnerabilities', 'findings'} <= set(sc), set(sc)
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

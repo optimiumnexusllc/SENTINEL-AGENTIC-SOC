@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { DashboardService, type DashboardSummary } from './dashboard.service';
 import type { Worklist } from './worklist';
+import type { Scorecard } from './scorecard';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -18,5 +19,10 @@ export class DashboardController {
   @Get('worklist')
   worklist(@Req() req: AuthedRequest): Promise<Worklist> {
     return this.svc.worklist(req.auth.tenant);
+  }
+
+  @Get('scorecard')
+  scorecard(@Req() req: AuthedRequest): Promise<Scorecard> {
+    return this.svc.scorecard(req.auth.tenant);
   }
 }

@@ -1186,7 +1186,7 @@ contrôle déterministe.
 > `acknowledgeIncident`, server action `ackIncidentAction` ; validation/audit **côté
 > API**. Chargement du résumé **résilient** (try/catch). Tests : `incident-sla-api.test`
 > **3** (résumé, ack + 404, 403) + `IncidentsTable` **2** (colonne masquée sans droit,
-> bouton sur incident ouvert seulement) → portail **145**. Capture
+> bouton sur incident ouvert seulement) → portail **147**. Capture
 > `incident-ack-portal.png`.
 
 > ✅ **Posture SLA d'acquittement du parc (métrique + alerte)** : symétrie avec le
@@ -1222,7 +1222,7 @@ contrôle déterministe.
 > donc hors vue tenant). OpenAPI : chemin `/dashboard/summary` ajouté avec le bloc
 > `posture`. Portail : type `TenantPosture`, bandeau `role=status` (libellé + liste,
 > jamais la couleur seule) sur l'accueil. Tests : `tenant-posture.spec` **+4** + e2e
-> posture (verdict ok puis dégradé après antidatage) → API **291** ; portail **145** ;
+> posture (verdict ok puis dégradé après antidatage) → API **291** ; portail **147** ;
 > RLS **12/12**. Capture `tenant-posture.png`. RUNBOOK §20.
 
 > ✅ **Worklist « à traiter » du tenant** : le verdict de posture dit *qu'il y a* du
@@ -1234,7 +1234,7 @@ contrôle déterministe.
 > `/dashboard/worklist`. Portail : type `Worklist`, composant `WorklistPanel` affiché
 > sur l'accueil quand la posture dégrade (liens vers les vues, retard lisible, WCAG).
 > Tests : `worklist.spec` **+6** + e2e (worklist non vide + tri, isolation tenant B
-> vide) ; portail **+2** → API **291** ; portail **145** ; RLS **12/12**. Capture
+> vide) ; portail **+2** → API **291** ; portail **147** ; RLS **12/12**. Capture
 > `worklist.png`. RUNBOOK §20.
 
 > ✅ **Cycle de vie de l'incident (case management + MTTA/MTTR)** : adresse la
@@ -1253,7 +1253,7 @@ contrôle déterministe.
 > ligne MTTA/MTTR sur la page incidents (dégradation honnête). Tests :
 > `incident-lifecycle.spec` **+12** + e2e (assign audité, 400 vide, resolve + MTTR +
 > isolation 404) ; RLS **contrôle 13** (agrégat lifecycle inter-tenant sans fuite) →
-> API **306** ; portail **145** ; RLS **13/13**. Capture `incident-lifecycle.png`.
+> API **306** ; portail **147** ; RLS **13/13**. Capture `incident-lifecycle.png`.
 > RUNBOOK §21.
 
 > ✅ **Cycle de remédiation des vulnérabilités (MTTR)** : symétrique du cycle de
@@ -1270,7 +1270,22 @@ contrôle déterministe.
 > `_unassigned_open`) + alerte `VigieVulnNonAssignees`. Portail : ligne MTTR sur la
 > page vulnérabilités. Tests : `remediation.spec` **+6** + e2e (assign audité, 400
 > vide, remediate + MTTR + isolation 404) ; RLS **contrôle 14** → API **314** ;
-> portail **145** ; RLS **14/14**. Capture `remediation.png`. RUNBOOK §22.
+> portail **147** ; RLS **14/14**. Capture `remediation.png`. RUNBOOK §22.
+
+> ✅ **Carte de score du tenant (capstone KPI)** : unifie tout le travail de
+> métriques en une **note globale déterministe A→F**. `GET /dashboard/scorecard`
+> compose réponse aux incidents (MTTA/MTTR, dépassements ack+résolution,
+> non-assignés) et remédiation des vulnérabilités (MTTR, dépassements SLA,
+> non-assignées). Module pur `scorecard.ts` : `buildScorecard` part de 100 et
+> retranche des pénalités **pondérées et documentées** (dépassement SLA ×5/×4 >
+> absence d'assignation ×2/×1) → score borné [0,100] → note A(≥90)/B/C/D/F(<60) ;
+> constats listés seulement pour les dimensions en défaut. Service :
+> `scorecard(tenant)` — une lecture RLS par table, réutilise les 4 résumés
+> existants (lifecycle, incident-SLA, remédiation, vuln-SLA), zéro nouvelle
+> fonction DB. Portail : composant `ScorecardBadge` en tête de l'accueil. Tests :
+> `scorecard.spec` **+4** + e2e (note dégradée pour A, parfaite 100/A pour B) ;
+> portail `ScorecardBadge.test` **+2** → API **319** ; portail **147** ; RLS
+> **14/14**. Capture `scorecard.png`. RUNBOOK §23.
 
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,

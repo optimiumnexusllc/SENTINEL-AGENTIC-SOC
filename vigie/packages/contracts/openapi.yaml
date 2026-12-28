@@ -218,6 +218,43 @@ paths:
                       incidents_overdue: { type: integer }
                       findings:          { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Problem' }
+  /dashboard/scorecard:
+    get:
+      summary: Carte de score du tenant (note globale A→F, capstone KPI)
+      description: >
+        Note globale déterministe (100 - pénalités pondérées) unifiant la réponse
+        aux incidents (MTTA/MTTR, dépassements d'acquittement et de résolution) et
+        la remédiation des vulnérabilités (MTTR, dépassements SLA, non-assignées).
+        Tenant-scopé (RLS). Les constats n'apparaissent que pour les dimensions en
+        défaut. MTTA/MTTR null si aucun échantillon.
+      responses:
+        '200':
+          description: Carte de score
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at:    { type: string, format: date-time }
+                  grade: { type: string, enum: [A, B, C, D, F] }
+                  score: { type: integer, minimum: 0, maximum: 100 }
+                  incidents:
+                    type: object
+                    properties:
+                      mtta_minutes:       { type: number, nullable: true }
+                      mttr_minutes:       { type: number, nullable: true }
+                      ack_overdue:        { type: integer }
+                      resolution_overdue: { type: integer }
+                      unassigned_open:    { type: integer }
+                  vulnerabilities:
+                    type: object
+                    properties:
+                      mttr_minutes:    { type: number, nullable: true }
+                      open:            { type: integer }
+                      sla_overdue:     { type: integer }
+                      unassigned_open: { type: integer }
+                  findings: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
   /dashboard/worklist:
     get:
       summary: Worklist « à traiter » du tenant (lecture seule)

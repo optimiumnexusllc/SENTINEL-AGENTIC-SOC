@@ -126,6 +126,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Cycle de remédiation des vulnérabilités — assignation, correction, et MTTR par tenant + agrégat Prometheus](docs/screenshots/remediation.png)
 
+![Carte de score du tenant — note globale A→F unifiant réponse incidents et remédiation vulnérabilités (capstone KPI)](docs/screenshots/scorecard.png)
+
 ![Posture du tenant sur le tableau de bord — verdict ok/dégradé par tenant, dérivé des SLA remédiation + acquittement](docs/screenshots/tenant-posture.png)
 
 ![Worklist « à traiter » du tenant — éléments réellement en dépassement, triés du plus urgent au moins urgent](docs/screenshots/worklist.png)
@@ -151,8 +153,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **314** +
-> portail **145** + isolation RLS **14 contrôles** + overlays HA validés par schéma
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **319** +
+> portail **147** + isolation RLS **14 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :
 > [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).

@@ -10,6 +10,7 @@ const TENANT_A = 'd1d1d1d1-dddd-4ddd-8ddd-dddddddddddd';
 const TENANT_B = 'd2d2d2d2-dddd-4ddd-8ddd-dddddddddddd';
 const LEVEL_S1 = 12;
 const LEVEL_VULN = 10;
+const PERFECT_SCORE = 100;
 const BOTH_FRONTS = 2;
 const CVSS = 9.1;
 
@@ -105,6 +106,19 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(secs).toEqual(sorted);
   });
 
+  it('scorecard : note dégradée avec constats quand A est en dépassement', async () => {
+    // L'état antidaté du test « posture dégradée » persiste pour A.
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/scorecard')
+      .set('Authorization', `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['analyst'] })}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(['A', 'B', 'C', 'D', 'F']).toContain(res.body.grade);
+    expect(res.body.score).toBeLessThan(PERFECT_SCORE);
+    expect(res.body.grade).not.toBe('A');
+    expect(res.body.findings.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.vulnerabilities.sla_overdue).toBeGreaterThanOrEqual(1);
+  });
+
   it('isole les agrégats : le tenant B ne voit rien', async () => {
     const token = `Bearer ${await oidc.sign({ sub: 'b', tenant: TENANT_B, roles: ['analyst'] })}`;
     const res = await request(app.getHttpServer())
@@ -122,5 +136,12 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(work.status).toBe(HttpStatus.OK);
     expect(work.body.vulnerabilities).toHaveLength(0);
     expect(work.body.incidents).toHaveLength(0);
+    // La scorecard de B est parfaite (aucune donnée -> note A, score 100).
+    const sc = await request(app.getHttpServer())
+      .get('/v1/dashboard/scorecard')
+      .set('Authorization', token);
+    expect(sc.status).toBe(HttpStatus.OK);
+    expect(sc.body.grade).toBe('A');
+    expect(sc.body.score).toBe(PERFECT_SCORE);
   });
 });

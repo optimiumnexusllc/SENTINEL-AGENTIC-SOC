@@ -10,6 +10,9 @@ import {
   type VulnWorkRow,
   type IncidentWorkRow,
 } from './worklist';
+import { summarizeLifecycle, type LifecycleRow } from '../incidents/incident-lifecycle';
+import { summarizeRemediation, type RemediationRow } from '../vulnerabilities/remediation';
+import { buildScorecard, type Scorecard } from './scorecard';
 
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
@@ -140,6 +143,81 @@ export class DashboardService {
         status: r.status,
       }));
       return buildWorklist(vulnWork, incWork, nowMs);
+    });
+  }
+
+  /**
+   * Carte de score (scorecard) du tenant — note globale A→F unifiant la réponse
+   * aux incidents (MTTA/MTTR, dépassements) et la remédiation des vulnérabilités
+   * (MTTR, dépassements SLA, non-assignées). Une lecture RLS par table ; la note
+   * est calculée par buildScorecard (déterministe).
+   */
+  scorecard(tenant: string): Promise<Scorecard> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const incRows = (
+        await c.query<{
+          aware_at: Date | null;
+          acknowledged_at: Date | null;
+          ack_due: Date | null;
+          resolution_due: Date | null;
+          resolved_at: Date | null;
+          status: string;
+          severity: string | null;
+          assigned_to: string | null;
+        }>(
+          'SELECT aware_at, acknowledged_at, ack_due, resolution_due, resolved_at, status, severity, assigned_to FROM incident',
+        )
+      ).rows;
+      const vulnRows = (
+        await c.query<{
+          created_at: Date | null;
+          fixed_at: Date | null;
+          sla_due: Date | null;
+          state: string;
+          band: string | null;
+          accepted_until: Date | null;
+          assigned_to: string | null;
+        }>('SELECT created_at, fixed_at, sla_due, state, band, accepted_until, assigned_to FROM vulnerability')
+      ).rows;
+      const iso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
+
+      const lifecycleRows: LifecycleRow[] = incRows.map((r) => ({
+        aware_at: iso(r.aware_at),
+        acknowledged_at: iso(r.acknowledged_at),
+        resolution_due: iso(r.resolution_due),
+        resolved_at: iso(r.resolved_at),
+        status: r.status,
+        assigned_to: r.assigned_to,
+      }));
+      const incidentSlaRows: IncidentSlaRow[] = incRows.map((r) => ({
+        ack_due: iso(r.ack_due),
+        acknowledged_at: iso(r.acknowledged_at),
+        status: r.status,
+        severity: r.severity,
+      }));
+      const remediationRows: RemediationRow[] = vulnRows.map((r) => ({
+        created_at: iso(r.created_at),
+        fixed_at: iso(r.fixed_at),
+        state: r.state,
+        assigned_to: r.assigned_to,
+      }));
+      const vulnSlaRows: SlaRow[] = vulnRows.map((r) => ({
+        sla_due: iso(r.sla_due),
+        state: r.state,
+        band: r.band,
+        accepted_until: iso(r.accepted_until),
+      }));
+
+      return buildScorecard(
+        {
+          incidentLifecycle: summarizeLifecycle(lifecycleRows, nowMs),
+          incidentSla: summarizeIncidentSla(incidentSlaRows, nowMs),
+          remediation: summarizeRemediation(remediationRows, nowMs),
+          vulnSla: summarizeSla(vulnSlaRows, nowMs),
+        },
+        nowMs,
+      );
     });
   }
 }

@@ -602,5 +602,34 @@ Assignation et correction sont **auditées** (`vuln_assign`, `vuln_remediate`) e
 
 ---
 
+## 23. Carte de score du tenant (capstone KPI)
+
+Le capstone des métriques : une **note globale A→F** qui agrège les deux promesses
+d'un SOC managé — répondre vite (§21) et remédier vite (§22).
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/dashboard/scorecard" | jq
+# { grade: "A".."F", score: 0..100, incidents:{...}, vulnerabilities:{...}, findings:[...] }
+```
+
+Le score part de **100** et retranche des **pénalités pondérées** :
+
+| Manquement (par élément) | Pénalité |
+|---|---|
+| Incident non acquitté dans les délais | −5 |
+| Incident non résolu dans les délais | −5 |
+| Vulnérabilité hors délai de remédiation | −4 |
+| Incident ouvert sans analyste | −2 |
+| Vulnérabilité ouverte sans responsable | −1 |
+
+La note découle du score : **A ≥ 90 · B ≥ 80 · C ≥ 70 · D ≥ 60 · F < 60**.
+Le calcul est **déterministe** (même entrée → même note) et **tenant-scopé** (une
+lecture RLS par table ; un tenant ne voit que sa propre note ; aucune donnée → A/100).
+Les `findings` ne listent que les dimensions réellement en défaut. Au **portail**,
+le badge `ScorecardBadge` ouvre le tableau de bord (note + KPI + constats ; le sens
+passe par la lettre et le texte, jamais par la couleur seule).
+
+---
+
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
 `docs/validate_runbook.py` en intégration continue.*

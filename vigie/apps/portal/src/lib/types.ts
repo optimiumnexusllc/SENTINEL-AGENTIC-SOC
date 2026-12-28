@@ -23,6 +23,26 @@ export interface IncidentSlaSummary {
   by_severity: Record<string, { open: number; overdue: number }>;
 }
 
+export interface Scorecard {
+  at: string;
+  grade: 'A' | 'B' | 'C' | 'D' | 'F';
+  score: number;
+  incidents: {
+    mtta_minutes: number | null;
+    mttr_minutes: number | null;
+    ack_overdue: number;
+    resolution_overdue: number;
+    unassigned_open: number;
+  };
+  vulnerabilities: {
+    mttr_minutes: number | null;
+    open: number;
+    sla_overdue: number;
+    unassigned_open: number;
+  };
+  findings: string[];
+}
+
 export interface VulnRemediationSummary {
   at: string;
   mttr_minutes: number | null;

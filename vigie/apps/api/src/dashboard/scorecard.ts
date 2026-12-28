@@ -1,0 +1,115 @@
+/**
+ * CARTE DE SCORE (scorecard) du tenant — capstone KPI. Unifie les métriques
+ * opérationnelles d'un SOC managé (réponse aux incidents + remédiation des
+ * vulnérabilités) en une NOTE globale déterministe (A→F). Pur : aucune E/S.
+ *
+ * La note part de 100 et retranche des pénalités pondérées pour chaque
+ * manquement mesuré (dépassements, incidents/vulnérabilités sans responsable).
+ * La pondération est explicite et documentée : les dépassements de SLA pèsent
+ * plus que l'absence d'assignation. Reproductible à partir des mêmes entrées.
+ */
+import type { LifecycleSummary } from '../incidents/incident-lifecycle';
+import type { IncidentSlaSummary } from '../incidents/incident-sla';
+import type { RemediationSummary } from '../vulnerabilities/remediation';
+import type { SlaSummary } from '../vulnerabilities/sla';
+
+const MAX_SCORE = 100;
+const MIN_SCORE = 0;
+
+// Pondérations des pénalités (points retranchés par élément en défaut).
+const W_ACK_OVERDUE = 5; // incident non acquitté dans les délais
+const W_RESOLUTION_OVERDUE = 5; // incident non résolu dans les délais
+const W_VULN_SLA_OVERDUE = 4; // vulnérabilité hors délai de remédiation
+const W_INCIDENT_UNASSIGNED = 2; // incident ouvert sans analyste
+const W_VULN_UNASSIGNED = 1; // vulnérabilité ouverte sans responsable
+
+// Seuils de note (score minimal pour chaque lettre).
+const GRADE_A = 90;
+const GRADE_B = 80;
+const GRADE_C = 70;
+const GRADE_D = 60;
+
+export type Grade = 'A' | 'B' | 'C' | 'D' | 'F';
+
+export interface ScorecardInput {
+  readonly incidentLifecycle: LifecycleSummary;
+  readonly incidentSla: IncidentSlaSummary;
+  readonly remediation: RemediationSummary;
+  readonly vulnSla: SlaSummary;
+}
+
+export interface Scorecard {
+  readonly at: string;
+  readonly grade: Grade;
+  readonly score: number;
+  readonly incidents: {
+    readonly mtta_minutes: number | null;
+    readonly mttr_minutes: number | null;
+    readonly ack_overdue: number;
+    readonly resolution_overdue: number;
+    readonly unassigned_open: number;
+  };
+  readonly vulnerabilities: {
+    readonly mttr_minutes: number | null;
+    readonly open: number;
+    readonly sla_overdue: number;
+    readonly unassigned_open: number;
+  };
+  readonly findings: readonly string[];
+}
+
+function gradeOf(score: number): Grade {
+  if (score >= GRADE_A) return 'A';
+  if (score >= GRADE_B) return 'B';
+  if (score >= GRADE_C) return 'C';
+  if (score >= GRADE_D) return 'D';
+  return 'F';
+}
+
+/**
+ * Construit la carte de score d'un tenant à partir des résumés déjà calculés.
+ * Déterministe : même entrée → même note. Les constats n'apparaissent que pour
+ * les dimensions réellement en défaut (pas de bruit).
+ */
+export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard {
+  const ackOverdue = input.incidentSla.overdue;
+  const resolutionOverdue = input.incidentLifecycle.resolution_overdue;
+  const incidentUnassigned = input.incidentLifecycle.unassigned_open;
+  const vulnOverdue = input.vulnSla.overdue;
+  const vulnUnassigned = input.remediation.unassigned_open;
+
+  const penalty =
+    ackOverdue * W_ACK_OVERDUE +
+    resolutionOverdue * W_RESOLUTION_OVERDUE +
+    vulnOverdue * W_VULN_SLA_OVERDUE +
+    incidentUnassigned * W_INCIDENT_UNASSIGNED +
+    vulnUnassigned * W_VULN_UNASSIGNED;
+  const score = Math.max(MIN_SCORE, MAX_SCORE - penalty);
+
+  const findings: string[] = [];
+  if (ackOverdue > 0) findings.push(`${ackOverdue} incident(s) non acquitté(s) dans les délais`);
+  if (resolutionOverdue > 0) findings.push(`${resolutionOverdue} incident(s) non résolu(s) dans les délais`);
+  if (vulnOverdue > 0) findings.push(`${vulnOverdue} vulnérabilité(s) hors délai de remédiation`);
+  if (incidentUnassigned > 0) findings.push(`${incidentUnassigned} incident(s) ouvert(s) sans analyste`);
+  if (vulnUnassigned > 0) findings.push(`${vulnUnassigned} vulnérabilité(s) ouverte(s) sans responsable`);
+
+  return {
+    at: new Date(nowMs).toISOString(),
+    grade: gradeOf(score),
+    score,
+    incidents: {
+      mtta_minutes: input.incidentLifecycle.mtta_minutes,
+      mttr_minutes: input.incidentLifecycle.mttr_minutes,
+      ack_overdue: ackOverdue,
+      resolution_overdue: resolutionOverdue,
+      unassigned_open: incidentUnassigned,
+    },
+    vulnerabilities: {
+      mttr_minutes: input.remediation.mttr_minutes,
+      open: input.remediation.open,
+      sla_overdue: vulnOverdue,
+      unassigned_open: vulnUnassigned,
+    },
+    findings,
+  };
+}
