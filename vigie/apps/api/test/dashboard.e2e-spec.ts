@@ -132,6 +132,37 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(res.body.posture.verdict).toBe('degraded');
   });
 
+  it('notifications : scan idempotent, acquittement, et isolation tenant', async () => {
+    // A est en état dégradé (test précédent) -> le scan produit des notifications.
+    const tokenA = `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['responder'] })}`;
+    const scan1 = await request(app.getHttpServer()).post('/v1/notifications/scan').set('Authorization', tokenA);
+    expect(scan1.status).toBe(HttpStatus.OK);
+    expect(scan1.body.created).toBeGreaterThanOrEqual(1);
+    // Re-scan : idempotent, aucune nouvelle notification (dédup par kind).
+    const scan2 = await request(app.getHttpServer()).post('/v1/notifications/scan').set('Authorization', tokenA);
+    expect(scan2.body.created).toBe(0);
+
+    const open = await request(app.getHttpServer()).get('/v1/notifications?open=1').set('Authorization', tokenA);
+    expect(open.status).toBe(HttpStatus.OK);
+    const count = open.body.length;
+    expect(count).toBeGreaterThanOrEqual(1);
+
+    // Acquittement d'une notification -> la liste ouverte décroît.
+    const ack = await request(app.getHttpServer())
+      .post(`/v1/notifications/${open.body[0].id}/ack`)
+      .set('Authorization', tokenA);
+    expect(ack.status).toBe(HttpStatus.OK);
+    const open2 = await request(app.getHttpServer()).get('/v1/notifications?open=1').set('Authorization', tokenA);
+    expect(open2.body.length).toBe(count - 1);
+
+    // Isolation : B ne voit aucune notification de A et son scan ne crée rien.
+    const tokenB = `Bearer ${await oidc.sign({ sub: 'b', tenant: TENANT_B, roles: ['responder'] })}`;
+    const listB = await request(app.getHttpServer()).get('/v1/notifications').set('Authorization', tokenB);
+    expect(listB.body).toHaveLength(0);
+    const scanB = await request(app.getHttpServer()).post('/v1/notifications/scan').set('Authorization', tokenB);
+    expect(scanB.body.created).toBe(0);
+  });
+
   it('isole les agrégats : le tenant B ne voit rien', async () => {
     const token = `Bearer ${await oidc.sign({ sub: 'b', tenant: TENANT_B, roles: ['analyst'] })}`;
     const res = await request(app.getHttpServer())

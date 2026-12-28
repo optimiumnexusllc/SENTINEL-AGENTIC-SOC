@@ -186,6 +186,18 @@ export class DashboardService {
     });
   }
 
+  /**
+   * État opérationnel du tenant (résumés + posture) pour les consommateurs
+   * externes (ex. outbox de notifications). Une lecture RLS par table.
+   */
+  tenantState(tenant: string): Promise<{ input: ScorecardInput; posture: TenantPosture }> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const input = await this.scorecardInput(c, nowMs);
+      return { input, posture: buildTenantPosture(input.vulnSla.overdue, input.incidentSla.overdue) };
+    });
+  }
+
   /** Lecture RLS + résumés partagés par scorecard() et report() (une par table). */
   private async scorecardInput(c: PoolClient, nowMs: number): Promise<ScorecardInput> {
     const incRows = (

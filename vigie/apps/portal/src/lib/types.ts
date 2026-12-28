@@ -23,6 +23,16 @@ export interface IncidentSlaSummary {
   by_severity: Record<string, { open: number; overdue: number }>;
 }
 
+export interface Notification {
+  id: string;
+  kind: string;
+  severity: 'info' | 'warning' | 'high' | 'critical';
+  subject: string;
+  body: string;
+  created_at: string;
+  acknowledged_at: string | null;
+}
+
 export interface ExecutiveReport {
   title: string;
   tenant: string;

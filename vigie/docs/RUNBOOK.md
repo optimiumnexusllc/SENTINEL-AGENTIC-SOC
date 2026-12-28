@@ -655,5 +655,38 @@ de génération PDF côté serveur**. La page est liée depuis l'accueil du tabl
 
 ---
 
+## 25. Outbox de notifications (alerter)
+
+Dernier maillon de la boucle managée : après **mesurer** (§21-§22), **noter**
+(§23) et **livrer** (§24), on **alerte**. L'outbox enregistre l'intention
+d'alerte ; un dispatcher externe (webhook/email, hors périmètre de ce dépôt) la
+consomme et pose `delivered_at`.
+
+```bash
+# Évaluer l'état et enregistrer les notifications manquantes (idempotent)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications/scan"
+# -> { "created": N, "kinds": [...] } ; un re-scan renvoie created=0
+
+# Lister les alertes ouvertes, puis en acquitter une
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications?open=1" | jq
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications/$ID/ack"
+```
+
+**Déterministe avant effet** (CLAUDE.md §5) : `deriveNotifications` ne produit une
+intention que pour un fait mesuré (posture dégradée, incidents non acquittés/non
+résolus dans les délais, vulnérabilités hors SLA ou sans responsable). La sévérité
+monte à `critical` quand des vulnérabilités **P1** sont hors délai.
+
+**Idempotence** : un index unique partiel `notification (tenant_id, kind) WHERE
+acknowledged_at IS NULL` garantit **au plus une notification ouverte par motif** ;
+le `scan` insère en `ON CONFLICT DO NOTHING`, donc un re-scan ne crée aucun doublon.
+Acquitter clôt l'occurrence (audité `notification_ack`) ; si le défaut persiste, un
+scan ultérieur recrée une notification. **Isolation tenant** : la table est sous RLS
+(contrôle 15) ; un tenant ne voit et n'acquitte que ses propres alertes. Au
+**portail**, le panneau `NotificationsPanel` liste les alertes ouvertes en tête de
+l'accueil (sévérité annoncée en toutes lettres, jamais par la couleur seule).
+
+---
+
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
 `docs/validate_runbook.py` en intégration continue.*

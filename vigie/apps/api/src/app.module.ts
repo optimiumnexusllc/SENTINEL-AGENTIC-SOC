@@ -13,6 +13,8 @@ import { SoarController } from './soar/soar.controller';
 import { SoarService } from './soar/soar.service';
 import { DashboardController } from './dashboard/dashboard.controller';
 import { DashboardService } from './dashboard/dashboard.service';
+import { NotificationsController } from './notifications/notifications.controller';
+import { NotificationsService } from './notifications/notifications.service';
 import { CtiController } from './cti/cti.controller';
 import { CtiService } from './cti/cti.service';
 import { TenantsController } from './tenants/tenants.controller';
@@ -41,6 +43,7 @@ import { DbService } from './db/db.service';
     HealthController,
     SoarController,
     DashboardController,
+    NotificationsController,
     CtiController,
     TenantsController,
     BillingController,
@@ -58,6 +61,7 @@ import { DbService } from './db/db.service';
     AdminService,
     SoarService,
     DashboardService,
+    NotificationsService,
     CtiService,
     TenantsService,
     BillingService,

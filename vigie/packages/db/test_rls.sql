@@ -300,6 +300,28 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- Contrôle 15 : la table notification est cloisonnée par tenant (RLS). Le tenant
+-- B ne voit pas la notification de A ; l'index unique partiel empêche les doublons.
+INSERT INTO notification(tenant_id, kind, severity, subject)
+  VALUES ('11111111-1111-1111-1111-111111111111', 'posture_degraded', 'warning', 'Posture A');
+INSERT INTO notification(tenant_id, kind, severity, subject)
+  VALUES ('22222222-2222-2222-2222-222222222222', 'vuln_sla_overdue', 'high', 'SLA B');
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE n integer; k text;
+BEGIN
+  SELECT count(*) INTO n FROM notification;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'FAIL notification RLS: B voit % lignes, attendu 1 (fuite inter-tenant)', n;
+  END IF;
+  SELECT kind INTO k FROM notification LIMIT 1;
+  IF k <> 'vuln_sla_overdue' THEN
+    RAISE EXCEPTION 'FAIL notification RLS: B voit la notification de A (kind=%)', k;
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (14 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (15 contrôles passés)'
 \echo '================================'

@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
 import { ScorecardBadge } from '@/components/ScorecardBadge';
-import type { Worklist, Scorecard } from '@/lib/types';
+import { NotificationsPanel } from '@/components/NotificationsPanel';
+import type { Worklist, Scorecard, Notification } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,9 +37,19 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const scorecard = await safeScorecard();
+  // Notifications ouvertes : indicatives, ne cassent pas la page si l'appel échoue.
+  const safeNotifications = async (): Promise<Notification[]> => {
+    try {
+      return await getOpenNotifications(token);
+    } catch {
+      return [];
+    }
+  };
+  const notifications = await safeNotifications();
   return (
     <section>
       <h1>Tableau de bord</h1>
+      <NotificationsPanel notifications={notifications} />
       {scorecard && <ScorecardBadge scorecard={scorecard} />}
       <p>
         <a href="/reports">Rapport exécutif (imprimable / PDF) →</a>

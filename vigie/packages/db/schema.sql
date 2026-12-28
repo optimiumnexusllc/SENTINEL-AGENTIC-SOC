@@ -287,6 +287,29 @@ CREATE TABLE ingest_receipt (
   PRIMARY KEY (tenant_id, idem_key)
 );
 
+-- Outbox de NOTIFICATIONS : registre déterministe des alertes à émettre vers le
+-- tenant (posture dégradée, dépassements SLA…). « Déterministe avant effet » : on
+-- enregistre l'intention ; un dispatcher (webhook/email) la consomme et la marque
+-- livrée. Idempotence : une seule notification NON acquittée par (tenant, kind) à
+-- la fois (index partiel), de sorte qu'un re-scan ne crée pas de doublon.
+CREATE TABLE notification (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id       uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  kind            text NOT NULL,            -- posture_degraded, incident_ack_overdue, …
+  severity        text NOT NULL,            -- info | warning | high | critical
+  subject         text NOT NULL,
+  body            text NOT NULL DEFAULT '',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  acknowledged_at timestamptz,
+  acknowledged_by text,
+  delivered_at    timestamptz,             -- posé par un dispatcher externe (hors périmètre ici)
+  delivered_channel text
+);
+-- Au plus une notification ouverte (non acquittée) par (tenant, kind) : garantit
+-- l'idempotence du scan sans verrou applicatif.
+CREATE UNIQUE INDEX notification_open_uniq
+  ON notification (tenant_id, kind) WHERE acknowledged_at IS NULL;
+
 -- ====================================================== RLS (fail-closed)
 -- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),
 -- politique = égalité au tenant courant. app_tenant() renvoie NULL si non posé
@@ -294,7 +317,7 @@ CREATE TABLE ingest_receipt (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

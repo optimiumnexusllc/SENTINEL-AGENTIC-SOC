@@ -130,6 +130,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Rapport exécutif imprimable — document archivable consolidant scorecard, MTTA/MTTR, posture et détail SLA (export PDF)](docs/screenshots/report.png)
 
+![Outbox de notifications — alertes dérivées de façon déterministe, idempotentes, acquittables, cloisonnées par tenant](docs/screenshots/notifications.png)
+
 ![Posture du tenant sur le tableau de bord — verdict ok/dégradé par tenant, dérivé des SLA remédiation + acquittement](docs/screenshots/tenant-posture.png)
 
 ![Worklist « à traiter » du tenant — éléments réellement en dépassement, triés du plus urgent au moins urgent](docs/screenshots/worklist.png)
@@ -155,8 +157,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **324** +
-> portail **147** + isolation RLS **14 contrôles** + overlays HA validés par schéma
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **329** +
+> portail **149** + isolation RLS **15 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :
 > [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).
