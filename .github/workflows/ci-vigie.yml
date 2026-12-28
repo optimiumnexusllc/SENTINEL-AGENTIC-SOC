@@ -205,7 +205,11 @@ jobs:
           assert '/incidents/{id}/resolve' in d['paths'], 'route resolve absente'
           life = d['paths']['/incidents/metrics']['get']['responses']['200']['content']['application/json']['schema']['properties']
           assert {'mtta_minutes', 'mttr_minutes', 'resolved', 'resolution_overdue'} <= set(life), set(life)
-          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie OK — contrat complet')
+          assert '/vulnerabilities/remediation-metrics' in d['paths'], 'route remediation-metrics absente'
+          assert '/vulnerabilities/{id}/remediate' in d['paths'], 'route remediate absente'
+          rem = d['paths']['/vulnerabilities/remediation-metrics']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'mttr_minutes', 'remediated', 'open', 'unassigned_open'} <= set(rem), set(rem)
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

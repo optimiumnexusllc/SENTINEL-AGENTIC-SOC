@@ -1,7 +1,7 @@
 // Rendu des métriques au format d'exposition Prometheus (texte), en fonction
 // PURE. N'expose que des COMPTES agrégés du parc — aucune donnée tenant. Une
 // alerte se déclenche typiquement si vigie_parc_reports_unarchived > 0.
-import type { ParcMetrics, CtiMetrics, SlaParcMetrics, IncidentSlaParcMetrics, IncidentLifecycleParcMetrics } from '../db/db.service';
+import type { ParcMetrics, CtiMetrics, SlaParcMetrics, IncidentSlaParcMetrics, IncidentLifecycleParcMetrics, VulnRemediationParcMetrics } from '../db/db.service';
 
 const MS_PER_SECOND = 1000;
 
@@ -94,6 +94,18 @@ function incidentLifecycleMetricsOf(life: IncidentLifecycleParcMetrics): Metric[
   return [...base, ...mtta, ...mttr];
 }
 
+function vulnRemediationMetricsOf(rem: VulnRemediationParcMetrics): Metric[] {
+  const base: Metric[] = [
+    { name: 'vigie_vuln_remediated_total', help: 'Vulnérabilités remédiées (tout le parc)', value: rem.remediated },
+    { name: 'vigie_vuln_open', help: 'Vulnérabilités ouvertes (non corrigées, non acceptées)', value: rem.open },
+    { name: 'vigie_vuln_unassigned_open', help: 'Vulnérabilités ouvertes sans responsable assigné', value: rem.unassignedOpen },
+  ];
+  // MTTR omis quand null (aucun échantillon) : ne pas publier un 0 trompeur.
+  const mttr: Metric[] =
+    rem.mttrMinutes === null ? [] : [{ name: 'vigie_vuln_mttr_minutes', help: 'Temps moyen de remédiation des vulnérabilités (minutes)', value: rem.mttrMinutes }];
+  return [...base, ...mttr];
+}
+
 export function renderParcMetrics(
   m: ParcMetrics,
   lastAnchorAt: Date | null = null,
@@ -101,6 +113,7 @@ export function renderParcMetrics(
   sla: SlaParcMetrics | null = null,
   incidentSla: IncidentSlaParcMetrics | null = null,
   lifecycle: IncidentLifecycleParcMetrics | null = null,
+  remediation: VulnRemediationParcMetrics | null = null,
 ): string {
   const blocks = metricsOf(m).map(renderMetric);
   const lastBlock = timestampBlock(
@@ -118,5 +131,6 @@ export function renderParcMetrics(
   const slaBlocks = sla === null ? [] : slaMetricsOf(sla).map(renderMetric);
   const incidentBlocks = incidentSla === null ? [] : incidentSlaMetricsOf(incidentSla).map(renderMetric);
   const lifecycleBlocks = lifecycle === null ? [] : incidentLifecycleMetricsOf(lifecycle).map(renderMetric);
-  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks, ...incidentBlocks, ...lifecycleBlocks].join('\n')}\n`;
+  const remediationBlocks = remediation === null ? [] : vulnRemediationMetricsOf(remediation).map(renderMetric);
+  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks, ...incidentBlocks, ...lifecycleBlocks, ...remediationBlocks].join('\n')}\n`;
 }

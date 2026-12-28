@@ -385,6 +385,75 @@ paths:
                     accepted_until:  { type: string, format: date-time }
                     status:          { type: string, enum: [active, expiring_soon, expired] }
         '401': { $ref: '#/components/responses/Problem' }
+  /vulnerabilities/remediation-metrics:
+    get:
+      summary: Métriques de remédiation des vulnérabilités (MTTR, tenant)
+      description: >
+        Temps moyen de remédiation (MTTR = découverte → correction) en minutes,
+        nombre de vulnérabilités remédiées, ouvertes, et ouvertes assignées/non
+        assignées. Tenant-scopé (RLS). MTTR null si aucun échantillon.
+      responses:
+        '200':
+          description: Métriques de remédiation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at:              { type: string, format: date-time }
+                  mttr_minutes:    { type: number, nullable: true }
+                  remediated:      { type: integer }
+                  open:            { type: integer }
+                  unassigned_open: { type: integer }
+                  assigned_open:   { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+  /vulnerabilities/{id}/assign:
+    post:
+      summary: Assigner une vulnérabilité à un responsable de remédiation (responder)
+      description: Associe un responsable (case management). Réassignable. Audité. Hors tenant -> 404. Assigné vide -> 400.
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignee]
+              properties:
+                assignee: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Assignée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:          { type: string, format: uuid }
+                  assigned_to: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /vulnerabilities/{id}/remediate:
+    post:
+      summary: Remédier (corriger) une vulnérabilité (rôle responder)
+      description: >
+        Correction effective : horodatage + opérateur tracés, état passé à
+        'resolved', audité. Idempotent : la première remédiation fait foi. Nourrit
+        le MTTR. Vulnérabilité hors tenant invisible (404).
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200':
+          description: Remédiée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:         { type: string, format: uuid }
+                  remediated: { type: boolean }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /vulnerabilities/{id}/accept:
     post:
       summary: Accepter le risque d'une vulnérabilité, avec échéance (rôle responder)

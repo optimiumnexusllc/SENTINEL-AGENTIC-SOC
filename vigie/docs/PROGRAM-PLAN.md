@@ -1256,6 +1256,22 @@ contrôle déterministe.
 > API **306** ; portail **145** ; RLS **13/13**. Capture `incident-lifecycle.png`.
 > RUNBOOK §21.
 
+> ✅ **Cycle de remédiation des vulnérabilités (MTTR)** : symétrique du cycle de
+> vie des incidents, complète les KPI d'un SOC managé (temps de réponse ET de
+> remédiation). Là où le SLA mesure le respect des échéances, cette brique couvre
+> la réalisation : **assignation** d'un responsable (`POST /vulnerabilities/{id}/assign`,
+> audité), **correction** (`POST /vulnerabilities/{id}/remediate`, idempotent,
+> état→resolved, audité) et **MTTR** (découverte→correction) via
+> `GET /vulnerabilities/remediation-metrics`. Module pur `remediation.ts`
+> (`summarizeRemediation` — MTTR **null** si aucun échantillon). Schéma vulnerability
+> += `assigned_to`/`fixed_at`/`fixed_by` (réutilise `created_at` = première
+> détection). Agrégat parc `parc_vuln_remediation_metrics()` (SECURITY DEFINER)
+> exposé en Prometheus (`vigie_vuln_mttr_minutes`, `_remediated_total`, `_open`,
+> `_unassigned_open`) + alerte `VigieVulnNonAssignees`. Portail : ligne MTTR sur la
+> page vulnérabilités. Tests : `remediation.spec` **+6** + e2e (assign audité, 400
+> vide, remediate + MTTR + isolation 404) ; RLS **contrôle 14** → API **314** ;
+> portail **145** ; RLS **14/14**. Capture `remediation.png`. RUNBOOK §22.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

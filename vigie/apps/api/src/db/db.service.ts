@@ -110,6 +110,13 @@ export interface IncidentLifecycleParcMetrics {
   unassignedOpen: number; // incidents ouverts sans analyste assigné
 }
 
+export interface VulnRemediationParcMetrics {
+  mttrMinutes: number | null; // temps moyen de remédiation (null si aucun échantillon)
+  remediated: number; // vulnérabilités remédiées (tout le parc)
+  open: number; // vulnérabilités ouvertes (non corrigées, non acceptées)
+  unassignedOpen: number; // vulnérabilités ouvertes sans responsable assigné
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -234,6 +241,28 @@ export class DbService implements OnModuleDestroy {
       mttrMinutes: row.mttr_minutes === null ? null : Number(row.mttr_minutes),
       resolved: Number(row.resolved),
       resolutionOverdue: Number(row.resolution_overdue),
+      unassignedOpen: Number(row.unassigned_open),
+    };
+  }
+
+  /**
+   * Métriques de REMÉDIATION des vulnérabilités AGRÉGÉES de tout le parc (MTTR,
+   * remédiées, ouvertes, non-assignées) via la fonction SECURITY DEFINER
+   * parc_vuln_remediation_metrics : moyennes et comptes uniquement. MTTR null si
+   * l'échantillon est vide (aucune moyenne à publier).
+   */
+  async parcVulnRemediationMetrics(): Promise<VulnRemediationParcMetrics> {
+    const r = await this.writePool.query<{
+      mttr_minutes: string | null;
+      remediated: string;
+      open: string;
+      unassigned_open: string;
+    }>('SELECT mttr_minutes, remediated, open, unassigned_open FROM parc_vuln_remediation_metrics()');
+    const row = r.rows[0];
+    return {
+      mttrMinutes: row.mttr_minutes === null ? null : Number(row.mttr_minutes),
+      remediated: Number(row.remediated),
+      open: Number(row.open),
       unassignedOpen: Number(row.unassigned_open),
     };
   }

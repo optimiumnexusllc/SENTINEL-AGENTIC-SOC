@@ -27,6 +27,7 @@ import type {
   UsageStatement,
   Vulnerability,
   SlaSummary,
+  VulnRemediationSummary,
   AcceptedEntry,
   AuditEntry,
 } from './types';
@@ -134,6 +135,12 @@ export async function getSlaSummary(token: string): Promise<SlaSummary> {
   const res = await fetch(`${apiBase()}/v1/vulnerabilities/sla`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API résumé SLA a répondu ${res.status}`);
   return (await res.json()) as SlaSummary;
+}
+
+export async function getVulnRemediationMetrics(token: string): Promise<VulnRemediationSummary> {
+  const res = await fetch(`${apiBase()}/v1/vulnerabilities/remediation-metrics`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API métriques de remédiation a répondu ${res.status}`);
+  return (await res.json()) as VulnRemediationSummary;
 }
 
 export type RecomputeResult =

@@ -327,4 +327,46 @@ describe('Enrichissement CTI (exploit -> priorité)', () => {
     const res = await srv().get('/v1/audit/export.csv').set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
+
+  it('remédiation : assigne, corrige, nourrit le MTTR, et isole par tenant', async () => {
+    await ingestVuln();
+    const id = await vulnIdOf();
+    expect(id).toBeTruthy();
+
+    const assign = await srv()
+      .post(`/v1/vulnerabilities/${id}/assign`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`)
+      .send({ assignee: 'op-sec-3' });
+    expect(assign.status).toBe(HttpStatus.OK);
+    expect(assign.body.assigned_to).toBe('op-sec-3');
+
+    // Un autre tenant ne peut pas remédier la vuln de A (404, pas de fuite).
+    const foreign = await srv()
+      .post(`/v1/vulnerabilities/${id}/remediate`)
+      .set('Authorization', `Bearer ${await token(TENANT_B, ['responder'])}`);
+    expect(foreign.status).toBe(HttpStatus.NOT_FOUND);
+
+    const rem = await srv()
+      .post(`/v1/vulnerabilities/${id}/remediate`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(rem.status).toBe(HttpStatus.OK);
+    expect(rem.body.remediated).toBe(true);
+
+    const metrics = await srv()
+      .get('/v1/vulnerabilities/remediation-metrics')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(metrics.status).toBe(HttpStatus.OK);
+    expect(metrics.body.remediated).toBeGreaterThanOrEqual(1);
+    expect(metrics.body.mttr_minutes).not.toBeNull();
+  });
+
+  it('assignation de vuln : refuse un assigné vide (400)', async () => {
+    await ingestVuln();
+    const id = await vulnIdOf();
+    const res = await srv()
+      .post(`/v1/vulnerabilities/${id}/assign`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`)
+      .send({ assignee: '  ' });
+    expect(res.status).toBe(HttpStatus.BAD_REQUEST);
+  });
 });

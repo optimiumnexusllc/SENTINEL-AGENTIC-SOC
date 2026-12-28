@@ -274,6 +274,32 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- Contrôle 14 : parc_vuln_remediation_metrics agrège tout le parc (MTTR,
+-- remédiées, ouvertes, non-assignées) sans divulguer de ligne tenant.
+INSERT INTO vulnerability(tenant_id, cve, band, state, created_at, fixed_at)
+  VALUES ('11111111-1111-1111-1111-111111111111', 'CVE-2026-RM-A', 'P1', 'resolved',
+          now() - interval '10 days', now() - interval '2 days'); -- remédiée (A)
+INSERT INTO vulnerability(tenant_id, cve, band, state, created_at)
+  VALUES ('22222222-2222-2222-2222-222222222222', 'CVE-2026-RM-B', 'P2', 'open',
+          now() - interval '3 days'); -- ouverte non assignée (B)
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE m record;
+BEGIN
+  SELECT * INTO m FROM parc_vuln_remediation_metrics();
+  IF m.remediated < 1 THEN
+    RAISE EXCEPTION 'FAIL remediation parc: remediated=% attendu >=1 (remédiation A inter-tenant non vue)', m.remediated;
+  END IF;
+  IF m.mttr_minutes IS NULL THEN
+    RAISE EXCEPTION 'FAIL remediation parc: MTTR null alors qu''une remédiation existe';
+  END IF;
+  IF m.unassigned_open < 1 THEN
+    RAISE EXCEPTION 'FAIL remediation parc: unassigned_open=% attendu >=1 (B ouverte non assignée)', m.unassigned_open;
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (13 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (14 contrôles passés)'
 \echo '================================'

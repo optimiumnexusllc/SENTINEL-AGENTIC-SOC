@@ -571,5 +571,36 @@ sont **auditées** (`incident_assign`, `incident_resolve`) et **isolées par ten
 
 ---
 
+## 22. Cycle de remédiation des vulnérabilités (MTTR)
+
+Symétrique du cycle de vie des incidents (§21). Le SLA de remédiation (§16) mesure
+le *respect des échéances* ; ce cycle couvre la *réalisation* — qui corrige, quand,
+en combien de temps — et répond au KPI « mean time to remediate ».
+
+```bash
+# Assigner une vulnérabilité à un responsable (rôle responder, audité)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"assignee":"op-sec-3"}' "$VIGIE_API/v1/vulnerabilities/$ID/assign"
+
+# Marquer corrigée (idempotent, état -> resolved, audité)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/vulnerabilities/$ID/remediate"
+
+# MTTR par tenant
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/vulnerabilities/remediation-metrics" | jq
+# { mttr_minutes, remediated, open, unassigned_open, assigned_open }
+```
+
+Le **MTTR** est la moyenne `created_at` (première détection) → `fixed_at`
+(correction). Il vaut **null** tant qu'aucune vulnérabilité n'a été corrigée — on
+ne publie pas un 0 trompeur (CLAUDE.md §4). Côté **supervision**, `/metrics` expose
+l'agrégat inter-tenant (`vigie_vuln_mttr_minutes`, `vigie_vuln_remediated_total`,
+`vigie_vuln_open`, `vigie_vuln_unassigned_open`) via `parc_vuln_remediation_metrics()`
+(SECURITY DEFINER : moyennes et comptes, jamais de ligne tenant). L'alerte
+**VigieVulnNonAssignees** se déclenche sur `vigie_vuln_unassigned_open > 0`.
+Assignation et correction sont **auditées** (`vuln_assign`, `vuln_remediate`) et
+**isolées par tenant** (hors tenant → 404 ; contrôle RLS 14).
+
+---
+
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
 `docs/validate_runbook.py` en intégration continue.*

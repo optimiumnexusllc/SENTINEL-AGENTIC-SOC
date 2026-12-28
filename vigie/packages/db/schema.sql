@@ -104,6 +104,11 @@ CREATE TABLE vulnerability (
   accepted_until  timestamptz,                -- échéance de l'acceptation (obligatoire)
   accepted_by     text,                        -- identité (sub) de l'approbateur
   accepted_at     timestamptz,                 -- horodatage de l'acceptation
+  -- Cycle de remédiation (case management) : responsable, correction effective.
+  -- created_at = première détection ; fixed_at = correction -> MTTR de remédiation.
+  assigned_to   text,                          -- responsable de la remédiation (sub)
+  fixed_at      timestamptz,                   -- correction effective (clôture)
+  fixed_by      text,                          -- identité (sub) de l'opérateur
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
@@ -408,6 +413,26 @@ CREATE OR REPLACE FUNCTION parc_incident_lifecycle_metrics()
 $$;
 REVOKE EXECUTE ON FUNCTION parc_incident_lifecycle_metrics() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION parc_incident_lifecycle_metrics() TO vigie_app;
+
+-- Métriques de REMÉDIATION des vulnérabilités, agrégées sur tout le parc : temps
+-- moyen de remédiation (MTTR = découverte -> correction) en minutes, nombre de
+-- vulnérabilités remédiées, ouvertes, et ouvertes sans responsable. SECURITY
+-- DEFINER : moyennes et comptes uniquement (aucune ligne tenant). MTTR NULL si
+-- l'échantillon est vide (pas de 0 qui mentirait sur l'absence de mesure).
+CREATE OR REPLACE FUNCTION parc_vuln_remediation_metrics()
+  RETURNS TABLE (mttr_minutes numeric, remediated bigint, open bigint, unassigned_open bigint)
+  LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  SELECT
+    (SELECT round(avg(extract(epoch FROM fixed_at - created_at) / 60)::numeric, 1)
+       FROM vulnerability WHERE fixed_at IS NOT NULL AND created_at IS NOT NULL),
+    (SELECT count(*) FROM vulnerability WHERE fixed_at IS NOT NULL),
+    (SELECT count(*) FROM vulnerability
+       WHERE fixed_at IS NULL AND state IN ('open', 'in_progress', 'mitigated')),
+    (SELECT count(*) FROM vulnerability
+       WHERE fixed_at IS NULL AND state IN ('open', 'in_progress', 'mitigated') AND assigned_to IS NULL);
+$$;
+REVOKE EXECUTE ON FUNCTION parc_vuln_remediation_metrics() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION parc_vuln_remediation_metrics() TO vigie_app;
 
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;

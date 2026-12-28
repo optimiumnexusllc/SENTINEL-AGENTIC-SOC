@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { auth } from '@/auth';
-import { listVulnerabilities, getSlaSummary, getAcceptedRegister } from '@/lib/api';
-import type { SlaSummary, AcceptedEntry } from '@/lib/types';
+import { listVulnerabilities, getSlaSummary, getAcceptedRegister, getVulnRemediationMetrics } from '@/lib/api';
+import type { SlaSummary, AcceptedEntry, VulnRemediationSummary } from '@/lib/types';
 import { VulnerabilitiesTable } from '@/components/VulnerabilitiesTable';
 import { AcceptedRegisterTable } from '@/components/AcceptedRegisterTable';
 import { recomputeAction } from './actions';
@@ -67,7 +67,21 @@ export default async function VulnerabilitiesPage({
       return null;
     }
   };
-  const [items, sla, accepted] = await Promise.all([listVulnerabilities(token), safeSla(), safeAccepted()]);
+  // Métriques de remédiation (MTTR) : indicatives, ne cassent pas la page.
+  const safeRemediation = async (): Promise<VulnRemediationSummary | null> => {
+    try {
+      return await getVulnRemediationMetrics(token);
+    } catch {
+      return null;
+    }
+  };
+  const [items, sla, accepted, remediation] = await Promise.all([
+    listVulnerabilities(token),
+    safeSla(),
+    safeAccepted(),
+    safeRemediation(),
+  ]);
+  const fmtMin = (m: number | null): string => (m === null ? '—' : `${m} min`);
   const slaWarning =
     sla !== null && sla.overdue > 0
       ? `${sla.overdue} vulnérabilité(s) en dépassement de SLA (dont ${sla.by_band.P1?.overdue ?? 0} en P1).`
@@ -79,6 +93,12 @@ export default async function VulnerabilitiesPage({
       {acceptMsg && (
         <p role="status" className={sp.accept === 'ok' ? 'banner banner-ok' : 'banner banner-warn'}>
           {acceptMsg}
+        </p>
+      )}
+      {remediation !== null && (
+        <p role="status" className={remediation.unassigned_open > 0 ? 'banner banner-warn' : 'banner banner-ok'}>
+          Remédiation : MTTR {fmtMin(remediation.mttr_minutes)} · {remediation.remediated} corrigée(s) ·{' '}
+          {remediation.open} ouverte(s) · {remediation.unassigned_open} sans responsable
         </p>
       )}
       {staleWarning && (

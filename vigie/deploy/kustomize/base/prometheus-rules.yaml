@@ -166,3 +166,17 @@ spec:
               {{ $value }} incident(s) ont dépassé leur délai de résolution. Les
               temps moyens (MTTA/MTTR) sont exposés par /metrics ; le détail par
               tenant est lisible via /v1/incidents/metrics (authentifié par tenant).
+        - alert: VigieVulnNonAssignees
+          # Des vulnerabilites ouvertes n'ont pas de responsable de remediation.
+          # Compte agrege inter-tenant via /metrics (parc_vuln_remediation_metrics).
+          expr: vigie_vuln_unassigned_open > 0
+          for: 1h
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "Des vulnérabilités ouvertes n'ont pas de responsable"
+            description: >
+              {{ $value }} vulnérabilité(s) ouverte(s) sans responsable de
+              remédiation. Le MTTR et le détail par tenant sont exposés par
+              /metrics et /v1/vulnerabilities/remediation-metrics.

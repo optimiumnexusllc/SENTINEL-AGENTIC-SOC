@@ -19,6 +19,7 @@ import { priorityScore, SLA_DAYS, type Criticality, type Exposure } from '../con
 import { isCtiStale } from '../cti/cti-freshness';
 import { summarizeSla, type SlaRow, type SlaSummary } from './sla';
 import { parseAccept, acceptanceStatus, type AcceptanceStatus } from './accept';
+import { summarizeRemediation, parseAssignee, type RemediationRow, type RemediationSummary } from './remediation';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -120,6 +121,88 @@ export class VulnerabilitiesController {
         accepted_until: r.accepted_until === null ? null : r.accepted_until.toISOString(),
       }));
       return summarizeSla(asRows, nowMs);
+    });
+  }
+
+  /**
+   * Métriques de REMÉDIATION du tenant (MTTR, lecture seule, RLS). Avant :id.
+   */
+  @Get('remediation-metrics')
+  remediationMetrics(@Req() req: AuthedRequest): Promise<RemediationSummary> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(req.auth.tenant, async (c) => {
+      const rows = (
+        await c.query<{ created_at: Date | null; fixed_at: Date | null; state: string; assigned_to: string | null }>(
+          'SELECT created_at, fixed_at, state, assigned_to FROM vulnerability',
+        )
+      ).rows;
+      const asRows: RemediationRow[] = rows.map((r) => ({
+        created_at: r.created_at === null ? null : r.created_at.toISOString(),
+        fixed_at: r.fixed_at === null ? null : r.fixed_at.toISOString(),
+        state: r.state,
+        assigned_to: r.assigned_to,
+      }));
+      return summarizeRemediation(asRows, nowMs);
+    });
+  }
+
+  /**
+   * ASSIGNATION d'une vulnérabilité à un responsable de remédiation (responder,
+   * audité). Réassignable. RLS -> hors tenant = 404.
+   */
+  @Post(':id/assign')
+  @HttpCode(HttpStatus.OK)
+  async assign(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { assignee?: unknown },
+  ): Promise<{ id: string; assigned_to: string }> {
+    if (!req.auth.roles.includes(RESPONDER_ROLE)) throw new ForbiddenException(`rôle '${RESPONDER_ROLE}' requis`);
+    let assignee: string;
+    try {
+      assignee = parseAssignee(body?.assignee);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+    return this.db.withTenant(req.auth.tenant, async (c) => {
+      const r = await c.query<{ cve: string | null }>(
+        `UPDATE vulnerability SET assigned_to = $2 WHERE id = $1 RETURNING cve`,
+        [id, assignee],
+      );
+      if (r.rowCount === 0) throw new NotFoundException('vulnérabilité introuvable');
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail)
+         VALUES ($1, $2, 'vuln_assign', 'vulnerability', $3::jsonb)`,
+        [req.auth.tenant, req.auth.sub, JSON.stringify({ id, cve: r.rows[0].cve, assignee })],
+      );
+      return { id, assigned_to: assignee };
+    });
+  }
+
+  /**
+   * REMÉDIATION (correction effective) d'une vulnérabilité (responder, audité).
+   * Idempotent : le premier horodatage de correction fait foi (COALESCE), passe
+   * l'état à 'resolved'. Nourrit le MTTR. RLS -> hors tenant = 404.
+   */
+  @Post(':id/remediate')
+  @HttpCode(HttpStatus.OK)
+  async remediate(@Req() req: AuthedRequest, @Param('id') id: string): Promise<{ id: string; remediated: boolean }> {
+    if (!req.auth.roles.includes(RESPONDER_ROLE)) throw new ForbiddenException(`rôle '${RESPONDER_ROLE}' requis`);
+    return this.db.withTenant(req.auth.tenant, async (c) => {
+      const r = await c.query<{ cve: string | null }>(
+        `UPDATE vulnerability
+            SET fixed_at = COALESCE(fixed_at, now()), fixed_by = COALESCE(fixed_by, $2), state = 'resolved'
+          WHERE id = $1
+        RETURNING cve`,
+        [id, req.auth.sub],
+      );
+      if (r.rowCount === 0) throw new NotFoundException('vulnérabilité introuvable');
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail)
+         VALUES ($1, $2, 'vuln_remediate', 'vulnerability', $3::jsonb)`,
+        [req.auth.tenant, req.auth.sub, JSON.stringify({ id, cve: r.rows[0].cve })],
+      );
+      return { id, remediated: true };
     });
   }
 

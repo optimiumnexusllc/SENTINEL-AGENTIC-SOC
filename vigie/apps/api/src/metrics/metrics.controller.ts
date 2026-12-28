@@ -21,14 +21,15 @@ export class MetricsController {
   @Get('metrics')
   @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
   async metrics(): Promise<string> {
-    const [parc, lastAnchor, cti, sla, incidentSla, lifecycle] = await Promise.all([
+    const [parc, lastAnchor, cti, sla, incidentSla, lifecycle, remediation] = await Promise.all([
       this.db.parcMetrics(),
       this.db.lastAnchorSuccess(),
       this.db.ctiFreshnessSummary(CTI_STALE_THRESHOLD_SECONDS),
       this.db.parcSlaMetrics(SLA_DUE_SOON_SECONDS),
       this.db.parcIncidentSlaMetrics(ACK_DUE_SOON_SECONDS),
       this.db.parcIncidentLifecycleMetrics(),
+      this.db.parcVulnRemediationMetrics(),
     ]);
-    return renderParcMetrics(parc, lastAnchor, cti, sla, incidentSla, lifecycle);
+    return renderParcMetrics(parc, lastAnchor, cti, sla, incidentSla, lifecycle, remediation);
   }
 }
