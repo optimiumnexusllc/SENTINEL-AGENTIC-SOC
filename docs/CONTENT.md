@@ -51,12 +51,27 @@ sentinel-content rules sources       # liste + licences (✓/✗ commercial)
 
 ## 4. Playbooks de réponse à incident
 
-Cinq playbooks **originaux** (ransomware, phishing, exfiltration, brute force, malware), structurés selon les phases NIST SP 800-61 (détection → confinement → éradication → rétablissement → post-incident) et inspirés de la méthodologie CERT-SG IRM (sans copier de texte licencié). Chaque playbook se **mappe automatiquement** à une alerte via ses groupes de règle / techniques MITRE.
+**Dix playbooks originaux**, structurés selon les phases NIST SP 800-61 (détection → confinement → éradication → rétablissement → post-incident) et inspirés de la méthodologie CERT-SG IRM (sans copier de texte licencié). Chaque playbook se **mappe automatiquement** à une alerte via ses groupes de règle / techniques MITRE.
+
+| Playbook | Sévérité | Techniques couvertes |
+|---|---|---|
+| `pb-ransomware` | critical | T1486, T1490, T1489, T1485 |
+| `pb-phishing` | high | T1566, T1204 |
+| `pb-data-exfiltration` | high | T1041, T1048, T1567, T1030, T1560 |
+| `pb-brute-force` | high | T1110 |
+| `pb-malware` | high | T1059, T1105, T1055, T1569 |
+| `pb-web-exploit` | critical | T1190, T1505, T1133 |
+| `pb-privilege-escalation` | critical | T1068 |
+| `pb-credential-theft` | critical | T1558 (Kerberos golden/silver ticket) |
+| `pb-persistence` | high | T1136, T1543, T1547, T1053, T1200 |
+| `pb-recon-discovery` | medium | T1595, T1589, T1087, T1083, T1046, T1018, T1082 |
+
+Les cinq derniers ont été ajoutés pour **résorber toutes les lacunes *detection-only*** : désormais **100 % des 54 techniques du catalogue disposent d'un playbook de réponse**. Le `pb-recon-discovery` illustre une **réponse graduée honnête** (CLAUDE.md §5) : un scan externe est mis sous surveillance, mais une découverte *interne* est traitée comme un pivot actif.
 
 ```bash
 sentinel-content playbooks list
-sentinel-content playbooks match sshd authentication_failed   # -> pb-brute-force
-sentinel-content playbooks show pb-ransomware                 # rendu Markdown
+sentinel-content playbooks match web attack        # -> pb-web-exploit
+sentinel-content playbooks show pb-credential-theft   # rendu Markdown
 ```
 
 Chargeables dans le module Playbooks de la console ; les étapes post-incident renvoient vers l'expert de notification réglementaire (RGPD/NIS2/DORA/CRA).
@@ -72,7 +87,7 @@ echo '{"finding":{"mitre":["T1486","T1490"]}}' | sentinel-content detections enr
 ```
 
 - **Enrichissement déterministe** : `enrich()` prend une enveloppe OCSF-lite et rend, pour chaque technique connue, une détection triée par sévérité, avec le **playbook recommandé**. Le mapping technique → playbook est **dérivé** des playbooks livrés (`sentinel_playbooks`) — jamais recopié : source unique de vérité.
-- **Couverture honnête** (exigence « pas d'échec silencieux ») : les **17 techniques détectables mais sans playbook** sont listées comme lacunes à combler, et les **14 tactiques** sont toujours affichées — une tactique sans technique (ex. *Développement de ressources*, pré-compromission) reste un **angle mort visible**, pas masqué.
+- **Couverture honnête** (exigence « pas d'échec silencieux ») : **les 54 techniques disposent d'un playbook** (0 lacune detection-only après l'ajout des 5 playbooks), et les **14 tactiques** sont toujours affichées — la seule tactique sans technique (*Développement de ressources*, pré-compromission) reste un **angle mort visible**, pas masqué. Un garde-fou de test échoue si une future technique est ajoutée sans playbook.
 - **Robuste** : `finding.mitre` absent, chaîne unique, liste, ou technique hors catalogue — aucune exception, les inconnues sont rapportées dans `unknown`.
 
 ![Couverture ATT&CK de la bibliothèque de détection](../vigie/docs/screenshots/detections.png)
@@ -99,7 +114,7 @@ sentinel-content regtimer --aware 2026-12-13T03:40:00Z --manufacturer --severe-i
 
 ## Tests & CI
 
-`content/tests/` (**65 tests** stdlib, sans réseau) couvre les parseurs CTI, le store (dédoublonnage/TTL/export), le catalogue Atomic (+ parseur de secours), les playbooks (validation, mapping, rendu), le scoring de priorité, le fuzz des parseurs, et la **bibliothèque de détection** (`test_detections.py` : intégrité du catalogue, cohérence de la couverture, enrichissement et tri par sévérité, robustesse aux entrées hostiles). Exécutés en CI (`python3 -m unittest discover -s content/tests`).
+`content/tests/` (**67 tests** stdlib, sans réseau) couvre les parseurs CTI, le store (dédoublonnage/TTL/export), le catalogue Atomic (+ parseur de secours), les playbooks (validation, mapping, rendu), le scoring de priorité, le fuzz des parseurs, et la **bibliothèque de détection** (`test_detections.py` : intégrité du catalogue, cohérence de la couverture, enrichissement et tri par sévérité, robustesse aux entrées hostiles). Exécutés en CI (`python3 -m unittest discover -s content/tests`).
 
 ```bash
 python3 -m unittest discover -s content/tests -v

@@ -1,0 +1,30 @@
+{
+  "id": "pb-privilege-escalation",
+  "name": "Élévation de privilèges par exploitation",
+  "version": "1.0",
+  "severity": "critical",
+  "trigger": {"rule_groups": ["privilege_escalation", "exploit"], "mitre": ["T1068"]},
+  "references": ["NIST SP 800-61r2", "MITRE ATT&CK T1068"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Confirmer l'élévation", "detail": "Corréler un processus non privilégié obtenant des droits SYSTEM/root : exploitation de driver vulnérable, débordement, abus de capacité kernel. Vérifier l'horodatage par rapport à une activité suspecte antérieure.", "owner": "analyste"},
+      {"action": "Reconstituer la chaîne", "detail": "Relier l'accès initial (phishing, web, compte valide) à l'étape d'élévation ; identifier le binaire/exploit et la faille (CVE) utilisée.", "owner": "analyste"}
+    ]},
+    {"phase": "Confinement", "steps": [
+      {"action": "Isoler l'hôte", "detail": "Isolation réseau via SOAR (4-eyes), mémoire préservée. Un hôte avec exécution privilégiée attaquant est présumé totalement compromis.", "owner": "SOC lead"},
+      {"action": "Révoquer les accès privilégiés", "detail": "Désactiver les comptes locaux/domaine utilisés, forcer la rotation des secrets accessibles depuis l'hôte, invalider les sessions.", "owner": "SOC lead"}
+    ]},
+    {"phase": "Éradication", "steps": [
+      {"action": "Patcher la vulnérabilité d'élévation", "detail": "Appliquer le correctif kernel/driver/service, retirer le driver vulnérable (BYOVD), durcir les contrôles d'élévation.", "owner": "infra"},
+      {"action": "Supprimer l'implant et la persistance", "detail": "Rechercher services, tâches, pilotes et comptes installés avec les privilèges obtenus ; hunting sur le parc pour le même IOC.", "owner": "analyste"}
+    ]},
+    {"phase": "Rétablissement", "steps": [
+      {"action": "Reconstruire l'hôte", "detail": "Réinstaller à partir d'une image saine patchée ; ne pas réutiliser les identifiants exposés.", "owner": "infra"},
+      {"action": "Surveillance renforcée", "detail": "Détections sur chargement de driver non signé et sur transitions d'intégrité de processus, pendant 14 jours.", "owner": "SOC"}
+    ]},
+    {"phase": "Post-incident", "steps": [
+      {"action": "Obligations de notification", "detail": "Évaluer RGPD/NIS2/DORA/CRA selon l'étendue de la compromission. Voir expert incident-reporting.", "owner": "RSSI/DPO"},
+      {"action": "Retour d'expérience", "detail": "Cause racine, délai de patch, règles ajoutées, revue de la gestion des privilèges.", "owner": "SOC lead"}
+    ]}
+  ]
+}

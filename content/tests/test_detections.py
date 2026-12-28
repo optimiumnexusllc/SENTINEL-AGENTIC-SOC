@@ -51,6 +51,14 @@ class TestCoverage(unittest.TestCase):
         cov = det.coverage()
         self.assertEqual(len(cov["by_tactic"]), len(det.TACTICS))
 
+    def test_full_playbook_coverage(self):
+        # Garde-fou : chaque technique du catalogue dispose d'un playbook de
+        # reponse. Ajouter une technique sans playbook fera echouer ce test.
+        cov = det.coverage()
+        self.assertEqual(cov["detection_only"], 0)
+        self.assertEqual(cov["gaps"], [])
+        self.assertEqual(cov["techniques_with_playbook"], cov["techniques_total"])
+
     def test_counts_reconcile(self):
         cov = det.coverage()
         with_pb = sum(s["with_playbook"] for s in cov["by_tactic"])
@@ -90,12 +98,23 @@ class TestEnrich(unittest.TestCase):
         self.assertEqual(det.enrich({"finding": {}})["detections"], [])
         self.assertEqual(det.enrich({})["detections"], [])
 
-    def test_detection_only_has_no_playbook(self):
-        # Une technique sans playbook (ex. Decouverte) est detectee mais non couverte.
+    def test_critical_gaps_route_to_new_playbooks(self):
+        expected = {
+            "T1190": "pb-web-exploit", "T1505": "pb-web-exploit",
+            "T1068": "pb-privilege-escalation", "T1558": "pb-credential-theft",
+            "T1136": "pb-persistence", "T1046": "pb-recon-discovery",
+        }
+        for tech, pbid in expected.items():
+            d = det.enrich({"finding": {"mitre": [tech]}})["detections"][0]
+            self.assertIn(pbid, [p["id"] for p in d["playbooks"]], f"{tech} -> {pbid}")
+
+    def test_discovery_now_has_response_playbook(self):
+        # Lacune comblee : la decouverte de services reseau route desormais vers
+        # le playbook de reponse graduee recon/decouverte.
         env = {"finding": {"mitre": ["T1046"]}}
         d = det.enrich(env)["detections"][0]
-        self.assertFalse(d["covered"])
-        self.assertEqual(d["playbooks"], [])
+        self.assertTrue(d["covered"])
+        self.assertIn("pb-recon-discovery", [p["id"] for p in d["playbooks"]])
 
 
 if __name__ == "__main__":

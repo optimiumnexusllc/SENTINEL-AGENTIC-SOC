@@ -1,0 +1,22 @@
+{
+  "id": "pb-recon-discovery",
+  "name": "Reconnaissance & découverte (réponse graduée)",
+  "version": "1.0",
+  "severity": "medium",
+  "trigger": {"rule_groups": ["recon"], "mitre": ["T1595", "T1589", "T1087", "T1083", "T1046", "T1018", "T1082"]},
+  "references": ["NIST SP 800-61r2", "MITRE ATT&CK TA0043 / TA0007"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Qualifier l'activité", "detail": "Distinguer un scan externe de bruit de fond (T1595/T1589) d'une découverte INTERNE post-compromission (T1046/T1018/T1087/T1083/T1082). La découverte interne, menée depuis un hôte du parc, est bien plus préoccupante qu'un scan externe.", "owner": "analyste"},
+      {"action": "Établir la source et la portée", "detail": "Pour une découverte interne : identifier l'hôte/compte à l'origine, les cibles énumérées et corréler avec un éventuel accès initial. Pour un scan externe : vérifier qu'aucun service exposé n'a répondu de façon anormale.", "owner": "analyste"}
+    ]},
+    {"phase": "Réponse graduée", "steps": [
+      {"action": "Scan externe : surveiller, ne pas sur-réagir", "detail": "La reconnaissance externe seule ne justifie pas un confinement. Mettre l'IP source en liste de surveillance, vérifier le durcissement des services exposés, abaisser le seuil d'alerte sur ces services.", "owner": "SOC"},
+      {"action": "Découverte interne : traiter comme un pivot", "detail": "Une énumération réseau/comptes depuis un hôte interne indique une présence active : escalader, isoler l'hôte source via SOAR (4-eyes) et déclencher le hunting sur le compte concerné.", "owner": "SOC lead"}
+    ]},
+    {"phase": "Suivi", "steps": [
+      {"action": "Corréler dans la durée", "detail": "Relier l'activité de découverte aux étapes suivantes (mouvement latéral, accès aux identifiants). Alimenter la chasse et les règles de corrélation.", "owner": "analyste"},
+      {"action": "Documenter", "detail": "Consigner les cibles énumérées et les décisions (surveillance vs. confinement) pour la traçabilité et le retour d'expérience.", "owner": "SOC"}
+    ]}
+  ]
+}
