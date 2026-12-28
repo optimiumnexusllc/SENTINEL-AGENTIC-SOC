@@ -367,6 +367,32 @@ paths:
                   created: { type: integer }
                   kinds:   { type: array, items: { type: string } }
         '403': { $ref: '#/components/responses/Problem' }
+  /notifications/scan-all:
+    post:
+      summary: Scan plateforme — tous les tenants actifs (rôle platform)
+      description: >
+        Opération opérateur (planifiée par CronJob horaire) : évalue chaque tenant
+        actif et enregistre les notifications manquantes. Idempotent par tenant
+        (une ouverte par motif). Énumère le registre global ; chaque scan reste
+        isolé sous le contexte RLS de son tenant.
+      responses:
+        '200':
+          description: Agrégat du scan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenants: { type: integer }
+                  created: { type: integer }
+                  per_tenant:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tenant:  { type: string, format: uuid }
+                        created: { type: integer }
+        '403': { $ref: '#/components/responses/Problem' }
   /notifications/{id}/ack:
     post:
       summary: Acquitter une notification (responder, audité)

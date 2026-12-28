@@ -6,6 +6,7 @@ import { NotificationsService, type NotificationRow, type ScanResult } from './n
 type AuthedRequest = Request & { auth: AuthContext };
 
 const RESPONDER_ROLE = 'responder';
+const PLATFORM_ROLE = 'platform';
 
 @Controller('notifications')
 export class NotificationsController {
@@ -23,6 +24,14 @@ export class NotificationsController {
   scan(@Req() req: AuthedRequest): Promise<ScanResult> {
     if (!req.auth.roles.includes(RESPONDER_ROLE)) throw new ForbiddenException(`rôle '${RESPONDER_ROLE}' requis`);
     return this.svc.scan(req.auth.tenant);
+  }
+
+  // Scan PLATEFORME : tous les tenants actifs (opérateur, planifié par CronJob).
+  @Post('scan-all')
+  @HttpCode(HttpStatus.OK)
+  scanAll(@Req() req: AuthedRequest): Promise<{ tenants: number; created: number; per_tenant: { tenant: string; created: number }[] }> {
+    if (!req.auth.roles.includes(PLATFORM_ROLE)) throw new ForbiddenException(`rôle '${PLATFORM_ROLE}' requis`);
+    return this.svc.scanAll();
   }
 
   // Acquitte une notification (clôt l'occurrence), audité.

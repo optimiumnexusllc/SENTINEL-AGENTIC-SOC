@@ -21,6 +21,7 @@ resources:
   - issue-all-cronjob.yaml
   - integrity-check-cronjob.yaml
   - anchor-cronjob.yaml
+  - notification-scan-cronjob.yaml
   - prometheus-rules.yaml
 
 # Script du runner d'émission groupée, monté dans le CronJob. Nom stable (pas de
@@ -32,6 +33,9 @@ configMapGenerator:
   - name: vigie-anchor-script
     files:
       - jobs/anchor-runner.mjs
+  - name: vigie-notifscan-script
+    files:
+      - jobs/notification-scan-runner.mjs
 
 generatorOptions:
   disableNameSuffixHash: true

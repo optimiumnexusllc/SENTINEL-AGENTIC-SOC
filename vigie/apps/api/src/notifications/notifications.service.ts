@@ -59,6 +59,24 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * Scan PLATEFORME : évalue et enregistre les notifications pour TOUS les tenants
+   * actifs (opération opérateur, planifiée par CronJob). Chaque scan s'exécute
+   * sous le contexte RLS de son tenant ; l'énumération lit le registre global
+   * (hors RLS). Idempotent par tenant. Retourne l'agrégat et le détail.
+   */
+  async scanAll(): Promise<{ tenants: number; created: number; per_tenant: { tenant: string; created: number }[] }> {
+    const active = (await this.db.listTenants()).filter((t) => t.status === 'active');
+    // Scans séquentiels, chaînés par reduce (pas de boucle) ; chacun isolé par tenant.
+    const perTenant = await active.reduce<Promise<{ tenant: string; created: number }[]>>(async (accP, t) => {
+      const acc = await accP;
+      const r = await this.scan(t.id);
+      return [...acc, { tenant: t.id, created: r.created }];
+    }, Promise.resolve([]));
+    const created = perTenant.reduce((sum, r) => sum + r.created, 0);
+    return { tenants: active.length, created, per_tenant: perTenant };
+  }
+
   /** Liste les notifications du tenant (RLS). `openOnly` : non acquittées seulement. */
   list(tenant: string, openOnly: boolean): Promise<NotificationRow[]> {
     return this.db.withTenantRead(tenant, async (c) => {

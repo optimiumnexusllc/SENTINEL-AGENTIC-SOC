@@ -1319,6 +1319,20 @@ contrôle déterministe.
 > **contrôle 15** (table cloisonnée) → API **329** ; portail **149** ; RLS **15/15**.
 > Capture `notifications.png`. RUNBOOK §25.
 
+> ✅ **Scan de notifications planifié (automatisation)** : un SOC managé n'attend
+> pas qu'on appelle le scan. `POST /notifications/scan-all` (rôle **platform**)
+> évalue **tous les tenants actifs** et enregistre les alertes manquantes ;
+> `NotificationsService.scanAll` énumère le registre global (hors RLS) puis scanne
+> chaque tenant sous son propre contexte RLS. Un **CronJob horaire**
+> (`notification-scan-cronjob.yaml` + runner `.mjs`, calqués sur issue-all :
+> jeton machine Keycloak client_credentials rôle platform, secret OpenBao, pod
+> durci non-root FS-read-only) le déclenche sans intervention. Idempotent (une
+> ouverte par motif) → un chevauchement ou re-run ne crée aucun doublon ;
+> `concurrencyPolicy: Forbid`. Rendu validé : overlays prod / active-active /
+> active-passive (**33 ressources**, kubeconform 0 invalide). Test e2e : scan-all
+> réservé au rôle platform (403 sinon), balaie ≥ 2 tenants → API **330** ; RLS
+> **15/15**. Capture `scan-schedule.png`. RUNBOOK §25.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

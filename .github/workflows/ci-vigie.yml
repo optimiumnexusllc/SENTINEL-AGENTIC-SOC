@@ -220,7 +220,10 @@ jobs:
               assert p in d['paths'], f'route {p} absente'
           sr = d['paths']['/notifications/scan']['post']['responses']['200']['content']['application/json']['schema']['properties']
           assert {'created', 'kinds'} <= set(sr), set(sr)
-          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard + rapport + notifications OK — contrat complet')
+          assert '/notifications/scan-all' in d['paths'], 'route scan-all absente'
+          sa = d['paths']['/notifications/scan-all']['post']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'tenants', 'created', 'per_tenant'} <= set(sa), set(sa)
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard + rapport + notifications + scan-all OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

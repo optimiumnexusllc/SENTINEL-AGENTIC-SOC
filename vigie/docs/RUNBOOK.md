@@ -686,6 +686,26 @@ scan ultérieur recrée une notification. **Isolation tenant** : la table est so
 **portail**, le panneau `NotificationsPanel` liste les alertes ouvertes en tête de
 l'accueil (sévérité annoncée en toutes lettres, jamais par la couleur seule).
 
+### Scan planifié (tous les tenants)
+
+Un SOC managé ne dépend pas d'un appel manuel. `POST /v1/notifications/scan-all`
+(rôle **platform**) évalue **tous les tenants actifs** et enregistre les alertes
+manquantes. L'énumération lit le registre global (hors RLS) ; chaque scan reste
+isolé sous le contexte RLS de son tenant.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $PLATFORM_TOKEN" "$VIGIE_API/v1/notifications/scan-all" | jq
+# -> { "tenants": N, "created": M, "per_tenant": [ { "tenant": "...", "created": k }, … ] }
+```
+
+Un **CronJob horaire** (`notification-scan-cronjob.yaml`, runner
+`jobs/notification-scan-runner.mjs`) le déclenche sans intervention, sur le même
+modèle que l'émission groupée : jeton machine Keycloak (client_credentials, rôle
+platform), secret via OpenBao, pod durci (non-root, FS en lecture seule,
+capabilities droppées). L'opération étant **idempotente** (une notification ouverte
+par motif), un chevauchement ou un re-run ne crée aucun doublon ;
+`concurrencyPolicy: Forbid` évite simplement les Jobs inutiles en double.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

@@ -163,6 +163,22 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(scanB.body.created).toBe(0);
   });
 
+  it('scan plateforme : réservé au rôle platform, balaie tous les tenants actifs', async () => {
+    // Sans le rôle platform -> 403.
+    const forbidden = await request(app.getHttpServer())
+      .post('/v1/notifications/scan-all')
+      .set('Authorization', `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['responder'] })}`);
+    expect(forbidden.status).toBe(HttpStatus.FORBIDDEN);
+
+    const res = await request(app.getHttpServer())
+      .post('/v1/notifications/scan-all')
+      .set('Authorization', `Bearer ${await oidc.sign({ sub: 'ops', tenant: TENANT_A, roles: ['platform'] })}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.tenants).toBeGreaterThanOrEqual(BOTH_FRONTS);
+    expect(Array.isArray(res.body.per_tenant)).toBe(true);
+    expect(typeof res.body.created).toBe('number');
+  });
+
   it('isole les agrégats : le tenant B ne voit rien', async () => {
     const token = `Bearer ${await oidc.sign({ sub: 'b', tenant: TENANT_B, roles: ['analyst'] })}`;
     const res = await request(app.getHttpServer())

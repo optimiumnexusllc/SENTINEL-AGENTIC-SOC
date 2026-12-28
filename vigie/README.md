@@ -132,6 +132,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Outbox de notifications — alertes dérivées de façon déterministe, idempotentes, acquittables, cloisonnées par tenant](docs/screenshots/notifications.png)
 
+![Scan de notifications planifié — CronJob horaire qui balaie tous les tenants et remplit l'outbox automatiquement](docs/screenshots/scan-schedule.png)
+
 ![Posture du tenant sur le tableau de bord — verdict ok/dégradé par tenant, dérivé des SLA remédiation + acquittement](docs/screenshots/tenant-posture.png)
 
 ![Worklist « à traiter » du tenant — éléments réellement en dépassement, triés du plus urgent au moins urgent](docs/screenshots/worklist.png)
@@ -157,7 +159,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **329** +
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **330** +
 > portail **149** + isolation RLS **15 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :

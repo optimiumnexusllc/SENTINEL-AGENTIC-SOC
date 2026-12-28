@@ -1,0 +1,79 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vigie-notification-scan
+  labels:
+    app.kubernetes.io/name: vigie-notification-scan
+    app.kubernetes.io/component: maintenance
+    app.kubernetes.io/part-of: vigie
+# Scan de notifications PLANIFIÉ : appelle POST /v1/notifications/scan-all pour
+# évaluer tous les tenants actifs et enregistrer les alertes manquantes (posture
+# dégradée, dépassements SLA…). L'opération est IDEMPOTENTE côté API (une
+# notification ouverte par motif), donc un chevauchement ou un re-run est sûr ;
+# concurrencyPolicy Forbid évite simplement les Jobs inutiles en double. Le runner
+# obtient un jeton machine (client_credentials) auprès de Keycloak ; le client
+# porte le rôle platform. Secret via OpenBao (Secret vigie-notifscan-client).
+spec:
+  schedule: "17 * * * *" # toutes les heures (décalé hors des minutes de pointe)
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 300
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: vigie-notification-scan
+            app.kubernetes.io/component: maintenance
+            app.kubernetes.io/part-of: vigie
+        spec:
+          serviceAccountName: vigie
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            - name: runner
+              configMap:
+                name: vigie-notifscan-script
+          containers:
+            - name: notification-scan
+              image: ghcr.io/optimiumnexusllc/vigie-api:0.1.0
+              command: ["node", "/runner/notification-scan-runner.mjs"]
+              envFrom:
+                - configMapRef:
+                    name: vigie-config # OIDC_ISSUER, OIDC_AUDIENCE, VIGIE_API_URL
+              env:
+                - name: NOTIFSCAN_CLIENT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: vigie-notifscan-client
+                      key: client_id
+                - name: NOTIFSCAN_CLIENT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: vigie-notifscan-client
+                      key: client_secret
+              volumeMounts:
+                - name: runner
+                  mountPath: /runner
+                  readOnly: true
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 96Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
