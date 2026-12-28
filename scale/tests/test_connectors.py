@@ -37,6 +37,19 @@ WAZUH = {
     "timestamp": "2026-12-27T09:03:00+0000",
 }
 
+OKTA = {
+    "eventType": "user.session.start", "published": "2026-12-28T03:00:00Z",
+    "outcome": {"result": "FAILURE", "reason": "INVALID_CREDENTIALS"},
+    "actor": {"alternateId": "bob@corp.com", "displayName": "Bob"},
+    "client": {"ipAddress": "1.2.3.4"}, "orgId": "corp",
+}
+GWS = {
+    "kind": "admin#reports#activity",
+    "id": {"time": "2026-12-28T03:02:00Z", "applicationName": "login", "customerId": "C01"},
+    "actor": {"email": "bob@corp.com"}, "ipAddress": "5.6.7.8",
+    "events": [{"type": "login", "name": "login_failure"}],
+}
+
 ENVELOPE_KEYS = {"class_uid", "class_name", "family", "severity_id", "time",
                  "time_ms", "message", "finding", "device", "observables",
                  "metadata", "tenant", "raw"}
@@ -50,13 +63,15 @@ class TestDetectSource(unittest.TestCase):
         self.assertEqual(conn.detect_source(ENTRA), "entra_id")
         self.assertEqual(conn.detect_source(CROWDSTRIKE), "crowdstrike")
         self.assertEqual(conn.detect_source(WAZUH), "wazuh")
+        self.assertEqual(conn.detect_source(OKTA), "okta")
+        self.assertEqual(conn.detect_source(GWS), "google_workspace")
         self.assertIsNone(conn.detect_source({"nope": 1}))
         self.assertIsNone(conn.detect_source("not-a-dict"))
 
 
 class TestSchemaParity(unittest.TestCase):
     def test_all_sources_same_envelope_schema(self):
-        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH):
+        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS):
             env = conn.normalize(ev)
             self.assertEqual(set(env), ENVELOPE_KEYS, conn.detect_source(ev))
             self.assertEqual(set(env["finding"]), {"rule_id", "level", "mitre", "tactic"})
@@ -102,6 +117,35 @@ class TestCrowdStrike(unittest.TestCase):
         self.assertEqual(env["severity_id"], SEV_CRITICAL)
         self.assertEqual(env["tenant"], "cust-7")
         self.assertIn({"type": "hash", "value": "ab12"}, env["observables"])
+
+
+class TestOkta(unittest.TestCase):
+    def test_failed_session_is_brute_force(self):
+        env = conn.normalize(OKTA)
+        self.assertEqual(env["finding"]["mitre"], "T1110")
+        self.assertEqual(env["tenant"], "corp")
+        self.assertEqual(env["metadata"]["product"]["feature"], "Okta")
+        self.assertEqual(env["severity_id"], SEV_HIGH)
+
+    def test_mfa_deactivation_is_impair_defenses(self):
+        ev = {**OKTA, "eventType": "user.mfa.factor.deactivate", "outcome": {"result": "SUCCESS"}}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1562")
+
+    def test_successful_session_is_valid_accounts(self):
+        ev = {**OKTA, "outcome": {"result": "SUCCESS"}}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1078")
+
+
+class TestGoogleWorkspace(unittest.TestCase):
+    def test_login_failure_is_brute_force(self):
+        env = conn.normalize(GWS)
+        self.assertEqual(env["finding"]["mitre"], "T1110")
+        self.assertEqual(env["tenant"], "c01")
+        self.assertEqual(env["metadata"]["product"]["feature"], "Google Workspace")
+
+    def test_create_user_is_persistence(self):
+        ev = {**GWS, "events": [{"type": "USER_SETTINGS", "name": "CREATE_USER"}]}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1136")
 
 
 class TestDispatchAndRobustness(unittest.TestCase):

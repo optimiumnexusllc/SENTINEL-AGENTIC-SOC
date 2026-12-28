@@ -28,17 +28,19 @@ def arrow(x1, y1, x2, y2, col=CYAN):
 sources = [
     ("AWS CloudTrail", "cloud / identite", BLUE, "T1136 · T1562 · T1110"),
     ("Microsoft Entra ID", "identite", VIOLET, "T1110 · T1078"),
+    ("Okta", "identite (IdP)", CYAN, "T1110 · T1562 · T1078"),
+    ("Google Workspace", "SaaS / identite", GREEN, "T1110 · T1136 · T1562"),
     ("CrowdStrike Falcon", "EDR endpoint", AMBER, "technique ATT&amp;CK native"),
     ("Wazuh", "SIEM (canonique)", GREEN, "T1110 · T1486 …"),
 ]
 srcs = ""
-sx, sy, sh = 40, 120, 80
+sx, sy, sh = 40, 98, 52
 for i, (name, kind, col, tech) in enumerate(sources):
-    y = sy + i * (sh + 14)
+    y = sy + i * (sh + 6)
     srcs += box(sx, y, 250, sh, col)
-    srcs += t(sx + 16, y + 28, INK, name, 14, False, "700")
-    srcs += t(sx + 16, y + 48, SUB, kind, 11)
-    srcs += t(sx + 16, y + 66, SUB, tech, 10, True)
+    srcs += t(sx + 16, y + 22, INK, name, 13, False, "700")
+    srcs += t(sx + 16, y + 39, SUB, kind, 10)
+    srcs += t(sx + 16, y + 53, SUB, tech, 9, True)
     srcs += arrow(sx + 250, y + sh / 2, 410, 300, CYAN)
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
@@ -76,7 +78,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {t(60, 498, INK, "Pourquoi c'est structurant", 13, False, "700")}
 {t(60, 522, SUB, "• Une alerte EDR, un evenement CloudTrail et une connexion Entra ID produisent la MEME enveloppe -> meme bus, meme detection, meme playbook.", 11)}
 {t(60, 542, SUB, "• Cloisonnement tenant preserve (events.&lt;tenant&gt;). Isolation prouvee par test. Evenement illisible route en DLQ, jamais perdu, jamais bloquant.", 11)}
-{t(60, 562, SUB, "• 4 sources, enveloppe commune, 29 tests Scale (dont integration bus multi-source). Deterministe, stdlib, extensible par un simple adaptateur.", 11)}
+{t(60, 562, SUB, "• 6 sources, enveloppe commune, 42 tests Scale (dont integration bus multi-source). Deterministe, stdlib, extensible par un simple adaptateur.", 11)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "connectors.png")

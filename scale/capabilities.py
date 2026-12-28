@@ -36,10 +36,11 @@ CAPABILITIES = [
     dict(layer=0, key="connectors", flag="SCALE_CONNECTORS_ENABLED",
          backend_flag=None, default_backend="builtin",
          backends=["builtin"], status="ga", roi=1,
-         name="Connecteurs multi-source (EDR/cloud/identite)",
-         detail="Adaptateurs CloudTrail, Entra ID et CrowdStrike vers la meme "
-                "enveloppe OCSF-lite : toutes les sources convergent vers le bus "
-                "et le pipeline de detection ATT&CK. Source inconnue -> DLQ."),
+         name="Connecteurs multi-source (EDR/cloud/identite/SaaS)",
+         detail="Adaptateurs CloudTrail, Entra ID, Okta, Google Workspace, "
+                "CrowdStrike (+ Wazuh canonique) vers la meme enveloppe OCSF-lite : "
+                "toutes les sources convergent vers le bus et le pipeline de "
+                "detection ATT&CK. Source inconnue -> DLQ."),
     # ---- Couche 1 : Operational ontology (graphe + memoire + CTI)
     dict(layer=1, key="cti", flag="SCALE_CTI_ENABLED",
          backend_flag="CTI_BACKEND", default_backend="builtin",

@@ -29,7 +29,7 @@ import sentinel_ocsf as ocsf  # noqa: E402
 
 PRODUCT = "SENTINEL-AGENTIC-SOC"
 VENDOR = "Optimium Nexus"
-SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike")
+SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace")
 
 # Libelle de severite -> OCSF severity_id (1 Informational .. 6 Critical).
 _SEV_LABEL = {
@@ -217,10 +217,82 @@ def from_crowdstrike(event, default_tenant="default"):
         observables=obs)
 
 
+# --------------------------------------------------------------------------
+# Okta — System Log (fournisseur d'identite). eventType -> (famille, ATT&CK).
+# Techniques restreintes au catalogue de detection (invariant 0 lacune preserve).
+_OKTA = {
+    "user.account.lock": ("authentication", "T1110", "TA0006", "high"),
+    "user.mfa.factor.deactivate": ("detection", "T1562", "TA0005", "high"),
+    "user.mfa.factor.reset_all": ("detection", "T1562", "TA0005", "high"),
+    "policy.lifecycle.deactivate": ("detection", "T1562", "TA0005", "high"),
+    "system.api_token.create": ("authentication", "T1552", "TA0006", "medium"),
+    "user.lifecycle.create": ("authentication", "T1136", "TA0003", "high"),
+    "user.account.privilege.grant": ("authentication", "T1136", "TA0003", "high"),
+}
+
+
+def from_okta(event, default_tenant="default"):
+    if not isinstance(event, dict) or "eventType" not in event or "actor" not in event:
+        raise ValueError("evenement Okta invalide")
+    et = str(event.get("eventType"))
+    outcome = str(ocsf._dig(event, "outcome.result") or "").upper()
+    if et in _OKTA:
+        fam, mitre, tactic, sev = _OKTA[et]
+    elif et.startswith("user.authentication") or et == "user.session.start":
+        fam, mitre, tactic, sev = (
+            ("authentication", "T1110", "TA0006", "high") if outcome == "FAILURE"
+            else ("authentication", "T1078", "TA0001", "medium"))
+    else:
+        fam, mitre, tactic, sev = "security", None, None, "low"
+    actor = ocsf._dig(event, "actor.alternateId") or ocsf._dig(event, "actor.displayName")
+    ip = ocsf._dig(event, "client.ipAddress")
+    obs = _dedupe_observables([("ip", ip), ("user", actor)])
+    return _envelope(
+        fam, severity_id=_sev(sev), time=event.get("published"),
+        message=f"Okta {et}" + (f" ({outcome})" if outcome else ""),
+        feature="Okta", tenant=_tenant(event, ("orgId",), default_tenant), raw=event,
+        mitre=mitre, tactic=tactic, rule_id=et,
+        device={"hostname": None, "uid": None, "ip": ip}, observables=obs)
+
+
+# --------------------------------------------------------------------------
+# Google Workspace — Reports API (Admin/Login audit). events[].name -> ATT&CK.
+_GWS = {
+    "login_failure": ("authentication", "T1110", "TA0006", "high"),
+    "login_success": ("authentication", "T1078", "TA0001", "medium"),
+    "2sv_disable": ("detection", "T1562", "TA0005", "high"),
+    "CREATE_USER": ("authentication", "T1136", "TA0003", "high"),
+    "GRANT_ADMIN_PRIVILEGE": ("authentication", "T1136", "TA0003", "high"),
+    "ADD_PRIVILEGE": ("authentication", "T1136", "TA0003", "high"),
+}
+
+
+def from_google_workspace(event, default_tenant="default"):
+    events = event.get("events")
+    if not isinstance(event, dict) or not isinstance(events, list) or "id" not in event:
+        raise ValueError("evenement Google Workspace invalide")
+    name = next((e.get("name") for e in events if isinstance(e, dict) and e.get("name")), None)
+    fam, mitre, tactic, sev = _GWS.get(name, ("security", None, None, "low"))
+    actor = ocsf._dig(event, "actor.email")
+    ip = event.get("ipAddress")
+    app = ocsf._dig(event, "id.applicationName")
+    obs = _dedupe_observables([("ip", ip), ("user", actor)])
+    return _envelope(
+        fam, severity_id=_sev(sev), time=ocsf._dig(event, "id.time"),
+        message=f"Google Workspace {app}: {name or 'activite'}",
+        feature="Google Workspace",
+        tenant=_tenant(event, (), default_tenant) if "sentinel_tenant" in event
+        else str(ocsf._dig(event, "id.customerId") or default_tenant).lower(),
+        raw=event, mitre=mitre, tactic=tactic, rule_id=name or app,
+        device={"hostname": app, "uid": None, "ip": ip}, observables=obs)
+
+
 _ADAPTERS = {
     "cloudtrail": from_cloudtrail,
     "entra_id": from_entra_id,
     "crowdstrike": from_crowdstrike,
+    "okta": from_okta,
+    "google_workspace": from_google_workspace,
 }
 
 
@@ -234,6 +306,10 @@ def detect_source(event):
         return "cloudtrail"
     if "userPrincipalName" in event and "status" in event:
         return "entra_id"
+    if "eventType" in event and "actor" in event:
+        return "okta"
+    if isinstance(event.get("events"), list) and "id" in event and "actor" in event:
+        return "google_workspace"
     body = event.get("event") if isinstance(event.get("event"), dict) else event
     if isinstance(body, dict) and ("DetectName" in body or "TechniqueId" in body):
         return "crowdstrike"
