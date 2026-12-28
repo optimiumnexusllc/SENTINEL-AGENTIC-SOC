@@ -119,6 +119,23 @@ _CATALOG = (
     ("T1485", "TA0040", "Destruction de donnees", "critical", "ransomware", ("file",)),
     ("T1498", "TA0040", "Deni de service reseau", "high", "firewall", ("network",)),
     ("T1496", "TA0040", "Detournement de ressources", "medium", "sentinel_ai", ("process",)),
+    # --- Sous-techniques (granularite fine). Chacune herite du groupe de regle de
+    #     sa technique parente, donc du meme playbook de reponse (invariant 0 lacune).
+    ("T1566.001", "TA0001", "Hameconnage : piece jointe", "high", "phishing", ("email",)),
+    ("T1566.002", "TA0001", "Hameconnage : lien", "high", "phishing", ("email",)),
+    ("T1059.001", "TA0002", "PowerShell", "high", "sentinel_ai", ("process",)),
+    ("T1059.003", "TA0002", "Interpreteur cmd Windows", "high", "sentinel_ai", ("process",)),
+    ("T1059.004", "TA0002", "Interpreteur Unix (shell)", "high", "sentinel_ai", ("process",)),
+    ("T1110.001", "TA0006", "Devinette de mot de passe", "high", "authentication_failed", ("authentication",)),
+    ("T1110.003", "TA0006", "Pulverisation de mots de passe", "high", "authentication_failed", ("authentication",)),
+    ("T1110.004", "TA0006", "Bourrage d'identifiants", "high", "authentication_failed", ("authentication",)),
+    ("T1048.003", "TA0010", "Exfiltration via protocole non chiffre", "high", "firewall", ("network",)),
+    ("T1021.001", "TA0008", "Bureau a distance (RDP)", "high", "authentication_success", ("authentication", "network")),
+    ("T1021.002", "TA0008", "Partages admin SMB/Windows", "high", "authentication_success", ("authentication", "network")),
+    ("T1021.004", "TA0008", "SSH", "high", "authentication_success", ("authentication", "network")),
+    ("T1003.001", "TA0006", "Memoire LSASS", "critical", "sentinel_ai", ("process",)),
+    ("T1003.003", "TA0006", "NTDS (annuaire AD)", "critical", "sentinel_ai", ("file",)),
+    ("T1070.001", "TA0005", "Effacement des journaux Windows", "high", "sentinel_ai", ("host",)),
 )
 
 

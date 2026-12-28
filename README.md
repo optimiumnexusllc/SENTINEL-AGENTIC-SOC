@@ -236,7 +236,7 @@ sentinel-content status
 - **Atomic Red Team** (MIT) → couverture BAS par technique MITRE, croisée avec le SIEM.
 - **Sources Sigma/YARA curées** (avec licences) → `rule-sync`.
 - **11 playbooks IR** (ransomware, phishing, exfiltration, brute force, malware, exploitation web/web shell, élévation de privilèges, vol de tickets Kerberos, persistance, reconnaissance/découverte, compromission de messagerie/BEC) mappés automatiquement aux alertes.
-- **Bibliothèque de détection ATT&CK** — catalogue curé de **57 techniques sur 13/14 tactiques** qui enrichit un ID MITRE brut (tagué par le moteur) en détection *actionnable* : tactique, sévérité, sources de données et **playbook de réponse** associé. Le mapping technique → playbook est **dérivé** des playbooks livrés (source unique). **100 % des 57 techniques disposent d'un playbook de réponse** (0 lacune detection-only). La couverture reste rapportée **honnêtement** : les 14 tactiques sont toujours affichées, et la seule tactique sans technique (*Développement de ressources*, pré-compromission) reste un **angle mort visible**.
+- **Bibliothèque de détection ATT&CK** — catalogue curé de **72 techniques sur 13/14 tactiques** qui enrichit un ID MITRE brut (tagué par le moteur) en détection *actionnable* : tactique, sévérité, sources de données et **playbook de réponse** associé. Le mapping technique → playbook est **dérivé** des playbooks livrés (source unique). **100 % des 72 techniques disposent d'un playbook de réponse** (0 lacune detection-only). La couverture reste rapportée **honnêtement** : les 14 tactiques sont toujours affichées, et la seule tactique sans technique (*Développement de ressources*, pré-compromission) reste un **angle mort visible**.
 - **Générateur VEX CycloneDX** + minuteur réglementaire (voir ci-dessous).
 
 ```bash
@@ -245,7 +245,7 @@ sentinel-content detections list --tactic TA0040   # techniques d'une tactique (
 echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   # enrichit un événement OCSF
 ```
 
-![Bibliothèque de détection — couverture ATT&CK (57 techniques, 13/14 tactiques, 100% avec playbook)](vigie/docs/screenshots/detections.png)
+![Bibliothèque de détection — couverture ATT&CK (72 techniques, 13/14 tactiques, 100% avec playbook)](vigie/docs/screenshots/detections.png)
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).
 
@@ -285,7 +285,7 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 ![Correctif reverse_proxy — démarrage robuste du frontal nginx](docs/screenshots/reverse-proxy-fix.png)
 - **Diagnostic `check`** — [`tests/test_check_command.sh`](tests/test_check_command.sh) (9 cas) couvre les blocages (port tenu, mauvaise série Wazuh, état mixte, cumul) **et** la posture de sécurité : `ADMIN_CIDR=any` est signalé comme recommandation de durcissement (SSH + API 55000 ouverts) sans bloquer l'installation, tandis qu'un CIDR restreint est confirmé OK.
 - **Édition Scale** — 45 tests : le bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités), **les connecteurs multi-source** (`test_connectors.py` : parité de schéma des **7 sources**, mappings ATT&CK CloudTrail/Entra/Okta/Google Workspace/Microsoft 365/CrowdStrike, robustesse, intégration bus multi-source) **et le banc d'essai de débit** (`test_bench.py` : les événements synthétiques traversent le vrai pipeline sans erreur, consommation sans perte, bout-en-bout sans rejet, nettoyage du répertoire temporaire).
-- **Pack de contenu** — 67 tests stdlib (CTI, store, Atomic, playbooks, scoring de priorité, fuzz) dont la **bibliothèque de détection ATT&CK** (`test_detections.py` : intégrité du catalogue de 57 techniques, cohérence de la couverture, enrichissement OCSF trié par sévérité, robustesse aux entrées hostiles).
+- **Pack de contenu** — 68 tests stdlib (CTI, store, Atomic, playbooks, scoring de priorité, fuzz) dont la **bibliothèque de détection ATT&CK** (`test_detections.py` : intégrité du catalogue de 72 techniques, cohérence de la couverture, enrichissement OCSF trié par sévérité, robustesse aux entrées hostiles).
 - **Cohérence de version** — `VERSION`, la version de l'installateur **et le badge du README** sont alignés (garde CI anti-dérive).
 - **Installateur prêt à l'emploi** — `bootstrap.sh` et les installateurs sont versionnés **exécutables** (une garde CI vérifie le bit `+x`), donc `sudo ./bootstrap.sh` fonctionne dès le `git clone`.
 - **Porte locale en une commande** — `make test` rejoue **118 tests** (44 shell + 74 Python : copilot, Scale, pack de contenu) ; `make check` ajoute lint + équilibre des heredocs. Mêmes contrôles qu'en CI, avant de pousser.

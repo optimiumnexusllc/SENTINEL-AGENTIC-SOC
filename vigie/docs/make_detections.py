@@ -72,7 +72,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <rect x="40" y="520" width="1100" height="72" rx="10" fill="{PANEL}" stroke="{VIOLET}"/>
 {t(60, 544, INK, "Honnete par conception", 13, False, "700")}
 {t(60, 566, SUB, "Les 14 tactiques sont affichees, meme a zero technique (angle mort rouge). Les techniques sans playbook sont listees comme lacunes de", 11)}
-{t(60, 582, SUB, "detection-engineering a combler. Mapping technique -> playbook DERIVE des playbooks livres (source unique). Deterministe, teste (14 cas).", 11)}
+{t(60, 582, SUB, "detection-engineering a combler. Mapping technique -> playbook DERIVE des playbooks livres (source unique). Deterministe, teste (15 cas).", 11)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "detections.png")

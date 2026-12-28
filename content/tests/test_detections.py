@@ -110,6 +110,17 @@ class TestEnrich(unittest.TestCase):
             d = det.enrich({"finding": {"mitre": [tech]}})["detections"][0]
             self.assertIn(pbid, [p["id"] for p in d["playbooks"]], f"{tech} -> {pbid}")
 
+    def test_subtechniques_are_catalogued_and_covered(self):
+        # Les sous-techniques (ID avec un point) heritent du playbook de leur
+        # parente via le meme groupe de regle : catalogue valide + couverture.
+        subs = [r for r in det.rules() if "." in r["technique"]]
+        self.assertGreaterEqual(len(subs), 10)
+        for r in subs:
+            parent = r["technique"].split(".")[0]
+            self.assertTrue(parent.startswith("T") and parent[1:].isdigit(), r["technique"])
+            d = det.enrich({"finding": {"mitre": [r["technique"]]}})["detections"][0]
+            self.assertTrue(d["covered"], r["technique"])
+
     def test_discovery_now_has_response_playbook(self):
         # Lacune comblee : la decouverte de services reseau route desormais vers
         # le playbook de reponse graduee recon/decouverte.
