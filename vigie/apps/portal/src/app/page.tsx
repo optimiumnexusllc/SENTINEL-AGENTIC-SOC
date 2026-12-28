@@ -40,6 +40,9 @@ export default async function HomePage(): Promise<ReactElement> {
     <section>
       <h1>Tableau de bord</h1>
       {scorecard && <ScorecardBadge scorecard={scorecard} />}
+      <p>
+        <a href="/reports">Rapport exécutif (imprimable / PDF) →</a>
+      </p>
       <p role="status" className={degraded ? 'banner banner-warn' : 'banner banner-ok'}>
         Posture : {degraded ? 'à traiter' : 'dans les clous'}
         {degraded && ` — ${posture.findings.join(' · ')}`}

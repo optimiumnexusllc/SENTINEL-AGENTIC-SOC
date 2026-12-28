@@ -1,0 +1,121 @@
+/**
+ * RAPPORT EXÉCUTIF du tenant — le livrable archivable d'un SOC managé. Consolide
+ * la carte de score, les temps moyens (MTTA/MTTR), la posture et le détail SLA en
+ * un document structuré, avec une SYNTHÈSE narrative déterministe (mêmes entrées
+ * → même texte). Pur : aucune E/S. Le portail le rend en page imprimable (PDF).
+ */
+import type { Scorecard } from './scorecard';
+import type { TenantPosture } from './tenant-posture';
+import type { IncidentSlaSummary } from '../incidents/incident-sla';
+import type { SlaSummary } from '../vulnerabilities/sla';
+import type { LifecycleSummary } from '../incidents/incident-lifecycle';
+import type { RemediationSummary } from '../vulnerabilities/remediation';
+
+export interface ReportInput {
+  readonly tenant: string;
+  readonly scorecard: Scorecard;
+  readonly posture: TenantPosture;
+  readonly incidentSla: IncidentSlaSummary;
+  readonly vulnSla: SlaSummary;
+  readonly lifecycle: LifecycleSummary;
+  readonly remediation: RemediationSummary;
+}
+
+export interface ExecutiveReport {
+  readonly title: string;
+  readonly tenant: string;
+  readonly generated_at: string;
+  readonly grade: string;
+  readonly score: number;
+  readonly summary: readonly string[];
+  readonly incidents: {
+    readonly mtta_minutes: number | null;
+    readonly mttr_minutes: number | null;
+    readonly awaiting_ack: number;
+    readonly ack_overdue: number;
+    readonly resolution_overdue: number;
+    readonly resolved: number;
+    readonly unassigned_open: number;
+    readonly by_severity: IncidentSlaSummary['by_severity'];
+  };
+  readonly vulnerabilities: {
+    readonly mttr_minutes: number | null;
+    readonly open: number;
+    readonly sla_overdue: number;
+    readonly unassigned_open: number;
+    readonly by_band: SlaSummary['by_band'];
+  };
+  readonly posture: {
+    readonly verdict: string;
+    readonly findings: readonly string[];
+  };
+}
+
+const PRIORITY_BAND = 'P1';
+
+function fmtMinutes(m: number | null): string {
+  return m === null ? 'non mesuré' : `${m} min`;
+}
+
+/**
+ * Construit la synthèse exécutive : 3 à 5 lignes déterministes résumant l'état.
+ * Priorise ce qui compte (dépassements P1), reste honnête sur l'absence de mesure.
+ */
+function buildSummary(input: ReportInput): string[] {
+  const lines: string[] = [];
+  lines.push(`Note globale ${input.scorecard.grade} (score ${input.scorecard.score}/100).`);
+  lines.push(
+    `Réponse aux incidents : MTTA ${fmtMinutes(input.lifecycle.mtta_minutes)}, ` +
+      `MTTR ${fmtMinutes(input.lifecycle.mttr_minutes)}.`,
+  );
+  lines.push(`Remédiation des vulnérabilités : MTTR ${fmtMinutes(input.remediation.mttr_minutes)}.`);
+
+  const p1Overdue = input.vulnSla.by_band[PRIORITY_BAND]?.overdue ?? 0;
+  if (p1Overdue > 0) {
+    lines.push(`Priorité : ${p1Overdue} vulnérabilité(s) P1 hors délai de remédiation — à traiter sans attendre.`);
+  }
+  const totalDefaults =
+    input.incidentSla.overdue + input.lifecycle.resolution_overdue + input.vulnSla.overdue;
+  if (totalDefaults === 0 && input.posture.verdict === 'ok') {
+    lines.push('Aucun dépassement de délai sur la période : posture nominale.');
+  } else {
+    lines.push(
+      `${input.incidentSla.overdue} acquittement(s) et ${input.lifecycle.resolution_overdue} résolution(s) ` +
+        `d'incident en dépassement ; ${input.vulnSla.overdue} vulnérabilité(s) hors délai SLA.`,
+    );
+  }
+  return lines;
+}
+
+/** Assemble le rapport exécutif complet. Déterministe. */
+export function buildExecutiveReport(input: ReportInput, nowMs: number): ExecutiveReport {
+  return {
+    title: `Rapport de sécurité — ${input.tenant}`,
+    tenant: input.tenant,
+    generated_at: new Date(nowMs).toISOString(),
+    grade: input.scorecard.grade,
+    score: input.scorecard.score,
+    summary: buildSummary(input),
+    incidents: {
+      mtta_minutes: input.lifecycle.mtta_minutes,
+      mttr_minutes: input.lifecycle.mttr_minutes,
+      awaiting_ack: input.incidentSla.open,
+      ack_overdue: input.incidentSla.overdue,
+      resolution_overdue: input.lifecycle.resolution_overdue,
+      resolved: input.lifecycle.resolved,
+      unassigned_open: input.lifecycle.unassigned_open,
+      by_severity: input.incidentSla.by_severity,
+    },
+    vulnerabilities: {
+      mttr_minutes: input.remediation.mttr_minutes,
+      open: input.remediation.open,
+      sla_overdue: input.vulnSla.overdue,
+      unassigned_open: input.remediation.unassigned_open,
+      by_band: input.vulnSla.by_band,
+    },
+    posture: {
+      verdict: input.posture.verdict,
+      findings: input.posture.findings,
+    },
+  };
+}

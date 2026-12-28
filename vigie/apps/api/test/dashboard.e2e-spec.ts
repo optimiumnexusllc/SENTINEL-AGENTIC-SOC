@@ -11,6 +11,7 @@ const TENANT_B = 'd2d2d2d2-dddd-4ddd-8ddd-dddddddddddd';
 const LEVEL_S1 = 12;
 const LEVEL_VULN = 10;
 const PERFECT_SCORE = 100;
+const MIN_SUMMARY_LINES = 3;
 const BOTH_FRONTS = 2;
 const CVSS = 9.1;
 
@@ -117,6 +118,18 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(res.body.grade).not.toBe('A');
     expect(res.body.findings.length).toBeGreaterThanOrEqual(1);
     expect(res.body.vulnerabilities.sla_overdue).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rapport exécutif : document consolidé avec synthèse pour A', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/report')
+      .set('Authorization', `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['analyst'] })}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.title).toContain(TENANT_A);
+    expect(['A', 'B', 'C', 'D', 'F']).toContain(res.body.grade);
+    expect(res.body.summary.length).toBeGreaterThanOrEqual(MIN_SUMMARY_LINES);
+    expect(res.body.vulnerabilities.sla_overdue).toBeGreaterThanOrEqual(1);
+    expect(res.body.posture.verdict).toBe('degraded');
   });
 
   it('isole les agrégats : le tenant B ne voit rien', async () => {

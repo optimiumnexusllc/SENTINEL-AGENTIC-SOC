@@ -23,6 +23,33 @@ export interface IncidentSlaSummary {
   by_severity: Record<string, { open: number; overdue: number }>;
 }
 
+export interface ExecutiveReport {
+  title: string;
+  tenant: string;
+  generated_at: string;
+  grade: 'A' | 'B' | 'C' | 'D' | 'F';
+  score: number;
+  summary: string[];
+  incidents: {
+    mtta_minutes: number | null;
+    mttr_minutes: number | null;
+    awaiting_ack: number;
+    ack_overdue: number;
+    resolution_overdue: number;
+    resolved: number;
+    unassigned_open: number;
+    by_severity: Record<string, { open: number; overdue: number }>;
+  };
+  vulnerabilities: {
+    mttr_minutes: number | null;
+    open: number;
+    sla_overdue: number;
+    unassigned_open: number;
+    by_band: Record<string, { open: number; overdue: number }>;
+  };
+  posture: { verdict: 'ok' | 'degraded'; findings: string[] };
+}
+
 export interface Scorecard {
   at: string;
   grade: 'A' | 'B' | 'C' | 'D' | 'F';

@@ -12,7 +12,8 @@ import {
 } from './worklist';
 import { summarizeLifecycle, type LifecycleRow } from '../incidents/incident-lifecycle';
 import { summarizeRemediation, type RemediationRow } from '../vulnerabilities/remediation';
-import { buildScorecard, type Scorecard } from './scorecard';
+import { buildScorecard, type Scorecard, type ScorecardInput } from './scorecard';
+import { buildExecutiveReport, type ExecutiveReport } from './report';
 
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
@@ -155,7 +156,39 @@ export class DashboardService {
   scorecard(tenant: string): Promise<Scorecard> {
     const nowMs = Date.now();
     return this.db.withTenantRead(tenant, async (c: PoolClient) => {
-      const incRows = (
+      const input = await this.scorecardInput(c, nowMs);
+      return buildScorecard(input, nowMs);
+    });
+  }
+
+  /**
+   * Rapport exécutif du tenant — livrable archivable consolidant la carte de
+   * score, les temps moyens (MTTA/MTTR), la posture et le détail SLA, avec une
+   * synthèse narrative déterministe. Une lecture RLS par table (partagée avec le
+   * scorecard) ; l'assemblage est pur (buildExecutiveReport).
+   */
+  report(tenant: string): Promise<ExecutiveReport> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const input = await this.scorecardInput(c, nowMs);
+      return buildExecutiveReport(
+        {
+          tenant,
+          scorecard: buildScorecard(input, nowMs),
+          posture: buildTenantPosture(input.vulnSla.overdue, input.incidentSla.overdue),
+          incidentSla: input.incidentSla,
+          vulnSla: input.vulnSla,
+          lifecycle: input.incidentLifecycle,
+          remediation: input.remediation,
+        },
+        nowMs,
+      );
+    });
+  }
+
+  /** Lecture RLS + résumés partagés par scorecard() et report() (une par table). */
+  private async scorecardInput(c: PoolClient, nowMs: number): Promise<ScorecardInput> {
+    const incRows = (
         await c.query<{
           aware_at: Date | null;
           acknowledged_at: Date | null;
@@ -209,15 +242,11 @@ export class DashboardService {
         accepted_until: iso(r.accepted_until),
       }));
 
-      return buildScorecard(
-        {
-          incidentLifecycle: summarizeLifecycle(lifecycleRows, nowMs),
-          incidentSla: summarizeIncidentSla(incidentSlaRows, nowMs),
-          remediation: summarizeRemediation(remediationRows, nowMs),
-          vulnSla: summarizeSla(vulnSlaRows, nowMs),
-        },
-        nowMs,
-      );
-    });
+    return {
+      incidentLifecycle: summarizeLifecycle(lifecycleRows, nowMs),
+      incidentSla: summarizeIncidentSla(incidentSlaRows, nowMs),
+      remediation: summarizeRemediation(remediationRows, nowMs),
+      vulnSla: summarizeSla(vulnSlaRows, nowMs),
+    };
   }
 }

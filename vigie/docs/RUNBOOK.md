@@ -631,5 +631,29 @@ passe par la lettre et le texte, jamais par la couleur seule).
 
 ---
 
+## 24. Rapport exécutif (livrable archivable)
+
+Le document que le client conserve : il consolide la carte de score (§23), les
+temps moyens (§21-§22), la posture (§17) et le détail SLA en un rapport avec une
+synthèse narrative.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/dashboard/report" | jq '{grade, score, summary}'
+```
+
+La **synthèse** est déterministe (3 à 5 lignes : note globale, MTTA/MTTR, priorité
+sur les vulnérabilités **P1** hors délai, bilan des dépassements). Quand une moyenne
+n'a pas d'échantillon, elle s'affiche « non mesuré » — jamais 0 (CLAUDE.md §4). Le
+rapport est **tenant-scopé** (une lecture RLS par table, mutualisée avec le
+scorecard via un helper interne).
+
+Au **portail**, la page `/reports` rend le rapport en **document imprimable** :
+tableaux par gravité (incidents) et par bande de priorité (vulnérabilités), et un
+bouton « Imprimer / Exporter en PDF » qui appelle `window.print()`. Une règle CSS
+`@media print` masque la navigation pour produire un PDF propre — **sans dépendance
+de génération PDF côté serveur**. La page est liée depuis l'accueil du tableau de bord.
+
+---
+
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
 `docs/validate_runbook.py` en intégration continue.*

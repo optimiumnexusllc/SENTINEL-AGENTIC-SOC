@@ -255,6 +255,35 @@ paths:
                       unassigned_open: { type: integer }
                   findings: { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Problem' }
+  /dashboard/report:
+    get:
+      summary: Rapport exécutif du tenant (livrable archivable)
+      description: >
+        Document consolidé : note globale, synthèse narrative déterministe,
+        temps moyens (MTTA/MTTR), posture et détail SLA par gravité/bande.
+        Tenant-scopé (RLS). Le portail le rend en page imprimable (export PDF).
+      responses:
+        '200':
+          description: Rapport exécutif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  title:        { type: string }
+                  tenant:       { type: string }
+                  generated_at: { type: string, format: date-time }
+                  grade:        { type: string, enum: [A, B, C, D, F] }
+                  score:        { type: integer, minimum: 0, maximum: 100 }
+                  summary:      { type: array, items: { type: string } }
+                  incidents:    { type: object }
+                  vulnerabilities: { type: object }
+                  posture:
+                    type: object
+                    properties:
+                      verdict:  { type: string, enum: [ok, degraded] }
+                      findings: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
   /dashboard/worklist:
     get:
       summary: Worklist « à traiter » du tenant (lecture seule)

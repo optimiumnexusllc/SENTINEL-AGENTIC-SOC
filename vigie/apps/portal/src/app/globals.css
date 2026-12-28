@@ -304,3 +304,43 @@ body {
 .stat meter {
   width: 100%;
 }
+
+/* Rapport exécutif : tableaux lisibles + impression propre (export PDF). */
+.report-table {
+  border-collapse: collapse;
+  margin: 0.5rem 0 1rem;
+  min-width: 18rem;
+}
+.report-table th,
+.report-table td {
+  border: 1px solid var(--border, #2a3a57);
+  padding: 0.25rem 0.75rem;
+  text-align: left;
+}
+.report-meta {
+  color: var(--muted, #9bb3c7);
+}
+.print-btn {
+  margin: 0.5rem 0;
+  cursor: pointer;
+}
+.report-footer {
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--muted, #9bb3c7);
+}
+@media print {
+  /* N'imprimer que le rapport : masquer la navigation et le bouton. */
+  nav,
+  header.site-header,
+  .print-btn {
+    display: none !important;
+  }
+  .report {
+    color: #000;
+  }
+  .report-table th,
+  .report-table td {
+    border-color: #000;
+  }
+}

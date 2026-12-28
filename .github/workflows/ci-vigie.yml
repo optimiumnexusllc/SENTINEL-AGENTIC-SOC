@@ -213,7 +213,10 @@ jobs:
           sc = d['paths']['/dashboard/scorecard']['get']['responses']['200']['content']['application/json']['schema']['properties']
           assert sc['grade']['enum'] == ['A', 'B', 'C', 'D', 'F'], sc['grade']
           assert {'score', 'incidents', 'vulnerabilities', 'findings'} <= set(sc), set(sc)
-          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard OK — contrat complet')
+          assert '/dashboard/report' in d['paths'], 'route report absente'
+          rp = d['paths']['/dashboard/report']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'title', 'grade', 'score', 'summary', 'incidents', 'vulnerabilities', 'posture'} <= set(rp), set(rp)
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard + rapport OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

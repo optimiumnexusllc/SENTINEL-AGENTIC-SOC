@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.guard';
 import { DashboardService, type DashboardSummary } from './dashboard.service';
 import type { Worklist } from './worklist';
 import type { Scorecard } from './scorecard';
+import type { ExecutiveReport } from './report';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -24,5 +25,10 @@ export class DashboardController {
   @Get('scorecard')
   scorecard(@Req() req: AuthedRequest): Promise<Scorecard> {
     return this.svc.scorecard(req.auth.tenant);
+  }
+
+  @Get('report')
+  report(@Req() req: AuthedRequest): Promise<ExecutiveReport> {
+    return this.svc.report(req.auth.tenant);
   }
 }

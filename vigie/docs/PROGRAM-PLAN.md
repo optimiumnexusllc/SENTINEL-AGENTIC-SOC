@@ -1287,6 +1287,20 @@ contrôle déterministe.
 > portail `ScorecardBadge.test` **+2** → API **319** ; portail **147** ; RLS
 > **14/14**. Capture `scorecard.png`. RUNBOOK §23.
 
+> ✅ **Rapport exécutif (livrable archivable)** : le document qu'un client SOCaaS
+> conserve. `GET /dashboard/report` consolide carte de score, temps moyens
+> (MTTA/MTTR), posture et détail SLA (par gravité / bande), avec une **synthèse
+> narrative déterministe** (3-5 lignes : note, MTTA/MTTR, priorité P1, bilan des
+> dépassements — « non mesuré », jamais 0, quand la moyenne manque). Module pur
+> `report.ts` (`buildExecutiveReport`). Service : `report(tenant)` **réutilise** la
+> lecture/les résumés du scorecard via un helper privé `scorecardInput` partagé
+> (une lecture RLS par table, refactor sans duplication). Portail : page
+> **imprimable** `/reports` (tableaux par gravité/bande, bouton → `window.print()`,
+> CSS `@media print` masquant la navigation → export PDF sans dépendance serveur),
+> liée depuis l'accueil. Tests : `report.spec` **+4** (titre/sections, posture
+> nominale, priorité P1, « non mesuré ») + e2e (document consolidé pour A) → API
+> **324** ; portail **147** ; RLS **14/14**. Capture `report.png`. RUNBOOK §24.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

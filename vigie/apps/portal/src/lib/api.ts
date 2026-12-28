@@ -8,6 +8,7 @@ import type {
   DashboardSummary,
   Worklist,
   Scorecard,
+  ExecutiveReport,
   OpenDeadlines,
   PlatformComplianceOverview,
   IssueAllReport,
@@ -386,6 +387,12 @@ export async function getScorecard(token: string): Promise<Scorecard> {
   const res = await fetch(`${apiBase()}/v1/dashboard/scorecard`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API scorecard a répondu ${res.status}`);
   return (await res.json()) as Scorecard;
+}
+
+export async function getExecutiveReport(token: string): Promise<ExecutiveReport> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/report`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API rapport a répondu ${res.status}`);
+  return (await res.json()) as ExecutiveReport;
 }
 
 // ---- SOAR / playbooks ----
