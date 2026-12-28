@@ -322,6 +322,28 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- Contrôle 16 : le journal webhook_delivery est cloisonné par tenant (RLS). Le
+-- tenant B ne voit que ses propres tentatives de livraison, jamais celles de A.
+INSERT INTO webhook_delivery(tenant_id, ok, http_status, count, duration_ms)
+  VALUES ('11111111-1111-1111-1111-111111111111', true, 204, 2, 12);
+INSERT INTO webhook_delivery(tenant_id, ok, http_status, error, count, duration_ms)
+  VALUES ('22222222-2222-2222-2222-222222222222', false, 500, 'HTTP 500', 1, 34);
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE n integer; st integer;
+BEGIN
+  SELECT count(*) INTO n FROM webhook_delivery;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'FAIL webhook_delivery RLS: B voit % lignes, attendu 1 (fuite inter-tenant)', n;
+  END IF;
+  SELECT http_status INTO st FROM webhook_delivery LIMIT 1;
+  IF st <> 500 THEN
+    RAISE EXCEPTION 'FAIL webhook_delivery RLS: B voit la livraison de A (http_status=%)', st;
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (15 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (16 contrôles passés)'
 \echo '================================'

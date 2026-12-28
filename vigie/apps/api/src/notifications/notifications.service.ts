@@ -3,6 +3,7 @@ import { DbService } from '../db/db.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { deriveNotifications, type NotificationState } from './notifications';
 import { buildWebhookBody, signWebhook, WEBHOOK_SIGNATURE_HEADER, type WebhookNotification } from './webhook';
+import { nextAttemptAt } from './backoff';
 
 const HTTP_OK_MIN = 200;
 const HTTP_OK_MAX = 300;
@@ -11,6 +12,40 @@ const WEBHOOK_TIMEOUT_MS = 5000;
 export interface WebhookConfig {
   configured: boolean;
   url: string | null;
+}
+
+/** Ligne candidate à la livraison : notification publique + compteur interne de tentatives. */
+interface PendingRow extends WebhookNotification {
+  readonly delivery_attempts: number;
+}
+
+/** Résultat d'un POST webhook : succès, statut HTTP, erreur éventuelle, durée. */
+interface PostOutcome {
+  readonly ok: boolean;
+  readonly httpStatus: number | null;
+  readonly error: string | null;
+  readonly durationMs: number;
+}
+
+/** Ligne de journal exposée par l'API (jamais le secret, jamais le corps livré). */
+export interface WebhookDeliveryRow {
+  id: string;
+  at: string;
+  ok: boolean;
+  http_status: number | null;
+  error: string | null;
+  count: number;
+  duration_ms: number;
+}
+
+/** Projette une ligne candidate vers les seuls champs publics du corps signé. */
+function toWebhookNotification(r: PendingRow): WebhookNotification {
+  return { id: r.id, kind: r.kind, severity: r.severity, subject: r.subject, body: r.body, created_at: r.created_at };
+}
+
+/** Libellé d'erreur lisible pour le journal, sans fuite de secret. */
+function errorLabel(e: unknown): string {
+  return e instanceof Error ? e.name : 'erreur reseau';
 }
 
 export interface DispatchResult {
@@ -121,24 +156,45 @@ export class NotificationsService {
   }
 
   /**
+   * Journal de livraison du tenant : une ligne par tentative de POST (succès ou
+   * échec), la plus récente d'abord. Cloisonné par RLS. N'expose ni secret ni corps.
+   */
+  deliveries(tenant: string, limit: number): Promise<WebhookDeliveryRow[]> {
+    return this.db.withTenantRead(tenant, async (c) => {
+      const r = await c.query<WebhookDeliveryRow>(
+        `SELECT id::text AS id, at::text AS at, ok, http_status, error, count, duration_ms
+           FROM webhook_delivery ORDER BY at DESC, id DESC LIMIT $1`,
+        [limit],
+      );
+      return r.rows;
+    });
+  }
+
+  /**
    * DISPATCHER : livre les notifications ouvertes NON ENCORE livrées du tenant à
    * son webhook, avec une signature HMAC-SHA256 (en-tête X-Vigie-Signature). Marque
    * delivered_at seulement sur réponse 2xx (pas de livraison fantôme). Honnête en
    * cas d'échec : laisse non livré et compte l'échec. No-op si aucun webhook.
    */
   async dispatch(tenant: string): Promise<DispatchResult> {
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
     const pending = await this.db.withTenantRead(tenant, async (c) => {
       const cfg = await c.query<{ webhook_url: string | null; webhook_secret: string | null }>(
         'SELECT webhook_url, webhook_secret FROM tenant_profile',
       );
       const row = cfg.rows[0];
       if (row === undefined || row.webhook_url === null || row.webhook_secret === null) return null;
+      // Seulement les notifications DUES : jamais livrées, ouvertes, et dont le
+      // backoff est échu (next_attempt_at NULL ou passé). Un endpoint en panne
+      // n'est donc pas re-sollicité tant que son délai n'est pas écoulé.
       const rows = (
-        await c.query<WebhookNotification>(
-          `SELECT id, kind, severity, subject, body, created_at::text AS created_at
-             FROM notification WHERE acknowledged_at IS NULL AND delivered_at IS NULL
-           ORDER BY created_at`,
+        await c.query<PendingRow>(
+          `SELECT id, kind, severity, subject, body, created_at::text AS created_at, delivery_attempts
+             FROM notification
+            WHERE acknowledged_at IS NULL AND delivered_at IS NULL
+              AND (next_attempt_at IS NULL OR next_attempt_at <= now())
+            ORDER BY created_at`,
         )
       ).rows;
       return { url: row.webhook_url, secret: row.webhook_secret, rows };
@@ -146,24 +202,47 @@ export class NotificationsService {
     if (pending === null) return { delivered: 0, failed: 0, skipped: true };
     if (pending.rows.length === 0) return { delivered: 0, failed: 0, skipped: false };
 
-    const body = buildWebhookBody(tenant, pending.rows, nowIso);
+    // Le corps signé ne contient que les champs publics de la notification (jamais
+    // le compteur de tentatives interne).
+    const payloadRows = pending.rows.map(toWebhookNotification);
+    const body = buildWebhookBody(tenant, payloadRows, nowIso);
     const signature = signWebhook(pending.secret, body);
-    const ok = await this.postWebhook(pending.url, body, signature);
-    if (!ok) return { delivered: 0, failed: pending.rows.length, skipped: false };
-
     const ids = pending.rows.map((n) => n.id);
-    await this.db.withTenant(tenant, async (c) => {
+    const attempt = await this.postWebhook(pending.url, body, signature);
+
+    return this.db.withTenant(tenant, async (c) => {
+      // Journalise CHAQUE tentative (succès ou échec) pour l'observabilité.
       await c.query(
-        `UPDATE notification SET delivered_at = now(), delivered_channel = 'webhook'
-          WHERE id = ANY($1::uuid[]) AND delivered_at IS NULL`,
-        [ids],
+        `INSERT INTO webhook_delivery (tenant_id, ok, http_status, error, count, duration_ms)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [tenant, attempt.ok, attempt.httpStatus, attempt.error, ids.length, attempt.durationMs],
       );
+      if (attempt.ok) {
+        await c.query(
+          `UPDATE notification SET delivered_at = now(), delivered_channel = 'webhook'
+            WHERE id = ANY($1::uuid[]) AND delivered_at IS NULL`,
+          [ids],
+        );
+        return { delivered: ids.length, failed: 0, skipped: false };
+      }
+      // Échec : incrémente le compteur et repousse la prochaine tentative selon le
+      // backoff propre à CHAQUE notification (délai = f(nb d'échecs cumulés + 1)).
+      const nextById = pending.rows.map((n) => nextAttemptAt(n.delivery_attempts + 1, nowMs));
+      await c.query(
+        `UPDATE notification AS n
+            SET delivery_attempts = n.delivery_attempts + 1,
+                next_attempt_at = u.next_at::timestamptz
+           FROM unnest($1::uuid[], $2::timestamptz[]) AS u(id, next_at)
+          WHERE n.id = u.id AND n.delivered_at IS NULL`,
+        [ids, nextById],
+      );
+      return { delivered: 0, failed: ids.length, skipped: false };
     });
-    return { delivered: ids.length, failed: 0, skipped: false };
   }
 
-  /** POST signé vers le webhook. Retourne true sur 2xx. N'émet jamais le secret. */
-  private async postWebhook(url: string, body: string, signature: string): Promise<boolean> {
+  /** POST signé vers le webhook. Mesure statut/erreur/durée. N'émet jamais le secret. */
+  private async postWebhook(url: string, body: string, signature: string): Promise<PostOutcome> {
+    const startMs = Date.now();
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -171,9 +250,15 @@ export class NotificationsService {
         body,
         signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
       });
-      return res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX;
-    } catch {
-      return false;
+      const ok = res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX;
+      return {
+        ok,
+        httpStatus: res.status,
+        error: ok ? null : `HTTP ${res.status}`,
+        durationMs: Date.now() - startMs,
+      };
+    } catch (e) {
+      return { ok: false, httpStatus: null, error: errorLabel(e), durationMs: Date.now() - startMs };
     }
   }
 

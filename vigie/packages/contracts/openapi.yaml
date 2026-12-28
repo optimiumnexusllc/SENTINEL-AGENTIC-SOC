@@ -412,9 +412,12 @@ paths:
     post:
       summary: Livrer les notifications ouvertes au webhook du tenant (responder)
       description: >
-        Livre les notifications ouvertes NON encore livrées au webhook configuré,
-        avec une signature HMAC-SHA256 (en-tête X-Vigie-Signature). `delivered_at`
-        n'est posé que sur réponse 2xx. Idempotent. No-op (skipped) si aucun webhook.
+        Livre les notifications ouvertes NON encore livrées et DUES (backoff échu)
+        au webhook configuré, avec une signature HMAC-SHA256 (en-tête
+        X-Vigie-Signature). `delivered_at` n'est posé que sur réponse 2xx ; un échec
+        incrémente `delivery_attempts` et repousse la prochaine tentative (backoff
+        exponentiel, plafonné). Chaque tentative est tracée dans le journal. No-op
+        (skipped) si aucun webhook.
       responses:
         '200':
           description: Résultat de la livraison
@@ -468,6 +471,34 @@ paths:
                         tenant:  { type: string, format: uuid }
                         created: { type: integer }
         '403': { $ref: '#/components/responses/Problem' }
+  /notifications/deliveries:
+    get:
+      summary: Journal de livraison webhook du tenant
+      description: >
+        Historique des tentatives de livraison webhook (succès et échecs), la plus
+        récente d'abord. Cloisonné par RLS. N'expose ni secret ni corps livré.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Lignes de journal
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:          { type: string }
+                    at:          { type: string }
+                    ok:          { type: boolean }
+                    http_status: { type: integer, nullable: true }
+                    error:       { type: string, nullable: true }
+                    count:       { type: integer }
+                    duration_ms: { type: integer }
   /notifications/{id}/ack:
     post:
       summary: Acquitter une notification (responder, audité)

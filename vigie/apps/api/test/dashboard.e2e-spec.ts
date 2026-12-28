@@ -225,6 +225,69 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
       const dispB = await request(app.getHttpServer()).post('/v1/notifications/dispatch').set('Authorization', tokenB);
       expect(dispB.body.skipped).toBe(true);
       expect(received.length).toBe(1);
+
+      // Journal : la tentative réussie est tracée (ok=true), sans fuite de secret.
+      const jrnl = await request(app.getHttpServer()).get('/v1/notifications/deliveries').set('Authorization', tokenA);
+      expect(jrnl.status).toBe(HttpStatus.OK);
+      expect(jrnl.body.length).toBeGreaterThanOrEqual(1);
+      expect(jrnl.body[0].ok).toBe(true);
+      expect(JSON.stringify(jrnl.body)).not.toContain(WEBHOOK_SECRET);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('dispatcher webhook : échec 5xx -> journal ok=false, backoff (pas de re-essai immédiat)', async () => {
+    const WEBHOOK_SECRET = 'un-autre-secret-webhook-assez-long';
+    let hits = 0;
+    const server: Server = createServer((_rq, rs) => {
+      hits += 1;
+      rs.writeHead(HttpStatus.INTERNAL_SERVER_ERROR);
+      rs.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address();
+    const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
+    const tokenA = `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['responder'] })}`;
+
+    // Sème une notification ouverte et NON livrée, indépendante de l'état des
+    // autres tests (kind dédié pour ne pas heurter l'index unique partiel).
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query(
+      `INSERT INTO notification(tenant_id, kind, severity, subject) VALUES ($1, 'test_backoff', 'high', 'Backoff')`,
+      [TENANT_A],
+    );
+    await admin.end();
+
+    try {
+      await request(app.getHttpServer())
+        .put('/v1/notifications/webhook')
+        .set('Authorization', tokenA)
+        .send({ url: `http://127.0.0.1:${port}/hook`, secret: WEBHOOK_SECRET });
+
+      // Première tentative : le serveur renvoie 500 -> échec honnête (rien livré).
+      const disp = await request(app.getHttpServer()).post('/v1/notifications/dispatch').set('Authorization', tokenA);
+      expect(disp.body.delivered).toBe(0);
+      expect(disp.body.failed).toBeGreaterThanOrEqual(1);
+      expect(hits).toBe(1);
+
+      // Journal : l'échec est tracé (ok=false, statut 500).
+      const INTERNAL_ERROR = 500;
+      const jrnl = await request(app.getHttpServer()).get('/v1/notifications/deliveries').set('Authorization', tokenA);
+      expect(jrnl.body[0].ok).toBe(false);
+      expect(jrnl.body[0].http_status).toBe(INTERNAL_ERROR);
+
+      // Backoff : un re-dispatch immédiat ne re-sollicite PAS l'endpoint (rien n'est dû).
+      const disp2 = await request(app.getHttpServer()).post('/v1/notifications/dispatch').set('Authorization', tokenA);
+      expect(disp2.body.delivered).toBe(0);
+      expect(disp2.body.failed).toBe(0);
+      expect(hits).toBe(1);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

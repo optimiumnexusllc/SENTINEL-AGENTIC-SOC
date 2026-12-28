@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { NotificationsService, type NotificationRow, type ScanResult, type WebhookConfig, type DispatchResult } from './notifications.service';
+import { NotificationsService, type NotificationRow, type ScanResult, type WebhookConfig, type DispatchResult, type WebhookDeliveryRow } from './notifications.service';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -9,6 +9,17 @@ const RESPONDER_ROLE = 'responder';
 const PLATFORM_ROLE = 'platform';
 const SECRET_MIN_LENGTH = 16;
 const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]', '::1'];
+const DELIVERIES_DEFAULT_LIMIT = 50;
+const DELIVERIES_MAX_LIMIT = 200;
+const DECIMAL_RADIX = 10;
+
+// Borne le paramètre ?limit= du journal : défaut 50, plafond 200, minimum 1.
+function clampLimit(raw: unknown): number {
+  if (typeof raw !== 'string') return DELIVERIES_DEFAULT_LIMIT;
+  const n = Number.parseInt(raw, DECIMAL_RADIX);
+  if (Number.isNaN(n) || n < 1) return DELIVERIES_DEFAULT_LIMIT;
+  return Math.min(n, DELIVERIES_MAX_LIMIT);
+}
 
 // URL de webhook acceptée : https partout, ou http UNIQUEMENT vers le loopback
 // (serveur local de test/dev). Accepte "https://hooks.acme.io/x" et
@@ -86,6 +97,12 @@ export class NotificationsController {
   dispatchAll(@Req() req: AuthedRequest): Promise<{ tenants: number; delivered: number }> {
     if (!req.auth.roles.includes(PLATFORM_ROLE)) throw new ForbiddenException(`rôle '${PLATFORM_ROLE}' requis`);
     return this.svc.dispatchAll();
+  }
+
+  // Journal de livraison webhook (tentatives, statut, durée). Lecture seule.
+  @Get('deliveries')
+  deliveries(@Req() req: AuthedRequest, @Query('limit') limit?: string): Promise<WebhookDeliveryRow[]> {
+    return this.svc.deliveries(req.auth.tenant, clampLimit(limit));
   }
 
   // Acquitte une notification (clôt l'occurrence), audité.

@@ -306,13 +306,31 @@ CREATE TABLE notification (
   created_at      timestamptz NOT NULL DEFAULT now(),
   acknowledged_at timestamptz,
   acknowledged_by text,
-  delivered_at    timestamptz,             -- posé par un dispatcher externe (hors périmètre ici)
-  delivered_channel text
+  delivered_at    timestamptz,             -- posé par le dispatcher sur réponse 2xx
+  delivered_channel text,
+  -- Backoff de livraison : à chaque échec, delivery_attempts++ et next_attempt_at
+  -- repoussé (exponentiel). Le dispatcher ne réessaie que les notifications dues.
+  delivery_attempts integer NOT NULL DEFAULT 0,
+  next_attempt_at   timestamptz
 );
 -- Au plus une notification ouverte (non acquittée) par (tenant, kind) : garantit
 -- l'idempotence du scan sans verrou applicatif.
 CREATE UNIQUE INDEX notification_open_uniq
   ON notification (tenant_id, kind) WHERE acknowledged_at IS NULL;
+
+-- JOURNAL de livraison webhook : une ligne par tentative de POST (succès ou échec),
+-- pour l'observabilité (statut HTTP, durée, erreur). Cloisonné par tenant (RLS).
+CREATE TABLE webhook_delivery (
+  id          bigserial PRIMARY KEY,
+  tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  at          timestamptz NOT NULL DEFAULT now(),
+  ok          boolean NOT NULL,
+  http_status integer,                      -- NULL si l'appel n'a pas abouti (réseau/timeout)
+  error       text,                         -- message d'erreur si échec, sinon NULL
+  count       integer NOT NULL,             -- nombre de notifications dans le lot
+  duration_ms integer NOT NULL
+);
+CREATE INDEX webhook_delivery_tenant_at ON webhook_delivery (tenant_id, at DESC);
 
 -- ====================================================== RLS (fail-closed)
 -- Chaque table tenant : RLS activée + FORCÉE (même le propriétaire la subit),
@@ -321,7 +339,7 @@ CREATE UNIQUE INDEX notification_open_uniq
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','webhook_delivery','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

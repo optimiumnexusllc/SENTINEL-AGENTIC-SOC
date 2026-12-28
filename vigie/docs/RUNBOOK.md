@@ -736,6 +736,26 @@ pour tous les tenants actifs ; le CronJob de §25 enchaîne `scan-all` **puis**
 tenant (sous RLS) ; durcissement recommandé : coffre/KMS. L'URL doit être **https**
 (http toléré uniquement vers le loopback, pour le développement et les tests).
 
+#### Backoff et journal de livraison
+
+Un endpoint en panne n'est **pas martelé** à chaque cycle. En cas d'échec, le
+compteur `delivery_attempts` de la notification est incrémenté et sa prochaine
+tentative repoussée d'un délai **exponentiel** (60 s, 300 s, 1500 s, … plafonné à
+6 h). Le dispatcher ne resélectionne une notification que si elle est **due**
+(`next_attempt_at` NULL ou échu) ; un re-dispatch immédiat après un échec rend donc
+`delivered=0, failed=0` sans rappeler l'endpoint.
+
+Chaque tentative (succès **ou** échec) est tracée dans le journal `webhook_delivery`
+(cloisonné par RLS), consultable en lecture seule :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications/deliveries?limit=50"
+# -> [ { "id", "at", "ok", "http_status", "error", "count", "duration_ms" }, … ]
+```
+
+Le journal n'expose **ni le secret ni le corps livré** — seulement le statut, la
+durée et l'erreur éventuelle, pour l'observabilité et le diagnostic.
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

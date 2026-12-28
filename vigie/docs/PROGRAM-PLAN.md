@@ -1349,6 +1349,21 @@ contrôle déterministe.
 > (livraison signée vérifiée, idempotence, secret non divulgué, isolation B) → API
 > **336** ; RLS **15/15**. Capture `webhook.png`. RUNBOOK §25.
 
+> ✅ **Journal de livraison webhook + backoff exponentiel** : la livraison devient
+> *production-grade*. Module pur `backoff.ts` : `nextAttemptDelaySeconds`
+> (exponentiel **60 s → 300 s → 1500 s → …**, plafonné à **6 h**), `nextAttemptAt`,
+> `isDue` (fail-safe : échéance illisible → due). `notification` porte désormais
+> `delivery_attempts` et `next_attempt_at` ; `dispatch` ne resélectionne que les
+> notifications **dues** (`next_attempt_at` NULL ou échu), de sorte qu'un endpoint
+> en panne n'est **pas martelé** à chaque cycle — un re-dispatch immédiat après un
+> échec rend `delivered=0, failed=0` sans rappeler l'endpoint. Chaque tentative
+> (succès **ou** échec) est tracée dans la table `webhook_delivery` (RLS) :
+> statut HTTP, erreur, nombre, durée — **ni secret ni corps livré**. API : GET
+> `/notifications/deliveries?limit=` (défaut 50, plafond 200). Tests : `backoff.spec`
+> **+7** (unitaires) + e2e **échec 5xx → journal ok=false → pas de re-essai immédiat**
+> → API **344** ; RLS **16/16** (contrôle 16 : `webhook_delivery` cloisonné).
+> Capture `delivery_journal.png`. RUNBOOK §25.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
