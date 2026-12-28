@@ -237,12 +237,13 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     }
   });
 
-  it('dispatcher webhook : échec 5xx -> journal ok=false, backoff (pas de re-essai immédiat)', async () => {
+  it('dispatcher webhook : échec 5xx -> journal ok=false, backoff, puis ré-essai manuel livre', async () => {
     const WEBHOOK_SECRET = 'un-autre-secret-webhook-assez-long';
     let hits = 0;
+    let failing = true; // l'endpoint tombe en panne puis est « réparé » avant le retry
     const server: Server = createServer((_rq, rs) => {
       hits += 1;
-      rs.writeHead(HttpStatus.INTERNAL_SERVER_ERROR);
+      rs.writeHead(failing ? HttpStatus.INTERNAL_SERVER_ERROR : HttpStatus.NO_CONTENT);
       rs.end();
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -288,6 +289,30 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
       expect(disp2.body.delivered).toBe(0);
       expect(disp2.body.failed).toBe(0);
       expect(hits).toBe(1);
+
+      // L'endpoint est réparé ; le ré-essai MANUEL ré-arme le backoff et livre.
+      const HITS_AFTER_RETRY = 2;
+      failing = false;
+      const retry = await request(app.getHttpServer()).post('/v1/notifications/deliveries/retry').set('Authorization', tokenA);
+      expect(retry.status).toBe(HttpStatus.OK);
+      expect(retry.body.rearmed).toBeGreaterThanOrEqual(1);
+      expect(retry.body.delivered).toBeGreaterThanOrEqual(1);
+      expect(hits).toBe(HITS_AFTER_RETRY); // l'endpoint a bien été re-sollicité cette fois
+
+      // L'action est auditée (webhook_delivery_retry) et cloisonnée au tenant A.
+      const auditPool = new Pool({
+        host: process.env.PGHOST,
+        port: Number(process.env.PGPORT) || undefined,
+        database: process.env.PGDATABASE,
+        user: process.env.PGADMINUSER || 'postgres',
+        password: process.env.PGADMINPASSWORD,
+      });
+      const au = await auditPool.query(
+        `SELECT tenant_id FROM audit_log WHERE action = 'webhook_delivery_retry'`,
+      );
+      await auditPool.end();
+      expect(au.rowCount).toBeGreaterThanOrEqual(1);
+      expect(au.rows[0].tenant_id).toBe(TENANT_A);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

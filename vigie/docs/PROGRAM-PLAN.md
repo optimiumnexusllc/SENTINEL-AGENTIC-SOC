@@ -1377,6 +1377,17 @@ contrôle déterministe.
 > configurés sur données semées) → API **347** ; RLS **16/16**. Capture
 > `webhook_observability.png`. RUNBOOK §25.
 
+> ✅ **Ré-essai manuel de livraison (ré-armement du backoff)** : usage opérateur
+> après réparation d'un endpoint — on n'attend plus la fin du délai exponentiel.
+> `POST /notifications/deliveries/retry` (rôle responder) **efface** `next_attempt_at`
+> des notifications ouvertes, non livrées et en attente (sans toucher
+> `delivery_attempts` — l'historique d'échecs reste lisible), puis **re-dispatche**
+> immédiatement ; renvoie `{ rearmed, delivered, failed, skipped }`. **Audité**
+> (`webhook_delivery_retry`), cloisonné par tenant (RLS). Test : e2e étendu
+> **500 → backoff → endpoint réparé → retry → rearmed=1, delivered=1, hits=2**, audit
+> vérifié en base → API **347** ; RLS **16/16**. OpenAPI + smoke CI, capture
+> `delivery_retry.png`. RUNBOOK §25.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -499,6 +499,27 @@ paths:
                     error:       { type: string, nullable: true }
                     count:       { type: integer }
                     duration_ms: { type: integer }
+  /notifications/deliveries/retry:
+    post:
+      summary: Ré-armer les livraisons en backoff et re-dispatcher (responder)
+      description: >
+        Usage opérateur après correction d'un endpoint webhook en panne : efface
+        `next_attempt_at` des notifications ouvertes, non livrées et en attente de
+        ré-essai (sans toucher `delivery_attempts`), puis re-dispatche immédiatement.
+        Audité (`webhook_delivery_retry`). Cloisonné par tenant (RLS).
+      responses:
+        '200':
+          description: Résultat du ré-essai (ré-armées + livraison)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rearmed:   { type: integer }
+                  delivered: { type: integer }
+                  failed:    { type: integer }
+                  skipped:   { type: boolean }
+        '403': { $ref: '#/components/responses/Problem' }
   /notifications/{id}/ack:
     post:
       summary: Acquitter une notification (responder, audité)

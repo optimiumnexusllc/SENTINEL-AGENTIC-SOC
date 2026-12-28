@@ -140,6 +140,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Supervision de la livraison webhook — métriques Prometheus agrégées sur le parc (tentatives, échecs, backoff en cours) et alerte opérateur, sans franchir la RLS](docs/screenshots/webhook_observability.png)
 
+![Ré-essai manuel de livraison — après réparation d'un endpoint, ré-arme le backoff et re-dispatche en un appel audité, cloisonné par tenant](docs/screenshots/delivery_retry.png)
+
 ![Posture du tenant sur le tableau de bord — verdict ok/dégradé par tenant, dérivé des SLA remédiation + acquittement](docs/screenshots/tenant-posture.png)
 
 ![Worklist « à traiter » du tenant — éléments réellement en dépassement, triés du plus urgent au moins urgent](docs/screenshots/worklist.png)

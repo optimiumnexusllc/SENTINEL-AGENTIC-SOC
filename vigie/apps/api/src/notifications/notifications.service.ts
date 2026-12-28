@@ -54,6 +54,10 @@ export interface DispatchResult {
   skipped: boolean; // true si aucun webhook n'est configuré
 }
 
+export interface RetryResult extends DispatchResult {
+  rearmed: number; // notifications ré-armées (backoff effacé) avant re-dispatch
+}
+
 export interface NotificationRow {
   id: string;
   kind: string;
@@ -326,5 +330,30 @@ export class NotificationsService {
       );
       return true;
     });
+  }
+
+  /**
+   * RÉ-ARME les livraisons en backoff puis re-dispatch immédiatement. Usage
+   * opérateur : après correction d'un endpoint webhook en panne, on n'attend pas
+   * la fin du délai exponentiel. Efface `next_attempt_at` (remet les notifications
+   * ouvertes, non livrées, en attente de ré-essai à l'état « dues ») sans toucher
+   * `delivery_attempts` (l'historique d'échecs reste visible). Audité. Puis livre.
+   */
+  async retryDeliveries(tenant: string, actor: string): Promise<RetryResult> {
+    const rearmed = await this.db.withTenant(tenant, async (c) => {
+      const r = await c.query(
+        `UPDATE notification SET next_attempt_at = NULL
+          WHERE delivered_at IS NULL AND acknowledged_at IS NULL AND next_attempt_at IS NOT NULL`,
+      );
+      const n = r.rowCount ?? 0;
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail)
+         VALUES ($1, $2, 'webhook_delivery_retry', 'notification', $3::jsonb)`,
+        [tenant, actor, JSON.stringify({ rearmed: n })],
+      );
+      return n;
+    });
+    const result = await this.dispatch(tenant);
+    return { ...result, rearmed };
   }
 }

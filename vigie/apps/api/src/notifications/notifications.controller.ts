@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { NotificationsService, type NotificationRow, type ScanResult, type WebhookConfig, type DispatchResult, type WebhookDeliveryRow } from './notifications.service';
+import { NotificationsService, type NotificationRow, type ScanResult, type WebhookConfig, type DispatchResult, type WebhookDeliveryRow, type RetryResult } from './notifications.service';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -103,6 +103,14 @@ export class NotificationsController {
   @Get('deliveries')
   deliveries(@Req() req: AuthedRequest, @Query('limit') limit?: string): Promise<WebhookDeliveryRow[]> {
     return this.svc.deliveries(req.auth.tenant, clampLimit(limit));
+  }
+
+  // Ré-arme les livraisons en backoff (après correction de l'endpoint) et re-dispatch.
+  @Post('deliveries/retry')
+  @HttpCode(HttpStatus.OK)
+  retryDeliveries(@Req() req: AuthedRequest): Promise<RetryResult> {
+    if (!req.auth.roles.includes(RESPONDER_ROLE)) throw new ForbiddenException(`rôle '${RESPONDER_ROLE}' requis`);
+    return this.svc.retryDeliveries(req.auth.tenant, req.auth.sub);
   }
 
   // Acquitte une notification (clôt l'occurrence), audité.

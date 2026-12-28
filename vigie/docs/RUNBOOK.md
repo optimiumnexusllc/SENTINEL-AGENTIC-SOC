@@ -774,6 +774,19 @@ si `vigie_webhook_pending_backoff > 0` pendant 30 min : un webhook tenant échou
 durablement (endpoint en panne ou mal configuré). Le détail par tenant reste lisible
 via `/v1/notifications/deliveries` (authentifié par tenant).
 
+#### Ré-essai manuel après réparation
+
+Quand l'endpoint est réparé, inutile d'attendre la fin du délai exponentiel :
+`POST /v1/notifications/deliveries/retry` (rôle responder) **efface** `next_attempt_at`
+des notifications en attente (sans toucher `delivery_attempts` — l'historique d'échecs
+reste visible), puis **re-dispatche immédiatement**. Action **auditée**
+(`webhook_delivery_retry`) et cloisonnée par tenant.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications/deliveries/retry"
+# -> { "rearmed": N, "delivered": M, "failed": 0, "skipped": false }
+```
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
