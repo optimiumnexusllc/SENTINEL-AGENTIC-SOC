@@ -63,7 +63,7 @@ load_conf
 # --- 1) deploie les modules + la CLI ------------------------------------------
 log "installation des modules dans $SCALE_PREFIX"
 install -d -m 0755 "$SCALE_PREFIX"
-for m in sentinel_bus.py sentinel_ocsf.py sentinel_connectors.py sentinel_bus_bridge.py sentinel_scale.py capabilities.py; do
+for m in sentinel_bus.py sentinel_ocsf.py sentinel_connectors.py sentinel_bench.py sentinel_bus_bridge.py sentinel_scale.py capabilities.py; do
   [ -f "$SRC_DIR/$m" ] || die "module manquant: $SRC_DIR/$m"
   install -m 0644 "$SRC_DIR/$m" "$SCALE_PREFIX/$m"
 done

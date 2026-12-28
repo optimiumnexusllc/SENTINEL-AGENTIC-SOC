@@ -70,6 +70,29 @@ sentinel-scale connectors ingest falcon.jsonl --source crowdstrike  # publie sur
 
 Chaque adaptateur produit un `finding.mitre` : une alerte EDR, un événement CloudTrail de suppression de trace (`StopLogging` → T1562) ou un échec de connexion Entra ID (code 50126 → T1110) atteignent automatiquement la bibliothèque de détection et le playbook associé. **Le cloisonnement par tenant est préservé** (`events.<tenant>`) et prouvé par test d'intégration.
 
+### Débit mesuré (pas promis)
+
+Un acheteur SOCaaS demande « combien d'événements par seconde ? ». Le banc d'essai `sentinel-scale bench` mesure le débit **réel** en réutilisant le code de production (`sentinel_connectors` + `sentinel_bus`), jamais un faux chemin :
+
+```bash
+sentinel-scale bench --events 50000           # tableau lisible
+sentinel-scale bench --events 50000 --json    # rapport structuré
+sentinel-scale bench --events 50000 --fsync   # durabilité stricte (plus lent)
+```
+
+Le rapport mesure quatre étapes et **inclut toujours le matériel** (cœurs, backend, fsync) car les chiffres y sont **relatifs** :
+
+| Étape | Bac à sable 2 cœurs, backend fichier, fsync off |
+|---|---|
+| Normalisation (multi-source) | ~140 000 ev/s (borné CPU) |
+| Consommation | ~65 000 ev/s, **perte 0** |
+| Publication (bus fichier) | ~2 600 ev/s · p50 ~0,35 ms · p99 ~0,9 ms |
+| **Bout-en-bout** (normalise + publie) | **~2 500 ev/s** (≈ 200 M événements/jour / cellule) |
+
+> ⚠️ **Honnêteté** : ces chiffres sont ceux d'un bac à sable 2 cœurs, **pas une promesse de production**. La **publication fichier** (fsync off) est le goulet d'étranglement ; un backend **Kafka/Redpanda** le lève sans changer le code applicatif, et la montée en charge est **horizontale** par cellules. La consommation sans perte (`loss=0`) est vérifiée à chaque exécution.
+
+![Banc d'essai de débit d'ingestion](../vigie/docs/screenshots/bench.png)
+
 ### Activer
 
 Dans `/etc/sentinel-soc/scale.env` (ou votre `sentinel-soc.conf`) :

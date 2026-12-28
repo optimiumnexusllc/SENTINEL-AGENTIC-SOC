@@ -26,6 +26,7 @@ sys.path.insert(0, "/opt/sentinel-soc/scale")
 import capabilities  # noqa: E402
 import sentinel_bus  # noqa: E402
 import sentinel_connectors  # noqa: E402
+import sentinel_bench  # noqa: E402
 
 C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
      "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
@@ -198,6 +199,30 @@ def cmd_conn_ingest(args):
     print(json.dumps({"published": published, "dlq": len(errs), "topic": args.topic}))
 
 
+def cmd_bench(args):
+    rep = sentinel_bench.run(n=args.events, fsync=args.fsync)
+    if args.json:
+        print(json.dumps(rep, indent=2, ensure_ascii=False))
+        return
+    h = rep["host"]
+    print(f"{C['b']}Banc d'essai de debit{C['r']} — {rep['events']} evenements · "
+          f"{h['cpu_count']} cœurs · backend {h['backend']} · fsync={str(h['fsync']).lower()}")
+    print(f"  {C['dim']}Chiffres RELATIFS a cet environnement de mesure, pas une promesse de production.{C['r']}\n")
+    st = rep["stages"]
+    rows = [
+        ("Normalisation (multi-source)", st["normalize"]["eps"], ""),
+        ("Publication (bus fichier)", st["publish"]["eps"],
+         f"p50 {st['publish']['p50_ms']} ms · p99 {st['publish']['p99_ms']} ms"),
+        ("Consommation", st["consume"]["eps"], f"perte {st['consume']['loss']}"),
+        ("Bout-en-bout (normalise+publie)", st["end_to_end"]["eps"],
+         f"{st['end_to_end']['dropped']} rejete(s)"),
+    ]
+    for label, eps, extra in rows:
+        print(f"  {C['g']}{eps:>12,.1f}{C['r']} ev/s  {C['b']}{label}{C['r']}  {C['dim']}{extra}{C['r']}")
+    daily = int(st["end_to_end"]["eps"] * 86400)
+    print(f"\n  {C['dim']}~{daily:,} evenements/jour en bout-en-bout sur une cellule (backend fichier).{C['r']}")
+
+
 def cmd_bridge(args):
     # delegue au module de pont (memes variables d'env)
     import sentinel_bus_bridge
@@ -270,6 +295,12 @@ def build_parser():
     g.add_argument("--once", action="store_true")
     g.add_argument("--run", action="store_true")
     br.set_defaults(func=cmd_bridge)
+
+    bn = sub.add_parser("bench", help="banc d'essai de debit d'ingestion (normalisation, bus, bout-en-bout)")
+    bn.add_argument("--events", type=int, default=5000)
+    bn.add_argument("--fsync", action="store_true", help="fsync a chaque ecriture (durabilite stricte, plus lent)")
+    bn.add_argument("--json", action="store_true")
+    bn.set_defaults(func=cmd_bench)
 
     cn = sub.add_parser("connectors", help="ingestion multi-source (EDR/cloud/identite) -> OCSF")
     cs = cn.add_subparsers(dest="ccmd", required=True)
