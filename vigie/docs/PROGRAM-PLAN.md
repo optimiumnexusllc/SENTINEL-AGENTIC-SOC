@@ -1402,6 +1402,24 @@ contrôle déterministe.
 > de schéma, WAF/DDoS/bot/ZTNA) → Scale **50 tests**. README + SCALE.md (8 sources),
 > capture `connectors.png` régénérée.
 
+> ✅ **SENTINEL — supply-chain : catalogue étendu + 9ᵉ source GitHub Enterprise** :
+> la surface **chaîne d'approvisionnement logicielle** (classe SolarWinds/3CX) entre
+> au catalogue. Deux techniques ajoutées : **T1195** (compromission de la chaîne
+> d'approvisionnement, TA0001, critical) et **T1213** (données depuis dépôts
+> d'information, TA0009, high), groupe de règle `supply_chain`, couvertes par un
+> nouveau **playbook `pb-supply-chain`** (SLSA, provenance, révocation de secrets,
+> reconstruction depuis source saine ; références NIST SP 800-161, CISA) — catalogue
+> **74 techniques, 0 lacune** maintenue, `validate()` vert. Connecteur `from_github`
+> (`scale/sentinel_connectors.py`) mappant le **journal d'audit GitHub Enterprise**
+> (VCS/CI-CD) : désactivation de protection de branche → `T1562`, ajout de membre /
+> PAT / OAuth → `T1098`, destruction de dépôt → `T1485`, export massif → `T1213`,
+> création de secret / workflow de fork → `T1195`, échec de connexion → `T1110`.
+> Même enveloppe OCSF-lite → même bus → même détection → même playbook (smoke :
+> `actions_secret.create` → `pb-supply-chain`). Tests : `test_connectors.py` **+5**,
+> content inchangé **68** (catalogue 74) → Scale **55 tests**. README + SCALE.md +
+> CONTENT.md (9 sources, 74 techniques, 12 playbooks), captures `connectors.png` et
+> `detections.png` régénérées.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

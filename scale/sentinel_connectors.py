@@ -14,7 +14,8 @@ Sources prises en charge (schemas JSON reels) :
   - entra_id    : Microsoft Entra ID / Azure AD — journaux de connexion ;
   - crowdstrike : CrowdStrike Falcon — DetectionSummaryEvent (EDR endpoint) ;
   - okta, google_workspace, microsoft365 : identité / collaboration SaaS ;
-  - cloudflare  : bordure — WAF/firewall, rate limit, L7 DDoS, Zero Trust Access.
+  - cloudflare  : bordure — WAF/firewall, rate limit, L7 DDoS, Zero Trust Access ;
+  - github      : journal d'audit Enterprise — VCS/CI-CD, supply-chain logicielle.
 
 Principes : fonctions PURES, stdlib uniquement, deterministes (aucun effet). Le
 document source est conserve sous "raw" (enrichir, jamais appauvrir). Une source
@@ -31,7 +32,7 @@ import sentinel_ocsf as ocsf  # noqa: E402
 
 PRODUCT = "SENTINEL-AGENTIC-SOC"
 VENDOR = "Optimium Nexus"
-SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace", "microsoft365", "cloudflare")
+SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace", "microsoft365", "cloudflare", "github")
 
 # Libelle de severite -> OCSF severity_id (1 Informational .. 6 Critical).
 _SEV_LABEL = {
@@ -386,6 +387,53 @@ def from_cloudflare(event, default_tenant="default"):
         device={"hostname": host, "uid": None, "ip": ip}, observables=obs)
 
 
+# --------------------------------------------------------------------------
+# GitHub Enterprise — journal d'audit (VCS / CI-CD / supply-chain). action -> ATT&CK.
+# Couvre le detournement de la chaine d'approvisionnement logicielle : desactivation
+# des garde-fous, creation de secrets/PAT, destruction de depot, export massif.
+_GITHUB = {
+    "protected_branch.destroy": ("detection", "T1562", "TA0005", "high"),
+    "protected_branch.policy_override": ("detection", "T1562", "TA0005", "high"),
+    "branch_protection_rule.destroy": ("detection", "T1562", "TA0005", "high"),
+    "repo.disable_security_feature": ("detection", "T1562", "TA0005", "high"),
+    "workflows.disable": ("detection", "T1562", "TA0005", "medium"),
+    "org.add_member": ("authentication", "T1098", "TA0003", "high"),
+    "team.add_member": ("authentication", "T1098", "TA0003", "medium"),
+    "org.update_member": ("authentication", "T1098", "TA0003", "high"),
+    "personal_access_token.create": ("authentication", "T1098", "TA0003", "medium"),
+    "oauth_application.create": ("authentication", "T1098", "TA0003", "high"),
+    "integration_installation.create": ("authentication", "T1098", "TA0003", "medium"),
+    "repo.destroy": ("file", "T1485", "TA0040", "critical"),
+    "org.delete": ("file", "T1485", "TA0040", "critical"),
+    "repo.download_zip": ("file", "T1213", "TA0009", "medium"),
+    "repo.export": ("file", "T1213", "TA0009", "high"),
+    "actions_secret.create": ("process", "T1195", "TA0001", "high"),
+    "repository_secret.create": ("process", "T1195", "TA0001", "medium"),
+    "workflow_run.created_by_fork": ("process", "T1195", "TA0001", "high"),
+    "user.failed_login": ("authentication", "T1110", "TA0006", "high"),
+    "account.failed_login": ("authentication", "T1110", "TA0006", "high"),
+}
+
+
+def from_github(event, default_tenant="default"):
+    if not isinstance(event, dict) or "action" not in event or not isinstance(event.get("actor"), str):
+        raise ValueError("evenement GitHub invalide")
+    action = str(event.get("action"))
+    fam, mitre, tactic, sev = _GITHUB.get(action, ("security", None, None, "low"))
+    actor = event.get("actor")
+    ip = event.get("actor_ip")
+    repo = event.get("repo") or event.get("repository")
+    obs = _dedupe_observables([("ip", ip), ("user", actor), ("repo", repo)])
+    return _envelope(
+        fam, severity_id=_sev(sev),
+        time=event.get("@timestamp") or event.get("created_at"),
+        message=f"GitHub {action}" + (f" sur {repo}" if repo else ""),
+        feature="GitHub Enterprise",
+        tenant=_tenant(event, ("org", "business", "enterprise"), default_tenant), raw=event,
+        mitre=mitre, tactic=tactic, rule_id=action,
+        device={"hostname": repo, "uid": None, "ip": ip}, observables=obs)
+
+
 _ADAPTERS = {
     "cloudtrail": from_cloudtrail,
     "entra_id": from_entra_id,
@@ -394,6 +442,7 @@ _ADAPTERS = {
     "google_workspace": from_google_workspace,
     "microsoft365": from_microsoft365,
     "cloudflare": from_cloudflare,
+    "github": from_github,
 }
 
 
@@ -417,6 +466,8 @@ def detect_source(event):
         return "cloudflare"
     if "Action" in event and "Source" in event and ("ClientIP" in event or "RayID" in event or "RayName" in event):
         return "cloudflare"
+    if "action" in event and isinstance(event.get("actor"), str) and ("@timestamp" in event or "org" in event or "repo" in event):
+        return "github"
     body = event.get("event") if isinstance(event.get("event"), dict) else event
     if isinstance(body, dict) and ("DetectName" in body or "TechniqueId" in body):
         return "crowdstrike"

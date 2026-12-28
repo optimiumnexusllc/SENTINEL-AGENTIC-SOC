@@ -67,6 +67,11 @@ CF_ACCESS = {
     "IPAddress": "198.51.100.3", "Allowed": False, "AccountID": "corp",
 }
 
+GITHUB = {
+    "action": "protected_branch.destroy", "actor": "mallory", "actor_ip": "203.0.113.9",
+    "org": "corp", "repo": "corp/payments", "@timestamp": 1767000000000,
+}
+
 ENVELOPE_KEYS = {"class_uid", "class_name", "family", "severity_id", "time",
                  "time_ms", "message", "finding", "device", "observables",
                  "metadata", "tenant", "raw"}
@@ -85,13 +90,14 @@ class TestDetectSource(unittest.TestCase):
         self.assertEqual(conn.detect_source(M365), "microsoft365")
         self.assertEqual(conn.detect_source(CF_WAF), "cloudflare")
         self.assertEqual(conn.detect_source(CF_ACCESS), "cloudflare")
+        self.assertEqual(conn.detect_source(GITHUB), "github")
         self.assertIsNone(conn.detect_source({"nope": 1}))
         self.assertIsNone(conn.detect_source("not-a-dict"))
 
 
 class TestSchemaParity(unittest.TestCase):
     def test_all_sources_same_envelope_schema(self):
-        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS, M365, CF_WAF, CF_ACCESS):
+        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS, M365, CF_WAF, CF_ACCESS, GITHUB):
             env = conn.normalize(ev)
             self.assertEqual(set(env), ENVELOPE_KEYS, conn.detect_source(ev))
             self.assertEqual(set(env["finding"]), {"rule_id", "level", "mitre", "tactic"})
@@ -218,6 +224,34 @@ class TestCloudflare(unittest.TestCase):
         env = conn.normalize({**CF_ACCESS, "Allowed": True})
         self.assertIsNone(env["finding"]["mitre"])
         self.assertIn("autorise", env["message"])
+
+
+class TestGitHub(unittest.TestCase):
+    def test_branch_protection_destroy_is_impair_defenses(self):
+        env = conn.normalize(GITHUB)
+        self.assertEqual(env["family"], "detection")
+        self.assertEqual(env["finding"]["mitre"], "T1562")
+        self.assertEqual(env["tenant"], "corp")
+        self.assertEqual(env["metadata"]["product"]["feature"], "GitHub Enterprise")
+        self.assertIn({"type": "repo", "value": "corp/payments"}, env["observables"])
+
+    def test_secret_creation_is_supply_chain(self):
+        ev = {**GITHUB, "action": "actions_secret.create"}
+        env = conn.normalize(ev)
+        self.assertEqual(env["finding"]["mitre"], "T1195")
+        self.assertEqual(env["finding"]["tactic"], "TA0001")
+
+    def test_repo_destroy_is_data_destruction(self):
+        ev = {**GITHUB, "action": "repo.destroy"}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1485")
+
+    def test_repo_export_is_data_from_repositories(self):
+        ev = {**GITHUB, "action": "repo.export"}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1213")
+
+    def test_member_add_is_account_manipulation(self):
+        ev = {**GITHUB, "action": "org.add_member"}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1098")
 
 
 class TestDispatchAndRobustness(unittest.TestCase):

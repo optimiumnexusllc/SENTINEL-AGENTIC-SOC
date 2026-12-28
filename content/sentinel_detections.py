@@ -58,6 +58,7 @@ _CATALOG = (
     ("T1133", "TA0001", "Services distants externes", "high", "authentication", ("authentication", "network")),
     ("T1078", "TA0001", "Comptes valides", "high", "authentication_success", ("authentication",)),
     ("T1200", "TA0001", "Ajout materiel", "medium", "device", ("host",)),
+    ("T1195", "TA0001", "Compromission de la chaine d'approvisionnement", "critical", "supply_chain", ("process", "file")),
     # Execution
     ("T1059", "TA0002", "Interpreteur de commandes/scripts", "high", "sentinel_ai", ("process",)),
     ("T1204", "TA0002", "Execution par l'utilisateur", "medium", "sentinel_ai", ("process", "email")),
@@ -101,6 +102,7 @@ _CATALOG = (
     ("T1113", "TA0009", "Capture d'ecran", "medium", "sentinel_ai", ("process",)),
     ("T1114", "TA0009", "Collecte de courriel (regle de transfert)", "high", "email_rule", ("email",)),
     ("T1530", "TA0009", "Donnees depuis le stockage cloud", "high", "cloud_storage", ("cloud",)),
+    ("T1213", "TA0009", "Donnees depuis depots d'information", "high", "supply_chain", ("file", "cloud")),
     # Commande et controle
     ("T1071", "TA0011", "Protocole de couche applicative", "high", "firewall", ("network", "dns")),
     ("T1105", "TA0011", "Transfert d'outil entrant", "high", "virustotal", ("network", "file")),

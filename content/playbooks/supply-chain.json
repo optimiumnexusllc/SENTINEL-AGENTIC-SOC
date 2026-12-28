@@ -1,0 +1,32 @@
+{
+  "id": "pb-supply-chain",
+  "name": "Compromission de la chaîne d'approvisionnement logicielle",
+  "version": "1.0",
+  "severity": "critical",
+  "trigger": {"rule_groups": ["supply_chain", "ci_cd", "vcs"], "mitre": ["T1195", "T1213"]},
+  "references": ["NIST SP 800-161r1", "SLSA v1.0", "CISA Securing the Software Supply Chain", "SolarWinds/3CX post-incident (inspiration)"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Qualifier l'événement VCS/CI", "detail": "Corréler l'alerte (journal d'audit GitHub/GitLab : désactivation d'une protection de branche, création de PAT/OAuth, exécution de workflow inattendue, clonage/téléchargement massif, ajout de collaborateur externe) avec l'auteur, l'horodatage et l'IP source. Distinguer une action légitime d'un détournement de compte.", "owner": "analyste"},
+      {"action": "Cartographier le rayon d'impact", "detail": "Identifier les dépôts, artefacts, images et paquets publiés depuis l'événement, et les consommateurs en aval (dépendances, déploiements). Un paquet compromis se propage à tous ses consommateurs (T1195).", "owner": "analyste"},
+      {"action": "Vérifier l'intégrité de la provenance", "detail": "Comparer les condensats/signatures des artefacts (attestations SLSA, cosign/sigstore) à la source attendue. Repérer toute publication sans provenance vérifiable ou hors du pipeline CI autorisé.", "owner": "analyste"}
+    ]},
+    {"phase": "Confinement", "steps": [
+      {"action": "Geler le pipeline et les publications", "detail": "Suspendre les workflows CI/CD et les publications de paquets/images via SOAR (double validation). Mettre les artefacts suspects en quarantaine (dépublier/yanker) pour stopper la propagation en aval.", "owner": "SOC lead"},
+      {"action": "Révoquer les secrets exposés", "detail": "Révoquer et faire tourner les PAT, clés de déploiement, jetons OIDC CI, secrets de registre et clés de signature potentiellement exfiltrés (T1213). Invalider les sessions des comptes concernés.", "owner": "SOC lead"},
+      {"action": "Restaurer les garde-fous", "detail": "Réactiver les protections de branche, les revues obligatoires et la signature de commits désactivées par l'attaquant (T1562). Retirer les collaborateurs/applications OAuth non autorisés.", "owner": "infra"}
+    ]},
+    {"phase": "Éradication", "steps": [
+      {"action": "Reconstruire depuis une source saine", "detail": "Identifier le dernier commit/artefact de confiance (avant l'événement), purger les modifications malveillantes de l'historique et reconstruire depuis un runner propre, pipeline durci.", "owner": "infra"},
+      {"action": "Republier avec provenance", "detail": "Re-signer et republier les artefacts assainis avec attestation de provenance (SLSA niveau rehaussé) ; notifier les consommateurs en aval des versions à bannir et à remplacer.", "owner": "infra"}
+    ]},
+    {"phase": "Rétablissement", "steps": [
+      {"action": "Durcir la chaîne", "detail": "Imposer la signature de commits, des jetons OIDC éphémères (pas de PAT longue durée), des revues à deux personnes sur les workflows, et l'épinglage des actions/dépendances par condensat.", "owner": "infra"},
+      {"action": "Surveillance renforcée", "detail": "Alerter sur toute modification de protection de branche, création de PAT/OAuth, et publication hors pipeline, pendant 30 jours.", "owner": "SOC"}
+    ]},
+    {"phase": "Post-incident", "steps": [
+      {"action": "Obligations de notification", "detail": "Évaluer les délais légaux (RGPD 72h, NIS2, DORA, CRA — y compris l'obligation CRA de notification de composant vulnérable) si des clients en aval sont impactés. Voir expert incident-reporting.", "owner": "RSSI/DPO"},
+      {"action": "Retour d'expérience", "detail": "Timeline, cause racine (compte détourné, secret fuité), portée en aval, règle de détection ajoutée, revue de la posture SLSA.", "owner": "SOC lead"}
+    ]}
+  ]
+}
