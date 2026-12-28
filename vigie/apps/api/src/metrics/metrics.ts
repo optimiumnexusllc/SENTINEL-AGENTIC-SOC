@@ -1,7 +1,7 @@
 // Rendu des métriques au format d'exposition Prometheus (texte), en fonction
 // PURE. N'expose que des COMPTES agrégés du parc — aucune donnée tenant. Une
 // alerte se déclenche typiquement si vigie_parc_reports_unarchived > 0.
-import type { ParcMetrics, CtiMetrics, SlaParcMetrics, IncidentSlaParcMetrics, IncidentLifecycleParcMetrics, VulnRemediationParcMetrics } from '../db/db.service';
+import type { ParcMetrics, CtiMetrics, SlaParcMetrics, IncidentSlaParcMetrics, IncidentLifecycleParcMetrics, VulnRemediationParcMetrics, WebhookDeliveryParcMetrics } from '../db/db.service';
 
 const MS_PER_SECOND = 1000;
 
@@ -106,6 +106,15 @@ function vulnRemediationMetricsOf(rem: VulnRemediationParcMetrics): Metric[] {
   return [...base, ...mttr];
 }
 
+function webhookDeliveryMetricsOf(w: WebhookDeliveryParcMetrics): Metric[] {
+  return [
+    { name: 'vigie_webhook_deliveries_total', help: 'Tentatives de livraison webhook (tout le parc)', value: w.attempts },
+    { name: 'vigie_webhook_delivery_failures_total', help: 'Tentatives de livraison webhook échouées (non 2xx / réseau)', value: w.failures },
+    { name: 'vigie_webhook_pending_backoff', help: 'Notifications en attente de ré-essai (backoff en cours)', value: w.pendingBackoff },
+    { name: 'vigie_webhook_configured_tenants', help: 'Tenants avec un webhook de livraison configuré', value: w.webhooksConfigured },
+  ];
+}
+
 export function renderParcMetrics(
   m: ParcMetrics,
   lastAnchorAt: Date | null = null,
@@ -114,6 +123,7 @@ export function renderParcMetrics(
   incidentSla: IncidentSlaParcMetrics | null = null,
   lifecycle: IncidentLifecycleParcMetrics | null = null,
   remediation: VulnRemediationParcMetrics | null = null,
+  webhook: WebhookDeliveryParcMetrics | null = null,
 ): string {
   const blocks = metricsOf(m).map(renderMetric);
   const lastBlock = timestampBlock(
@@ -132,5 +142,6 @@ export function renderParcMetrics(
   const incidentBlocks = incidentSla === null ? [] : incidentSlaMetricsOf(incidentSla).map(renderMetric);
   const lifecycleBlocks = lifecycle === null ? [] : incidentLifecycleMetricsOf(lifecycle).map(renderMetric);
   const remediationBlocks = remediation === null ? [] : vulnRemediationMetricsOf(remediation).map(renderMetric);
-  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks, ...incidentBlocks, ...lifecycleBlocks, ...remediationBlocks].join('\n')}\n`;
+  const webhookBlocks = webhook === null ? [] : webhookDeliveryMetricsOf(webhook).map(renderMetric);
+  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks, ...incidentBlocks, ...lifecycleBlocks, ...remediationBlocks, ...webhookBlocks].join('\n')}\n`;
 }

@@ -127,4 +127,32 @@ describe('Endpoint Prometheus /metrics (posture d’archivage du parc)', () => {
     expect(res.text).toContain('vigie_incidents_open 1'); // l'acquitté est exclu
     expect(res.text).toContain('vigie_incidents_ack_overdue 1');
   });
+
+  it('expose la santé de livraison webhook (parc) au format Prometheus', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    await admin.query('DELETE FROM webhook_delivery');
+    await admin.query('DELETE FROM notification');
+    // Deux tentatives tracées : une réussie, une échouée.
+    await admin.query(`INSERT INTO webhook_delivery(tenant_id, ok, http_status, count, duration_ms) VALUES ($1, true, 204, 1, 10)`, [TENANT]);
+    await admin.query(`INSERT INTO webhook_delivery(tenant_id, ok, http_status, error, count, duration_ms) VALUES ($1, false, 500, 'HTTP 500', 1, 20)`, [TENANT]);
+    // Une notification en attente de ré-essai (backoff en cours), une livrée (exclue).
+    await admin.query(`INSERT INTO notification(tenant_id, kind, severity, subject, next_attempt_at) VALUES ($1,'m1','high','A', now() + interval '1 hour')`, [TENANT]);
+    await admin.query(`INSERT INTO notification(tenant_id, kind, severity, subject, delivered_at) VALUES ($1,'m2','high','B', now())`, [TENANT]);
+    await admin.query(`UPDATE tenant_profile SET webhook_url='https://hooks.example.com/x', webhook_secret='xxxxxxxxxxxxxxxx' WHERE tenant_id=$1`, [TENANT]);
+    await admin.end();
+
+    const res = await srv().get('/metrics');
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.text).toContain('# TYPE vigie_webhook_pending_backoff gauge');
+    expect(res.text).toContain('vigie_webhook_deliveries_total 2');
+    expect(res.text).toContain('vigie_webhook_delivery_failures_total 1');
+    expect(res.text).toContain('vigie_webhook_pending_backoff 1'); // la livrée est exclue
+    expect(res.text).toContain('vigie_webhook_configured_tenants 1');
+  });
 });

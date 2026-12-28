@@ -138,6 +138,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Livraison webhook — backoff exponentiel (un endpoint en panne n'est pas martelé) et journal de livraison tracé, cloisonné par tenant](docs/screenshots/delivery_journal.png)
 
+![Supervision de la livraison webhook — métriques Prometheus agrégées sur le parc (tentatives, échecs, backoff en cours) et alerte opérateur, sans franchir la RLS](docs/screenshots/webhook_observability.png)
+
 ![Posture du tenant sur le tableau de bord — verdict ok/dégradé par tenant, dérivé des SLA remédiation + acquittement](docs/screenshots/tenant-posture.png)
 
 ![Worklist « à traiter » du tenant — éléments réellement en dépassement, triés du plus urgent au moins urgent](docs/screenshots/worklist.png)
@@ -163,7 +165,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > leader par verrou consultatif, `GET /v1/cluster/status`), la **chaîne de
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
-> (exactement‑une‑fois) sont **réels et couverts par tests** (API **344** +
+> (exactement‑une‑fois) sont **réels et couverts par tests** (API **347** +
 > portail **149** + isolation RLS **16 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :

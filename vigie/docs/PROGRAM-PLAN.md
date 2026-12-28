@@ -1364,6 +1364,19 @@ contrôle déterministe.
 > → API **344** ; RLS **16/16** (contrôle 16 : `webhook_delivery` cloisonné).
 > Capture `delivery_journal.png`. RUNBOOK §25.
 
+> ✅ **Observabilité de la livraison webhook (Prometheus)** : l'opérateur supervise
+> la distribution sur **tout le parc** sans franchir la RLS. Fonction SECURITY
+> DEFINER `parc_webhook_delivery_metrics()` (comptes **uniquement**, jamais de donnée
+> tenant ; GRANT EXECUTE vigie_app, REVOKE PUBLIC) → quatre gauges exposées par
+> `/metrics` : `vigie_webhook_deliveries_total`, `vigie_webhook_delivery_failures_total`,
+> `vigie_webhook_pending_backoff`, `vigie_webhook_configured_tenants`. `renderParcMetrics`
+> étendu (paramètre optionnel **rétro-compatible**). Alerte Prometheus
+> **`VigieWebhookLivraisonEnBackoff`** (`vigie_webhook_pending_backoff > 0` pendant
+> 30 min → un webhook tenant échoue durablement). Tests : `metrics.spec` **+2**
+> (gauges présents / omis) + e2e `/metrics` (tentatives, échecs, backoff, tenants
+> configurés sur données semées) → API **347** ; RLS **16/16**. Capture
+> `webhook_observability.png`. RUNBOOK §25.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

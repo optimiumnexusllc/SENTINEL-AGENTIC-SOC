@@ -180,3 +180,19 @@ spec:
               {{ $value }} vulnérabilité(s) ouverte(s) sans responsable de
               remédiation. Le MTTR et le détail par tenant sont exposés par
               /metrics et /v1/vulnerabilities/remediation-metrics.
+        - alert: VigieWebhookLivraisonEnBackoff
+          # Des notifications sont en attente de re-essai : un webhook tenant
+          # echoue de maniere persistante (endpoint en panne/mal configure).
+          # Compte agrege inter-tenant via /metrics (parc_webhook_delivery_metrics).
+          expr: vigie_webhook_pending_backoff > 0
+          for: 30m
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "Des livraisons webhook échouent de façon persistante"
+            description: >
+              {{ $value }} notification(s) sont en attente de ré-essai (backoff en
+              cours) : un webhook tenant échoue durablement. Le taux d'échec global
+              est exposé par vigie_webhook_delivery_failures_total ; le détail est
+              lisible via /v1/notifications/deliveries (authentifié par tenant).

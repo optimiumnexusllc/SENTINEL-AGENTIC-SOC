@@ -479,6 +479,23 @@ $$;
 REVOKE EXECUTE ON FUNCTION parc_vuln_remediation_metrics() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION parc_vuln_remediation_metrics() TO vigie_app;
 
+-- Santé de LIVRAISON webhook AGRÉGÉE sur tout le parc (comptes uniquement, jamais
+-- de donnée tenant) : tentatives, échecs, notifications en attente de ré-essai
+-- (backoff en cours) et webhooks configurés. Alimente /metrics (Prometheus) pour
+-- que l'opérateur supervise la distribution sans franchir le cloisonnement RLS.
+CREATE OR REPLACE FUNCTION parc_webhook_delivery_metrics()
+  RETURNS TABLE (attempts bigint, failures bigint, pending_backoff bigint, webhooks_configured bigint)
+  LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  SELECT
+    (SELECT count(*) FROM webhook_delivery),
+    (SELECT count(*) FROM webhook_delivery WHERE ok = false),
+    (SELECT count(*) FROM notification
+       WHERE delivered_at IS NULL AND acknowledged_at IS NULL AND next_attempt_at > now()),
+    (SELECT count(*) FROM tenant_profile WHERE webhook_url IS NOT NULL AND webhook_secret IS NOT NULL);
+$$;
+REVOKE EXECUTE ON FUNCTION parc_webhook_delivery_metrics() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION parc_webhook_delivery_metrics() TO vigie_app;
+
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;
 -- report_issuance : append-only également (trace probante d'émission).

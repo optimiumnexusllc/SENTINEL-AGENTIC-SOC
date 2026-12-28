@@ -117,6 +117,13 @@ export interface VulnRemediationParcMetrics {
   unassignedOpen: number; // vulnérabilités ouvertes sans responsable assigné
 }
 
+export interface WebhookDeliveryParcMetrics {
+  attempts: number; // tentatives de livraison webhook (tout le parc)
+  failures: number; // tentatives échouées (non 2xx / réseau)
+  pendingBackoff: number; // notifications en attente de ré-essai (backoff en cours)
+  webhooksConfigured: number; // tenants avec un webhook configuré
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -264,6 +271,28 @@ export class DbService implements OnModuleDestroy {
       remediated: Number(row.remediated),
       open: Number(row.open),
       unassignedOpen: Number(row.unassigned_open),
+    };
+  }
+
+  /**
+   * Santé de LIVRAISON webhook AGRÉGÉE sur tout le parc via la fonction SECURITY
+   * DEFINER parc_webhook_delivery_metrics : comptes uniquement (tentatives, échecs,
+   * notifications en attente de ré-essai, webhooks configurés), jamais de donnée
+   * tenant. Alimente /metrics pour superviser la distribution sans franchir la RLS.
+   */
+  async parcWebhookDeliveryMetrics(): Promise<WebhookDeliveryParcMetrics> {
+    const r = await this.writePool.query<{
+      attempts: string;
+      failures: string;
+      pending_backoff: string;
+      webhooks_configured: string;
+    }>('SELECT attempts, failures, pending_backoff, webhooks_configured FROM parc_webhook_delivery_metrics()');
+    const row = r.rows[0];
+    return {
+      attempts: Number(row.attempts),
+      failures: Number(row.failures),
+      pendingBackoff: Number(row.pending_backoff),
+      webhooksConfigured: Number(row.webhooks_configured),
     };
   }
 

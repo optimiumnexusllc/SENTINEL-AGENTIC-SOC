@@ -756,6 +756,24 @@ curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications/deliverie
 Le journal n'expose **ni le secret ni le corps livré** — seulement le statut, la
 durée et l'erreur éventuelle, pour l'observabilité et le diagnostic.
 
+#### Supervision opérateur (Prometheus)
+
+La santé de livraison est exposée **agrégée sur tout le parc** (comptes seulement,
+jamais de donnée tenant) par l'endpoint public `/metrics`, via la fonction SECURITY
+DEFINER `parc_webhook_delivery_metrics()` :
+
+| Gauge | Sens |
+| --- | --- |
+| `vigie_webhook_deliveries_total` | tentatives de livraison (parc) |
+| `vigie_webhook_delivery_failures_total` | tentatives échouées (non 2xx / réseau) |
+| `vigie_webhook_pending_backoff` | notifications en attente de ré-essai (backoff en cours) |
+| `vigie_webhook_configured_tenants` | tenants ayant configuré un webhook |
+
+L'alerte **`VigieWebhookLivraisonEnBackoff`** (`prometheus-rules.yaml`) se déclenche
+si `vigie_webhook_pending_backoff > 0` pendant 30 min : un webhook tenant échoue
+durablement (endpoint en panne ou mal configuré). Le détail par tenant reste lisible
+via `/v1/notifications/deliveries` (authentifié par tenant).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer

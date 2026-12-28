@@ -105,4 +105,27 @@ describe('Rendu Prometheus de la posture d’archivage', () => {
     const out = renderParcMetrics(SAMPLE);
     expect(out).not.toContain('vigie_incidents_ack_overdue');
   });
+
+  it('expose les compteurs de livraison webhook quand ils sont fournis', () => {
+    const WH_ATTEMPTS = 42;
+    const WH_FAILURES = 3;
+    const WH_PENDING = 2;
+    const WH_CONFIGURED = 5;
+    const out = renderParcMetrics(SAMPLE, null, null, null, null, null, null, {
+      attempts: WH_ATTEMPTS,
+      failures: WH_FAILURES,
+      pendingBackoff: WH_PENDING,
+      webhooksConfigured: WH_CONFIGURED,
+    });
+    expect(out).toContain('# TYPE vigie_webhook_pending_backoff gauge');
+    expect(out).toContain(`vigie_webhook_deliveries_total ${WH_ATTEMPTS}`);
+    expect(out).toContain(`vigie_webhook_delivery_failures_total ${WH_FAILURES}`);
+    expect(out).toContain(`vigie_webhook_pending_backoff ${WH_PENDING}`);
+    expect(out).toContain(`vigie_webhook_configured_tenants ${WH_CONFIGURED}`);
+  });
+
+  it('omet les compteurs webhook quand ils ne sont pas fournis (rétro-compatible)', () => {
+    const out = renderParcMetrics(SAMPLE);
+    expect(out).not.toContain('vigie_webhook_deliveries_total');
+  });
 });
