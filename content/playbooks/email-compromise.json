@@ -1,0 +1,31 @@
+{
+  "id": "pb-email-compromise",
+  "name": "Compromission de messagerie / BEC (règle de transfert)",
+  "version": "1.0",
+  "severity": "high",
+  "trigger": {"rule_groups": ["email_rule", "o365"], "mitre": ["T1114"]},
+  "references": ["NIST SP 800-61r2", "MITRE ATT&CK T1114", "CISA BEC guidance (inspiration)"],
+  "phases": [
+    {"phase": "Détection & analyse", "steps": [
+      {"action": "Qualifier la règle de messagerie", "detail": "Examiner la règle de boîte créée/modifiée : transfert automatique vers un domaine externe, déplacement vers Éléments supprimés/RSS, suppression de messages contenant des mots-clés (facture, virement, paiement). Signaux classiques de BEC.", "owner": "analyste"},
+      {"action": "Confirmer la compromission du compte", "detail": "Corréler avec une connexion anormale (voyage impossible, nouvelle IP/ASN, MFA contourné). Une règle de transfert externe sans connexion légitime = compte compromis.", "owner": "analyste"},
+      {"action": "Évaluer l'exposition", "detail": "Identifier les messages accédés/exfiltrés, les tiers (clients, fournisseurs) potentiellement ciblés par une fraude au virement, et les pièces jointes sensibles.", "owner": "analyste"}
+    ]},
+    {"phase": "Confinement", "steps": [
+      {"action": "Reprendre le contrôle du compte", "detail": "Révoquer toutes les sessions/tokens OAuth, forcer la réinitialisation du mot de passe, ré-enrôler le MFA. Supprimer la règle de transfert malveillante.", "owner": "SOC lead"},
+      {"action": "Bloquer le canal d'exfiltration", "detail": "Bloquer le domaine/adresse de transfert externe à la passerelle de messagerie ; mettre les destinataires externes ciblés en surveillance anti-fraude.", "owner": "SOC lead"}
+    ]},
+    {"phase": "Éradication", "steps": [
+      {"action": "Chercher les autres artefacts", "detail": "Inventorier les autres règles de boîte, les consentements OAuth accordés (T1098), les délégations de boîte et les ajouts de rôle. Retirer ce qui est illégitime.", "owner": "analyste"},
+      {"action": "Vérifier la propagation", "detail": "Rechercher des messages de phishing interne envoyés depuis le compte compromis vers d'autres employés.", "owner": "analyste"}
+    ]},
+    {"phase": "Rétablissement", "steps": [
+      {"action": "Durcir", "detail": "Désactiver le transfert automatique externe par politique, exiger MFA résistant au phishing, alerter sur création de règle de transfert externe.", "owner": "infra"},
+      {"action": "Prévenir les tiers si fraude tentée", "detail": "Si une fraude au virement a été tentée au nom de l'organisation, avertir les tiers concernés.", "owner": "SOC lead"}
+    ]},
+    {"phase": "Post-incident", "steps": [
+      {"action": "Obligations de notification", "detail": "Accès à des courriels contenant des données personnelles : évaluer RGPD (72h) / NIS2 / DORA. Voir expert incident-reporting.", "owner": "RSSI/DPO"},
+      {"action": "Retour d'expérience", "detail": "Vecteur d'accès, détection ajoutée (règle de transfert externe), sensibilisation anti-BEC.", "owner": "SOC lead"}
+    ]}
+  ]
+}

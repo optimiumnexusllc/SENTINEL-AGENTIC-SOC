@@ -23,6 +23,8 @@ CLASS = {
     "process": (1007, "Process Activity"),
     "file": (1001, "File System Activity"),
     "network": (4001, "Network Activity"),
+    "email": (4009, "Email Activity"),
+    "cloud": (6003, "API Activity"),
     "detection": (2004, "Detection Finding"),
     "vulnerability": (2002, "Vulnerability Finding"),
     "compliance": (2003, "Compliance Finding"),

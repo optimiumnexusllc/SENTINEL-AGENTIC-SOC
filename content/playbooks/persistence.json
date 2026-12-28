@@ -3,25 +3,83 @@
   "name": "Persistance (compte, service, autostart, tâche planifiée)",
   "version": "1.0",
   "severity": "high",
-  "trigger": {"rule_groups": ["persistence"], "mitre": ["T1136", "T1543", "T1547", "T1053", "T1200"]},
-  "references": ["NIST SP 800-61r2", "MITRE ATT&CK TA0003"],
+  "trigger": {
+    "rule_groups": [
+      "persistence"
+    ],
+    "mitre": [
+      "T1136",
+      "T1543",
+      "T1547",
+      "T1053",
+      "T1200",
+      "T1098"
+    ]
+  },
+  "references": [
+    "NIST SP 800-61r2",
+    "MITRE ATT&CK TA0003"
+  ],
   "phases": [
-    {"phase": "Détection & analyse", "steps": [
-      {"action": "Identifier le mécanisme", "detail": "Qualifier la persistance détectée : création de compte (T1136), service ou processus système (T1543), autostart/registre (T1547), tâche planifiée (T1053) ou ajout matériel/périphérique (T1200). Horodater par rapport à l'activité suspecte.", "owner": "analyste"},
-      {"action": "Évaluer la légitimité", "detail": "Déterminer si le changement est autorisé (gestion de configuration connue) ou non. Un contrôle déterministe précède toute action (CLAUDE.md §5) : ne pas supprimer un service légitime.", "owner": "analyste"}
-    ]},
-    {"phase": "Confinement", "steps": [
-      {"action": "Neutraliser l'accès", "detail": "Désactiver le compte créé, arrêter la tâche/service malveillant, désactiver l'entrée d'autostart. Isoler l'hôte via SOAR (4-eyes) si d'autres techniques sont corrélées.", "owner": "SOC lead"},
-      {"action": "Rechercher le point d'entrée", "detail": "Relier la persistance à l'accès initial et aux identifiants utilisés ; vérifier s'il s'agit d'un pivot.", "owner": "analyste"}
-    ]},
-    {"phase": "Éradication", "steps": [
-      {"action": "Supprimer tous les points de persistance", "detail": "Inventorier exhaustivement (comptes, services, tâches, clés Run/RunOnce, WMI subscriptions, périphériques inconnus) et retirer. Hunting du même IOC sur le parc.", "owner": "infra"}
-    ]},
-    {"phase": "Rétablissement", "steps": [
-      {"action": "Vérifier l'absence de ré-infection", "detail": "Confirmer qu'aucun mécanisme ne se recrée (surveillance 7 jours), restaurer les configurations de référence.", "owner": "infra"}
-    ]},
-    {"phase": "Post-incident", "steps": [
-      {"action": "Retour d'expérience", "detail": "Mécanisme utilisé, détection ajoutée, durcissement (droits de création de comptes/services, contrôle des périphériques USB). Évaluer notification si compromission confirmée.", "owner": "SOC lead"}
-    ]}
+    {
+      "phase": "Détection & analyse",
+      "steps": [
+        {
+          "action": "Identifier le mécanisme",
+          "detail": "Qualifier la persistance détectée : création de compte (T1136), service ou processus système (T1543), autostart/registre (T1547), tâche planifiée (T1053) ou ajout matériel/périphérique (T1200). Horodater par rapport à l'activité suspecte.",
+          "owner": "analyste"
+        },
+        {
+          "action": "Évaluer la légitimité",
+          "detail": "Déterminer si le changement est autorisé (gestion de configuration connue) ou non. Un contrôle déterministe précède toute action (CLAUDE.md §5) : ne pas supprimer un service légitime.",
+          "owner": "analyste"
+        }
+      ]
+    },
+    {
+      "phase": "Confinement",
+      "steps": [
+        {
+          "action": "Neutraliser l'accès",
+          "detail": "Désactiver le compte créé, arrêter la tâche/service malveillant, désactiver l'entrée d'autostart. Isoler l'hôte via SOAR (4-eyes) si d'autres techniques sont corrélées.",
+          "owner": "SOC lead"
+        },
+        {
+          "action": "Rechercher le point d'entrée",
+          "detail": "Relier la persistance à l'accès initial et aux identifiants utilisés ; vérifier s'il s'agit d'un pivot.",
+          "owner": "analyste"
+        }
+      ]
+    },
+    {
+      "phase": "Éradication",
+      "steps": [
+        {
+          "action": "Supprimer tous les points de persistance",
+          "detail": "Inventorier exhaustivement (comptes, services, tâches, clés Run/RunOnce, WMI subscriptions, périphériques inconnus) et retirer. Hunting du même IOC sur le parc.",
+          "owner": "infra"
+        }
+      ]
+    },
+    {
+      "phase": "Rétablissement",
+      "steps": [
+        {
+          "action": "Vérifier l'absence de ré-infection",
+          "detail": "Confirmer qu'aucun mécanisme ne se recrée (surveillance 7 jours), restaurer les configurations de référence.",
+          "owner": "infra"
+        }
+      ]
+    },
+    {
+      "phase": "Post-incident",
+      "steps": [
+        {
+          "action": "Retour d'expérience",
+          "detail": "Mécanisme utilisé, détection ajoutée, durcissement (droits de création de comptes/services, contrôle des périphériques USB). Évaluer notification si compromission confirmée.",
+          "owner": "SOC lead"
+        }
+      ]
+    }
   ]
 }

@@ -57,16 +57,17 @@ sentinel-content rules sources       # liste + licences (✓/✗ commercial)
 |---|---|---|
 | `pb-ransomware` | critical | T1486, T1490, T1489, T1485 |
 | `pb-phishing` | high | T1566, T1204 |
-| `pb-data-exfiltration` | high | T1041, T1048, T1567, T1030, T1560 |
+| `pb-data-exfiltration` | high | T1041, T1048, T1567, T1530, T1030, T1560 |
 | `pb-brute-force` | high | T1110 |
 | `pb-malware` | high | T1059, T1105, T1055, T1569 |
 | `pb-web-exploit` | critical | T1190, T1505, T1133 |
 | `pb-privilege-escalation` | critical | T1068 |
 | `pb-credential-theft` | critical | T1558 (Kerberos golden/silver ticket) |
-| `pb-persistence` | high | T1136, T1543, T1547, T1053, T1200 |
+| `pb-persistence` | high | T1136, T1543, T1547, T1053, T1200, T1098 |
 | `pb-recon-discovery` | medium | T1595, T1589, T1087, T1083, T1046, T1018, T1082 |
+| `pb-email-compromise` | high | T1114 (règle de transfert / BEC) |
 
-Les cinq derniers ont été ajoutés pour **résorber toutes les lacunes *detection-only*** : désormais **100 % des 54 techniques du catalogue disposent d'un playbook de réponse**. Le `pb-recon-discovery` illustre une **réponse graduée honnête** (CLAUDE.md §5) : un scan externe est mis sous surveillance, mais une découverte *interne* est traitée comme un pivot actif.
+Les six derniers ont été ajoutés pour **résorber toutes les lacunes *detection-only*** : désormais **100 % des 57 techniques du catalogue disposent d'un playbook de réponse**. Le `pb-recon-discovery` illustre une **réponse graduée honnête** (CLAUDE.md §5) : un scan externe est mis sous surveillance, mais une découverte *interne* est traitée comme un pivot actif.
 
 ```bash
 sentinel-content playbooks list
@@ -78,7 +79,7 @@ Chargeables dans le module Playbooks de la console ; les étapes post-incident r
 
 ## 4bis. Bibliothèque de détection ATT&CK
 
-Le normaliseur OCSF (`scale/sentinel_ocsf.py`) produit une enveloppe portant un `finding.mitre` — l'ID de technique tel que tagué par le moteur de règles. Un ID brut n'est pas actionnable. `content/sentinel_detections.py` est la couche de **detection-engineering** de la plateforme : un **catalogue curé de 54 techniques réparties sur 13 des 14 tactiques** ATT&CK Enterprise, chacune enrichie d'une tactique, d'une sévérité, de sources de données et d'un **groupe de règle** qui la relie à un playbook de réponse.
+Le normaliseur OCSF (`scale/sentinel_ocsf.py`) produit une enveloppe portant un `finding.mitre` — l'ID de technique tel que tagué par le moteur de règles. Un ID brut n'est pas actionnable. `content/sentinel_detections.py` est la couche de **detection-engineering** de la plateforme : un **catalogue curé de 57 techniques réparties sur 13 des 14 tactiques** ATT&CK Enterprise, chacune enrichie d'une tactique, d'une sévérité, de sources de données et d'un **groupe de règle** qui la relie à un playbook de réponse.
 
 ```bash
 sentinel-content detections coverage                 # matrice ATT&CK : techniques, tactiques, lacunes
@@ -87,7 +88,7 @@ echo '{"finding":{"mitre":["T1486","T1490"]}}' | sentinel-content detections enr
 ```
 
 - **Enrichissement déterministe** : `enrich()` prend une enveloppe OCSF-lite et rend, pour chaque technique connue, une détection triée par sévérité, avec le **playbook recommandé**. Le mapping technique → playbook est **dérivé** des playbooks livrés (`sentinel_playbooks`) — jamais recopié : source unique de vérité.
-- **Couverture honnête** (exigence « pas d'échec silencieux ») : **les 54 techniques disposent d'un playbook** (0 lacune detection-only après l'ajout des 5 playbooks), et les **14 tactiques** sont toujours affichées — la seule tactique sans technique (*Développement de ressources*, pré-compromission) reste un **angle mort visible**, pas masqué. Un garde-fou de test échoue si une future technique est ajoutée sans playbook.
+- **Couverture honnête** (exigence « pas d'échec silencieux ») : **les 57 techniques disposent d'un playbook** (0 lacune detection-only), et les **14 tactiques** sont toujours affichées — la seule tactique sans technique (*Développement de ressources*, pré-compromission) reste un **angle mort visible**, pas masqué. Un garde-fou de test échoue si une future technique est ajoutée sans playbook.
 - **Robuste** : `finding.mitre` absent, chaîne unique, liste, ou technique hors catalogue — aucune exception, les inconnues sont rapportées dans `unknown`.
 
 ![Couverture ATT&CK de la bibliothèque de détection](../vigie/docs/screenshots/detections.png)

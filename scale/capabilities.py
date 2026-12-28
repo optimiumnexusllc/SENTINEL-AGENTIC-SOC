@@ -38,7 +38,7 @@ CAPABILITIES = [
          backends=["builtin"], status="ga", roi=1,
          name="Connecteurs multi-source (EDR/cloud/identite/SaaS)",
          detail="Adaptateurs CloudTrail, Entra ID, Okta, Google Workspace, "
-                "CrowdStrike (+ Wazuh canonique) vers la meme enveloppe OCSF-lite : "
+                "Microsoft 365, CrowdStrike (+ Wazuh canonique) vers la meme OCSF-lite : "
                 "toutes les sources convergent vers le bus et le pipeline de "
                 "detection ATT&CK. Source inconnue -> DLQ."),
     # ---- Couche 1 : Operational ontology (graphe + memoire + CTI)

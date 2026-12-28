@@ -69,6 +69,7 @@ _CATALOG = (
     ("T1543", "TA0003", "Creation/modif de processus systeme", "high", "persistence", ("process", "registry")),
     ("T1547", "TA0003", "Autostart au demarrage/ouverture", "medium", "persistence", ("registry", "file")),
     ("T1505", "TA0003", "Composant logiciel serveur (web shell)", "critical", "web", ("web", "file")),
+    ("T1098", "TA0003", "Manipulation de compte (role, consentement OAuth)", "high", "persistence", ("authentication", "cloud")),
     # Elevation de privileges
     ("T1068", "TA0004", "Exploitation pour elevation", "critical", "exploit", ("process",)),
     ("T1548", "TA0004", "Abus de controle d'elevation", "high", "sentinel_ai", ("process",)),
@@ -98,6 +99,8 @@ _CATALOG = (
     ("T1560", "TA0009", "Archivage des donnees collectees", "medium", "sentinel_ai", ("file", "process")),
     ("T1005", "TA0009", "Donnees du systeme local", "low", "sentinel_ai", ("file",)),
     ("T1113", "TA0009", "Capture d'ecran", "medium", "sentinel_ai", ("process",)),
+    ("T1114", "TA0009", "Collecte de courriel (regle de transfert)", "high", "email_rule", ("email",)),
+    ("T1530", "TA0009", "Donnees depuis le stockage cloud", "high", "cloud_storage", ("cloud",)),
     # Commande et controle
     ("T1071", "TA0011", "Protocole de couche applicative", "high", "firewall", ("network", "dns")),
     ("T1105", "TA0011", "Transfert d'outil entrant", "high", "virustotal", ("network", "file")),

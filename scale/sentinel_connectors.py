@@ -29,7 +29,7 @@ import sentinel_ocsf as ocsf  # noqa: E402
 
 PRODUCT = "SENTINEL-AGENTIC-SOC"
 VENDOR = "Optimium Nexus"
-SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace")
+SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace", "microsoft365")
 
 # Libelle de severite -> OCSF severity_id (1 Informational .. 6 Critical).
 _SEV_LABEL = {
@@ -287,12 +287,48 @@ def from_google_workspace(event, default_tenant="default"):
         device={"hostname": app, "uid": None, "ip": ip}, observables=obs)
 
 
+# --------------------------------------------------------------------------
+# Microsoft 365 — Unified Audit Log (Exchange/SharePoint/AAD). Operation -> ATT&CK.
+# Surface la collaboration/email : regles de transfert, telechargements, roles.
+_M365 = {
+    "New-InboxRule": ("email", "T1114", "TA0009", "high"),
+    "Set-InboxRule": ("email", "T1114", "TA0009", "high"),
+    "UpdateInboxRules": ("email", "T1114", "TA0009", "high"),
+    "FileSyncDownloadedFull": ("cloud", "T1530", "TA0009", "high"),
+    "FileDownloaded": ("cloud", "T1530", "TA0009", "medium"),
+    "Add member to role.": ("authentication", "T1098", "TA0003", "high"),
+    "Add-MailboxPermission": ("authentication", "T1098", "TA0003", "high"),
+    "Consent to application.": ("authentication", "T1098", "TA0003", "high"),
+    "Set-AdminAuditLogConfig": ("detection", "T1562", "TA0005", "high"),
+    "UserLoginFailed": ("authentication", "T1110", "TA0006", "high"),
+}
+
+
+def from_microsoft365(event, default_tenant="default"):
+    if not isinstance(event, dict) or "Operation" not in event or "Workload" not in event:
+        raise ValueError("evenement Microsoft 365 invalide")
+    op = str(event.get("Operation"))
+    fam, mitre, tactic, sev = _M365.get(op, ("security", None, None, "low"))
+    user = event.get("UserId")
+    ip = event.get("ClientIP") or event.get("ClientIPAddress")
+    obs = _dedupe_observables([("ip", ip), ("user", user)])
+    status = event.get("ResultStatus")
+    return _envelope(
+        fam, severity_id=_sev(sev), time=event.get("CreationTime"),
+        message=f"Microsoft 365 {event.get('Workload')}: {op}" + (f" ({status})" if status else ""),
+        feature="Microsoft 365",
+        tenant=_tenant(event, ("OrganizationId",), default_tenant), raw=event,
+        mitre=mitre, tactic=tactic, rule_id=op,
+        device={"hostname": event.get("Workload"), "uid": None, "ip": ip}, observables=obs)
+
+
 _ADAPTERS = {
     "cloudtrail": from_cloudtrail,
     "entra_id": from_entra_id,
     "crowdstrike": from_crowdstrike,
     "okta": from_okta,
     "google_workspace": from_google_workspace,
+    "microsoft365": from_microsoft365,
 }
 
 
@@ -310,6 +346,8 @@ def detect_source(event):
         return "okta"
     if isinstance(event.get("events"), list) and "id" in event and "actor" in event:
         return "google_workspace"
+    if "Operation" in event and "Workload" in event:
+        return "microsoft365"
     body = event.get("event") if isinstance(event.get("event"), dict) else event
     if isinstance(body, dict) and ("DetectName" in body or "TechniqueId" in body):
         return "crowdstrike"

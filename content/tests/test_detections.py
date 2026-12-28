@@ -103,6 +103,8 @@ class TestEnrich(unittest.TestCase):
             "T1190": "pb-web-exploit", "T1505": "pb-web-exploit",
             "T1068": "pb-privilege-escalation", "T1558": "pb-credential-theft",
             "T1136": "pb-persistence", "T1046": "pb-recon-discovery",
+            "T1114": "pb-email-compromise", "T1530": "pb-data-exfiltration",
+            "T1098": "pb-persistence",
         }
         for tech, pbid in expected.items():
             d = det.enrich({"finding": {"mitre": [tech]}})["detections"][0]

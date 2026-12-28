@@ -50,6 +50,12 @@ GWS = {
     "events": [{"type": "login", "name": "login_failure"}],
 }
 
+M365 = {
+    "CreationTime": "2026-12-28T06:00:00Z", "Operation": "New-InboxRule",
+    "Workload": "Exchange", "UserId": "bob@corp.com", "ClientIP": "1.2.3.4",
+    "ResultStatus": "Succeeded", "OrganizationId": "corp",
+}
+
 ENVELOPE_KEYS = {"class_uid", "class_name", "family", "severity_id", "time",
                  "time_ms", "message", "finding", "device", "observables",
                  "metadata", "tenant", "raw"}
@@ -65,13 +71,14 @@ class TestDetectSource(unittest.TestCase):
         self.assertEqual(conn.detect_source(WAZUH), "wazuh")
         self.assertEqual(conn.detect_source(OKTA), "okta")
         self.assertEqual(conn.detect_source(GWS), "google_workspace")
+        self.assertEqual(conn.detect_source(M365), "microsoft365")
         self.assertIsNone(conn.detect_source({"nope": 1}))
         self.assertIsNone(conn.detect_source("not-a-dict"))
 
 
 class TestSchemaParity(unittest.TestCase):
     def test_all_sources_same_envelope_schema(self):
-        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS):
+        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS, M365):
             env = conn.normalize(ev)
             self.assertEqual(set(env), ENVELOPE_KEYS, conn.detect_source(ev))
             self.assertEqual(set(env["finding"]), {"rule_id", "level", "mitre", "tactic"})
@@ -146,6 +153,25 @@ class TestGoogleWorkspace(unittest.TestCase):
     def test_create_user_is_persistence(self):
         ev = {**GWS, "events": [{"type": "USER_SETTINGS", "name": "CREATE_USER"}]}
         self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1136")
+
+
+class TestMicrosoft365(unittest.TestCase):
+    def test_inbox_rule_is_email_collection(self):
+        env = conn.normalize(M365)
+        self.assertEqual(env["finding"]["mitre"], "T1114")
+        self.assertEqual(env["family"], "email")
+        self.assertEqual(env["metadata"]["product"]["feature"], "Microsoft 365")
+        self.assertEqual(env["tenant"], "corp")
+
+    def test_mass_download_is_cloud_storage(self):
+        ev = {**M365, "Operation": "FileSyncDownloadedFull", "Workload": "SharePoint"}
+        env = conn.normalize(ev)
+        self.assertEqual(env["finding"]["mitre"], "T1530")
+        self.assertEqual(env["family"], "cloud")
+
+    def test_oauth_consent_is_account_manipulation(self):
+        ev = {**M365, "Operation": "Consent to application.", "Workload": "AzureActiveDirectory"}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1098")
 
 
 class TestDispatchAndRobustness(unittest.TestCase):
