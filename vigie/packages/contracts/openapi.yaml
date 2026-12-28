@@ -367,6 +367,81 @@ paths:
                   created: { type: integer }
                   kinds:   { type: array, items: { type: string } }
         '403': { $ref: '#/components/responses/Problem' }
+  /notifications/webhook:
+    get:
+      summary: État de configuration du webhook de livraison (tenant)
+      description: Renvoie l'URL et si un secret est configuré. Le SECRET n'est jamais renvoyé.
+      responses:
+        '200':
+          description: Configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  configured: { type: boolean }
+                  url:        { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Problem' }
+    put:
+      summary: Configurer le webhook de livraison (rôle responder)
+      description: >
+        URL https (http autorisé uniquement en loopback) + secret de signature
+        (>= 16 caractères). Le secret sert à signer les livraisons (HMAC-SHA256) et
+        n'est jamais relu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, secret]
+              properties:
+                url:    { type: string, format: uri }
+                secret: { type: string, minLength: 16 }
+      responses:
+        '200':
+          description: Configuré
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { configured: { type: boolean } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /notifications/dispatch:
+    post:
+      summary: Livrer les notifications ouvertes au webhook du tenant (responder)
+      description: >
+        Livre les notifications ouvertes NON encore livrées au webhook configuré,
+        avec une signature HMAC-SHA256 (en-tête X-Vigie-Signature). `delivered_at`
+        n'est posé que sur réponse 2xx. Idempotent. No-op (skipped) si aucun webhook.
+      responses:
+        '200':
+          description: Résultat de la livraison
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  delivered: { type: integer }
+                  failed:    { type: integer }
+                  skipped:   { type: boolean }
+        '403': { $ref: '#/components/responses/Problem' }
+  /notifications/dispatch-all:
+    post:
+      summary: Dispatch plateforme — tous les tenants actifs (rôle platform)
+      description: Livre pour chaque tenant actif disposant d'un webhook (planifié par CronJob).
+      responses:
+        '200':
+          description: Agrégat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenants:   { type: integer }
+                  delivered: { type: integer }
+        '403': { $ref: '#/components/responses/Problem' }
   /notifications/scan-all:
     post:
       summary: Scan plateforme — tous les tenants actifs (rôle platform)

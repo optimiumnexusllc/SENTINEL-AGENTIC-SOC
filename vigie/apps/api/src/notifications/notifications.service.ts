@@ -2,6 +2,22 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { deriveNotifications, type NotificationState } from './notifications';
+import { buildWebhookBody, signWebhook, WEBHOOK_SIGNATURE_HEADER, type WebhookNotification } from './webhook';
+
+const HTTP_OK_MIN = 200;
+const HTTP_OK_MAX = 300;
+const WEBHOOK_TIMEOUT_MS = 5000;
+
+export interface WebhookConfig {
+  configured: boolean;
+  url: string | null;
+}
+
+export interface DispatchResult {
+  delivered: number;
+  failed: number;
+  skipped: boolean; // true si aucun webhook n'est configuré
+}
 
 export interface NotificationRow {
   id: string;
@@ -75,6 +91,101 @@ export class NotificationsService {
     }, Promise.resolve([]));
     const created = perTenant.reduce((sum, r) => sum + r.created, 0);
     return { tenants: active.length, created, per_tenant: perTenant };
+  }
+
+  /**
+   * Configure le webhook de livraison du tenant (URL + secret de signature). Le
+   * secret n'est jamais relu par l'API. Crée la ligne de profil si absente.
+   */
+  setWebhook(tenant: string, url: string, secret: string): Promise<void> {
+    return this.db.withTenant(tenant, async (c) => {
+      await c.query(
+        `INSERT INTO tenant_profile (tenant_id, webhook_url, webhook_secret, updated_at)
+         VALUES ($1, $2, $3, now())
+         ON CONFLICT (tenant_id) DO UPDATE SET webhook_url = $2, webhook_secret = $3, updated_at = now()`,
+        [tenant, url, secret],
+      );
+    });
+  }
+
+  /** État de configuration du webhook (URL visible, SECRET jamais renvoyé). */
+  getWebhook(tenant: string): Promise<WebhookConfig> {
+    return this.db.withTenantRead(tenant, async (c) => {
+      const r = await c.query<{ webhook_url: string | null; webhook_secret: string | null }>(
+        'SELECT webhook_url, webhook_secret FROM tenant_profile',
+      );
+      const row = r.rows[0];
+      const configured = row !== undefined && row.webhook_url !== null && row.webhook_secret !== null;
+      return { configured, url: row?.webhook_url ?? null };
+    });
+  }
+
+  /**
+   * DISPATCHER : livre les notifications ouvertes NON ENCORE livrées du tenant à
+   * son webhook, avec une signature HMAC-SHA256 (en-tête X-Vigie-Signature). Marque
+   * delivered_at seulement sur réponse 2xx (pas de livraison fantôme). Honnête en
+   * cas d'échec : laisse non livré et compte l'échec. No-op si aucun webhook.
+   */
+  async dispatch(tenant: string): Promise<DispatchResult> {
+    const nowIso = new Date().toISOString();
+    const pending = await this.db.withTenantRead(tenant, async (c) => {
+      const cfg = await c.query<{ webhook_url: string | null; webhook_secret: string | null }>(
+        'SELECT webhook_url, webhook_secret FROM tenant_profile',
+      );
+      const row = cfg.rows[0];
+      if (row === undefined || row.webhook_url === null || row.webhook_secret === null) return null;
+      const rows = (
+        await c.query<WebhookNotification>(
+          `SELECT id, kind, severity, subject, body, created_at::text AS created_at
+             FROM notification WHERE acknowledged_at IS NULL AND delivered_at IS NULL
+           ORDER BY created_at`,
+        )
+      ).rows;
+      return { url: row.webhook_url, secret: row.webhook_secret, rows };
+    });
+    if (pending === null) return { delivered: 0, failed: 0, skipped: true };
+    if (pending.rows.length === 0) return { delivered: 0, failed: 0, skipped: false };
+
+    const body = buildWebhookBody(tenant, pending.rows, nowIso);
+    const signature = signWebhook(pending.secret, body);
+    const ok = await this.postWebhook(pending.url, body, signature);
+    if (!ok) return { delivered: 0, failed: pending.rows.length, skipped: false };
+
+    const ids = pending.rows.map((n) => n.id);
+    await this.db.withTenant(tenant, async (c) => {
+      await c.query(
+        `UPDATE notification SET delivered_at = now(), delivered_channel = 'webhook'
+          WHERE id = ANY($1::uuid[]) AND delivered_at IS NULL`,
+        [ids],
+      );
+    });
+    return { delivered: ids.length, failed: 0, skipped: false };
+  }
+
+  /** POST signé vers le webhook. Retourne true sur 2xx. N'émet jamais le secret. */
+  private async postWebhook(url: string, body: string, signature: string): Promise<boolean> {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [WEBHOOK_SIGNATURE_HEADER]: signature },
+        body,
+        signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+      });
+      return res.status >= HTTP_OK_MIN && res.status < HTTP_OK_MAX;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Dispatch PLATEFORME : livre pour tous les tenants actifs (CronJob). */
+  async dispatchAll(): Promise<{ tenants: number; delivered: number }> {
+    const active = (await this.db.listTenants()).filter((t) => t.status === 'active');
+    const results = await active.reduce<Promise<number[]>>(async (accP, t) => {
+      const acc = await accP;
+      const r = await this.dispatch(t.id);
+      return [...acc, r.delivered];
+    }, Promise.resolve([]));
+    return { tenants: active.length, delivered: results.reduce((s, n) => s + n, 0) };
   }
 
   /** Liste les notifications du tenant (RLS). `openOnly` : non acquittées seulement. */

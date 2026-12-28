@@ -52,16 +52,22 @@ async function main() {
   }
 
   // 2) Scan de tous les tenants actifs.
-  const res = await fetch(`${apiUrl}/v1/notifications/scan-all`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-  });
+  const auth = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+  const res = await fetch(`${apiUrl}/v1/notifications/scan-all`, { method: 'POST', headers: auth });
   if (res.status < HTTP_OK_MIN || res.status >= HTTP_OK_MAX) {
     console.error(`[notif-scan] scan échoué (HTTP ${res.status})`);
     process.exit(EXIT_FAIL);
   }
   const report = await res.json();
-  console.log(`[notif-scan] OK tenants=${report.tenants} created=${report.created}`);
+
+  // 3) Livraison par webhook pour les tenants qui en ont configuré un.
+  const disp = await fetch(`${apiUrl}/v1/notifications/dispatch-all`, { method: 'POST', headers: auth });
+  if (disp.status < HTTP_OK_MIN || disp.status >= HTTP_OK_MAX) {
+    console.error(`[notif-scan] dispatch échoué (HTTP ${disp.status})`);
+    process.exit(EXIT_FAIL);
+  }
+  const d = await disp.json();
+  console.log(`[notif-scan] OK tenants=${report.tenants} created=${report.created} delivered=${d.delivered}`);
   process.exit(EXIT_OK);
 }
 

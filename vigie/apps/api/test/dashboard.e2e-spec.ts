@@ -2,9 +2,11 @@ import { HttpStatus, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Pool } from 'pg';
 import request from 'supertest';
+import { createServer, type Server } from 'node:http';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { setupOidc, type OidcHarness } from './helpers/oidc-test';
+import { verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from '../src/notifications/webhook';
 
 const TENANT_A = 'd1d1d1d1-dddd-4ddd-8ddd-dddddddddddd';
 const TENANT_B = 'd2d2d2d2-dddd-4ddd-8ddd-dddddddddddd';
@@ -161,6 +163,71 @@ describe('Tableau de bord — agrégats tenant-scopés', () => {
     expect(listB.body).toHaveLength(0);
     const scanB = await request(app.getHttpServer()).post('/v1/notifications/scan').set('Authorization', tokenB);
     expect(scanB.body.created).toBe(0);
+  });
+
+  it('dispatcher webhook : livraison signée, marquage livré, idempotence et isolation', async () => {
+    const WEBHOOK_SECRET = 'un-secret-webhook-suffisamment-long';
+    const received: { body: string; signature: string | undefined }[] = [];
+    const server: Server = createServer((rq, rs) => {
+      const chunks: Buffer[] = [];
+      rq.on('data', (ch: Buffer) => chunks.push(ch));
+      rq.on('end', () => {
+        received.push({
+          body: Buffer.concat(chunks).toString('utf8'),
+          signature: rq.headers[WEBHOOK_SIGNATURE_HEADER.toLowerCase()] as string | undefined,
+        });
+        rs.writeHead(HttpStatus.NO_CONTENT);
+        rs.end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address();
+    const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
+    const tokenA = `Bearer ${await oidc.sign({ sub: 'a', tenant: TENANT_A, roles: ['responder'] })}`;
+
+    try {
+      // L'URL loopback http est acceptée ; une URL non-loopback non-https est refusée.
+      const bad = await request(app.getHttpServer())
+        .put('/v1/notifications/webhook')
+        .set('Authorization', tokenA)
+        .send({ url: 'http://evil.example/x', secret: WEBHOOK_SECRET });
+      expect(bad.status).toBe(HttpStatus.BAD_REQUEST);
+
+      const set = await request(app.getHttpServer())
+        .put('/v1/notifications/webhook')
+        .set('Authorization', tokenA)
+        .send({ url: `http://127.0.0.1:${port}/hook`, secret: WEBHOOK_SECRET });
+      expect(set.status).toBe(HttpStatus.OK);
+
+      // Le secret n'est jamais renvoyé ; seul l'état de configuration l'est.
+      const cfg = await request(app.getHttpServer()).get('/v1/notifications/webhook').set('Authorization', tokenA);
+      expect(cfg.body.configured).toBe(true);
+      expect(JSON.stringify(cfg.body)).not.toContain(WEBHOOK_SECRET);
+
+      await request(app.getHttpServer()).post('/v1/notifications/scan').set('Authorization', tokenA);
+      const disp = await request(app.getHttpServer()).post('/v1/notifications/dispatch').set('Authorization', tokenA);
+      expect(disp.status).toBe(HttpStatus.OK);
+      expect(disp.body.delivered).toBeGreaterThanOrEqual(1);
+      expect(received.length).toBe(1);
+
+      // La signature reçue est valide pour le corps reçu.
+      const got = received[0];
+      expect(got.signature).toBeDefined();
+      expect(verifyWebhook(WEBHOOK_SECRET, got.body, got.signature as string)).toBe(true);
+
+      // Re-dispatch : idempotent, rien de nouveau à livrer.
+      const disp2 = await request(app.getHttpServer()).post('/v1/notifications/dispatch').set('Authorization', tokenA);
+      expect(disp2.body.delivered).toBe(0);
+      expect(received.length).toBe(1);
+
+      // Isolation : B n'a pas de webhook -> dispatch sauté (skipped), rien reçu.
+      const tokenB = `Bearer ${await oidc.sign({ sub: 'b', tenant: TENANT_B, roles: ['responder'] })}`;
+      const dispB = await request(app.getHttpServer()).post('/v1/notifications/dispatch').set('Authorization', tokenB);
+      expect(dispB.body.skipped).toBe(true);
+      expect(received.length).toBe(1);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it('scan plateforme : réservé au rôle platform, balaie tous les tenants actifs', async () => {

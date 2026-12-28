@@ -50,6 +50,10 @@ CREATE TABLE tenant_profile (
   is_manufacturer     boolean NOT NULL DEFAULT false,   -- CRA art. 14
   is_essential_entity boolean NOT NULL DEFAULT false,   -- NIS2 art. 23
   is_financial_entity boolean NOT NULL DEFAULT false,   -- DORA art. 19
+  -- Livraison des notifications par webhook sortant signé (HMAC-SHA256). Le secret
+  -- n'est JAMAIS renvoyé par l'API ni journalisé (durcissement : coffre/KMS).
+  webhook_url         text,
+  webhook_secret      text,
   updated_at          timestamptz NOT NULL DEFAULT now()
 );
 

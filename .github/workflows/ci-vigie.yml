@@ -223,7 +223,11 @@ jobs:
           assert '/notifications/scan-all' in d['paths'], 'route scan-all absente'
           sa = d['paths']['/notifications/scan-all']['post']['responses']['200']['content']['application/json']['schema']['properties']
           assert {'tenants', 'created', 'per_tenant'} <= set(sa), set(sa)
-          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard + rapport + notifications + scan-all OK — contrat complet')
+          for p in ('/notifications/webhook', '/notifications/dispatch', '/notifications/dispatch-all'):
+              assert p in d['paths'], f'route {p} absente'
+          dp = d['paths']['/notifications/dispatch']['post']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'delivered', 'failed', 'skipped'} <= set(dp), set(dp)
+          print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard + rapport + notifications + scan-all + webhook OK — contrat complet')
           PY
 
       - name: README Vigie — captures de galerie présentes (anti-rot)

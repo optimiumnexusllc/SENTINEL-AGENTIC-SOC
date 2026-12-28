@@ -1333,6 +1333,22 @@ contrôle déterministe.
 > réservé au rôle platform (403 sinon), balaie ≥ 2 tenants → API **330** ; RLS
 > **15/15**. Capture `scan-schedule.png`. RUNBOOK §25.
 
+> ✅ **Dispatcher de webhooks sortants signés (HMAC)** : un vrai consommateur de
+> l'outbox. Module pur `webhook.ts` : `buildWebhookBody` (corps JSON **canonique**,
+> trié par id → mêmes octets → même signature) + `signWebhook` (**HMAC-SHA256**,
+> en-tête `X-Vigie-Signature`). Config par tenant dans `tenant_profile`
+> (`webhook_url`, `webhook_secret` — secret **jamais renvoyé** par l'API ni
+> journalisé). `NotificationsService.dispatch` livre les notifications ouvertes
+> **non encore livrées** (`delivered_at IS NULL`), POST signé, et ne pose
+> `delivered_at` que sur **2xx** (pas de livraison fantôme ; échec → recompté).
+> `dispatchAll` pour la plateforme ; le CronJob enchaîne scan-all **puis**
+> dispatch-all. API : GET/PUT `/notifications/webhook` (URL https, http loopback
+> seulement ; secret ≥ 16), POST `/notifications/dispatch` (responder), POST
+> `/notifications/dispatch-all` (platform). Tests : `webhook.spec` **+5** (corps
+> stable, signature, vérif/altération) + e2e **contre un serveur HTTP local**
+> (livraison signée vérifiée, idempotence, secret non divulgué, isolation B) → API
+> **336** ; RLS **15/15**. Capture `webhook.png`. RUNBOOK §25.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

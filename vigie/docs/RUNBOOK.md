@@ -706,6 +706,36 @@ capabilities droppées). L'opération étant **idempotente** (une notification o
 par motif), un chevauchement ou un re-run ne crée aucun doublon ;
 `concurrencyPolicy: Forbid` évite simplement les Jobs inutiles en double.
 
+### Livraison par webhook sortant signé
+
+Le tenant configure un webhook pour **recevoir** ses alertes (pas seulement les
+lire). Le secret sert à signer chaque livraison (HMAC-SHA256) et **n'est jamais
+renvoyé** par l'API.
+
+```bash
+# Configurer (URL https ; http accepté uniquement en loopback ; secret >= 16 car.)
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"url":"https://hooks.example.com/vigie","secret":"xxxxxxxxxxxxxxxx"}' \
+  "$VIGIE_API/v1/notifications/webhook"
+
+# Livrer les notifications ouvertes non livrées (signées)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications/dispatch"
+# -> { "delivered": N, "failed": M, "skipped": false }
+```
+
+Chaque livraison est un `POST` du corps JSON canonique (notifications **triées par
+id** → mêmes octets → même signature) avec l'en-tête **`X-Vigie-Signature:
+sha256=<hmac>`**. Le destinataire vérifie la signature avec le secret partagé.
+`delivered_at` n'est posé **que sur réponse 2xx** : pas de livraison fantôme ; en
+cas d'échec la notification reste à livrer (recomptée). La livraison est
+**idempotente** (filtre `delivered_at IS NULL`) : un re-dispatch ne relivre pas.
+
+Côté **plateforme**, `POST /v1/notifications/dispatch-all` (rôle platform) livre
+pour tous les tenants actifs ; le CronJob de §25 enchaîne `scan-all` **puis**
+`dispatch-all`. Le secret webhook est stocké dans la ligne `tenant_profile` du
+tenant (sous RLS) ; durcissement recommandé : coffre/KMS. L'URL doit être **https**
+(http toléré uniquement vers le loopback, pour le développement et les tests).
+
 ---
 
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
