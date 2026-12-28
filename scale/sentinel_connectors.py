@@ -15,7 +15,8 @@ Sources prises en charge (schemas JSON reels) :
   - crowdstrike : CrowdStrike Falcon — DetectionSummaryEvent (EDR endpoint) ;
   - okta, google_workspace, microsoft365 : identité / collaboration SaaS ;
   - cloudflare  : bordure — WAF/firewall, rate limit, L7 DDoS, Zero Trust Access ;
-  - github      : journal d'audit Enterprise — VCS/CI-CD, supply-chain logicielle.
+  - github      : journal d'audit Enterprise — VCS/CI-CD, supply-chain logicielle ;
+  - proofpoint  : securite email (TAP) — hameconnage piece jointe/lien (sous-technique).
 
 Principes : fonctions PURES, stdlib uniquement, deterministes (aucun effet). Le
 document source est conserve sous "raw" (enrichir, jamais appauvrir). Une source
@@ -32,7 +33,7 @@ import sentinel_ocsf as ocsf  # noqa: E402
 
 PRODUCT = "SENTINEL-AGENTIC-SOC"
 VENDOR = "Optimium Nexus"
-SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace", "microsoft365", "cloudflare", "github")
+SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace", "microsoft365", "cloudflare", "github", "proofpoint")
 
 # Libelle de severite -> OCSF severity_id (1 Informational .. 6 Critical).
 _SEV_LABEL = {
@@ -434,6 +435,60 @@ def from_github(event, default_tenant="default"):
         device={"hostname": repo, "uid": None, "ip": ip}, observables=obs)
 
 
+# --------------------------------------------------------------------------
+# Proofpoint TAP (Targeted Attack Protection) — securite email. Chaque message
+# porte son VECTEUR de menace (piece jointe / lien / texte), ce qui permet un
+# tag de SOUS-TECHNIQUE honnete par evenement : hameconnage piece jointe
+# (T1566.001) vs lien (T1566.002). Sous-techniques presentes au catalogue.
+_PP_CLASS_SEV = {"malware": "critical", "phish": "high", "impostor": "high", "spam": "low"}
+_PP_CLASS_RANK = {"malware": 0, "phish": 1, "impostor": 2, "spam": 3}
+
+
+def _pp_primary(threats):
+    """Menace prioritaire d'un message : active d'abord, puis malware > phish >
+    impostor > spam. None si aucune."""
+    best_key, best = None, None
+    for th in threats or []:
+        if not isinstance(th, dict):
+            continue
+        active = str(th.get("threatStatus", "active")).lower() == "active"
+        key = (0 if active else 1, _PP_CLASS_RANK.get(str(th.get("classification", "")).lower(), 9))
+        if best_key is None or key < best_key:
+            best_key, best = key, th
+    return best
+
+
+def from_proofpoint(event, default_tenant="default"):
+    if not isinstance(event, dict) or not isinstance(event.get("threatsInfoMap"), list):
+        raise ValueError("evenement Proofpoint invalide")
+    th = _pp_primary(event.get("threatsInfoMap")) or {}
+    cls = str(th.get("classification", "")).lower()
+    ttype = str(th.get("threatType", "")).lower()
+    # Sous-technique selon le VECTEUR porte par l'evenement (deterministe, honnete).
+    if cls in ("", "spam"):
+        mitre, tactic, sev = None, None, "low"
+    elif ttype == "attachment":
+        mitre, tactic, sev = "T1566.001", "TA0001", _PP_CLASS_SEV.get(cls, "high")
+    elif ttype == "url":
+        mitre, tactic, sev = "T1566.002", "TA0001", _PP_CLASS_SEV.get(cls, "high")
+    else:  # texte seul (ex. impostor/BEC) : hameconnage generique
+        mitre, tactic, sev = "T1566", "TA0001", _PP_CLASS_SEV.get(cls, "high")
+    sender = event.get("sender") or event.get("fromAddress")
+    ip = event.get("senderIP")
+    recips = event.get("recipient")
+    recip = recips[0] if isinstance(recips, list) and recips else recips
+    obs = _dedupe_observables([("ip", ip), ("email", sender), ("email", recip)])
+    subject = event.get("subject")
+    return _envelope(
+        "email", severity_id=_sev(sev), time=event.get("messageTime"),
+        message=f"Proofpoint {cls or 'message'}" + (f"/{ttype}" if ttype else "")
+        + (f": {subject}" if subject else ""),
+        feature="Proofpoint TAP",
+        tenant=_tenant(event, ("orgId", "cluster", "org"), default_tenant), raw=event,
+        mitre=mitre, tactic=tactic, rule_id=cls or "clean",
+        device={"hostname": None, "uid": None, "ip": ip}, observables=obs)
+
+
 _ADAPTERS = {
     "cloudtrail": from_cloudtrail,
     "entra_id": from_entra_id,
@@ -443,6 +498,7 @@ _ADAPTERS = {
     "microsoft365": from_microsoft365,
     "cloudflare": from_cloudflare,
     "github": from_github,
+    "proofpoint": from_proofpoint,
 }
 
 
@@ -468,6 +524,8 @@ def detect_source(event):
         return "cloudflare"
     if "action" in event and isinstance(event.get("actor"), str) and ("@timestamp" in event or "org" in event or "repo" in event):
         return "github"
+    if isinstance(event.get("threatsInfoMap"), list):
+        return "proofpoint"
     body = event.get("event") if isinstance(event.get("event"), dict) else event
     if isinstance(body, dict) and ("DetectName" in body or "TechniqueId" in body):
         return "crowdstrike"

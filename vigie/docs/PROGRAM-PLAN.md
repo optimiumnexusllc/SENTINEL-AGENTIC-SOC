@@ -1420,6 +1420,20 @@ contrôle déterministe.
 > CONTENT.md (9 sources, 74 techniques, 12 playbooks), captures `connectors.png` et
 > `detections.png` régénérées.
 
+> ✅ **SENTINEL — 10ᵉ source Proofpoint TAP + granularité SOUS-TECHNIQUE** : la
+> sécurité email entre avec une **précision de sous-technique honnête par
+> événement**. Chaque message Proofpoint porte son **vecteur** de menace, ce qui
+> permet de distinguer de façon déterministe l'hameçonnage par **pièce jointe**
+> (`T1566.001`) de l'hameçonnage par **lien** (`T1566.002`) — sans inférence
+> cross-événement trompeuse (un texte seul type BEC reste `T1566` générique ; un
+> spam reste *informational*). Connecteur `from_proofpoint` : menace prioritaire
+> (malware > phish > impostor > spam, actif d'abord), famille `email`, sévérité
+> *critical* sur malware. Sous-techniques **déjà au catalogue** (groupe `phishing`)
+> → même bus → même détection → **pb-phishing** (smoke : pièce jointe/lien →
+> `pb-phishing`, couvert). Tests : `test_connectors.py` **+5** (sous-technique
+> pièce jointe/lien, BEC, spam, priorité de menace) → Scale **60 tests**. README +
+> SCALE.md (10 sources), capture `connectors.png` régénérée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

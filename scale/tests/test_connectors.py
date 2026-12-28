@@ -72,6 +72,19 @@ GITHUB = {
     "org": "corp", "repo": "corp/payments", "@timestamp": 1767000000000,
 }
 
+PP_ATTACH = {
+    "messageTime": "2026-12-28T08:00:00Z", "sender": "attacker@evil.com",
+    "recipient": ["bob@corp.com"], "subject": "Facture", "senderIP": "203.0.113.50",
+    "orgId": "corp",
+    "threatsInfoMap": [{"threatType": "attachment", "classification": "malware", "threatStatus": "active"}],
+}
+PP_URL = {
+    "messageTime": "2026-12-28T08:01:00Z", "sender": "attacker@evil.com",
+    "recipient": ["bob@corp.com"], "subject": "Connectez-vous", "senderIP": "203.0.113.51",
+    "orgId": "corp",
+    "threatsInfoMap": [{"threatType": "url", "classification": "phish", "threatStatus": "active"}],
+}
+
 ENVELOPE_KEYS = {"class_uid", "class_name", "family", "severity_id", "time",
                  "time_ms", "message", "finding", "device", "observables",
                  "metadata", "tenant", "raw"}
@@ -91,13 +104,14 @@ class TestDetectSource(unittest.TestCase):
         self.assertEqual(conn.detect_source(CF_WAF), "cloudflare")
         self.assertEqual(conn.detect_source(CF_ACCESS), "cloudflare")
         self.assertEqual(conn.detect_source(GITHUB), "github")
+        self.assertEqual(conn.detect_source(PP_ATTACH), "proofpoint")
         self.assertIsNone(conn.detect_source({"nope": 1}))
         self.assertIsNone(conn.detect_source("not-a-dict"))
 
 
 class TestSchemaParity(unittest.TestCase):
     def test_all_sources_same_envelope_schema(self):
-        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS, M365, CF_WAF, CF_ACCESS, GITHUB):
+        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS, M365, CF_WAF, CF_ACCESS, GITHUB, PP_ATTACH, PP_URL):
             env = conn.normalize(ev)
             self.assertEqual(set(env), ENVELOPE_KEYS, conn.detect_source(ev))
             self.assertEqual(set(env["finding"]), {"rule_id", "level", "mitre", "tactic"})
@@ -252,6 +266,35 @@ class TestGitHub(unittest.TestCase):
     def test_member_add_is_account_manipulation(self):
         ev = {**GITHUB, "action": "org.add_member"}
         self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1098")
+
+
+class TestProofpoint(unittest.TestCase):
+    def test_attachment_threat_is_phishing_attachment_subtechnique(self):
+        env = conn.normalize(PP_ATTACH)
+        self.assertEqual(env["family"], "email")
+        self.assertEqual(env["finding"]["mitre"], "T1566.001")  # sous-technique piece jointe
+        self.assertEqual(env["severity_id"], SEV_CRITICAL)       # malware -> critical
+        self.assertEqual(env["metadata"]["product"]["feature"], "Proofpoint TAP")
+        self.assertIn({"type": "email", "value": "attacker@evil.com"}, env["observables"])
+
+    def test_url_threat_is_phishing_link_subtechnique(self):
+        env = conn.normalize(PP_URL)
+        self.assertEqual(env["finding"]["mitre"], "T1566.002")  # sous-technique lien
+        self.assertEqual(env["severity_id"], SEV_HIGH)          # phish -> high
+
+    def test_impostor_text_is_generic_phishing(self):
+        ev = {**PP_ATTACH, "threatsInfoMap": [{"threatType": "messageText", "classification": "impostor"}]}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1566")
+
+    def test_spam_is_informational(self):
+        ev = {**PP_ATTACH, "threatsInfoMap": [{"threatType": "url", "classification": "spam"}]}
+        self.assertIsNone(conn.normalize(ev)["finding"]["mitre"])
+
+    def test_primary_threat_prefers_malware_over_spam(self):
+        ev = {**PP_ATTACH, "threatsInfoMap": [
+            {"threatType": "url", "classification": "spam", "threatStatus": "active"},
+            {"threatType": "attachment", "classification": "malware", "threatStatus": "active"}]}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1566.001")
 
 
 class TestDispatchAndRobustness(unittest.TestCase):
