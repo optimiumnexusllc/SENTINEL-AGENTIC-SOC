@@ -536,5 +536,40 @@ posture est dégradée.
 
 ---
 
+## 21. Cycle de vie de l'incident (case management, MTTA/MTTR)
+
+L'acquittement (§19) mesure la *prise en charge* ; le cycle de vie couvre la suite
+— assignation d'un analyste, résolution, et temps moyens — cœur de la promesse
+d'un SOC *managé*.
+
+```bash
+# Assigner un incident à un analyste (rôle responder, audité)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"assignee":"analyste-7"}' "$VIGIE_API/v1/incidents/$ID/assign"
+
+# Résoudre (clôture opérationnelle, idempotent, statut -> closed, audité)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/incidents/$ID/resolve"
+
+# Temps moyens par tenant (MTTA/MTTR en minutes)
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/incidents/metrics" | jq
+# { mtta_minutes, mttr_minutes, resolved, resolution_overdue, unassigned_open, assigned_open }
+```
+
+`resolution_due` est posé à la création de l'incident (comme `ack_due`), selon la
+gravité : **S1 4 h · S2 8 h · S3 24 h · S4 72 h**. `mtta_minutes` / `mttr_minutes`
+valent **null** quand aucun incident n'a encore l'horodatage correspondant — on ne
+publie pas de moyenne à zéro qui mentirait sur l'absence de mesure (CLAUDE.md §4).
+
+Côté **supervision**, `/metrics` expose l'agrégat inter-tenant
+(`vigie_incidents_mtta_minutes`, `vigie_incidents_mttr_minutes`,
+`vigie_incidents_resolution_overdue`, `vigie_incidents_unassigned_open`) via la
+fonction `parc_incident_lifecycle_metrics()` (SECURITY DEFINER : moyennes et comptes
+uniquement, jamais de ligne tenant). L'alerte **VigieIncidentResolutionEnDepassement**
+se déclenche sur `vigie_incidents_resolution_overdue > 0`. Assignation et résolution
+sont **auditées** (`incident_assign`, `incident_resolve`) et **isolées par tenant**
+(un incident hors tenant est invisible → 404 ; contrôle RLS 13).
+
+---
+
 *Ce runbook est tenu à jour avec le code : toute référence cassée fait échouer
 `docs/validate_runbook.py` en intégration continue.*

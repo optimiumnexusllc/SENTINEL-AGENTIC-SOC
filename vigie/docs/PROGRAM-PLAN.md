@@ -1237,6 +1237,25 @@ contrôle déterministe.
 > vide) ; portail **+2** → API **291** ; portail **145** ; RLS **12/12**. Capture
 > `worklist.png`. RUNBOOK §20.
 
+> ✅ **Cycle de vie de l'incident (case management + MTTA/MTTR)** : adresse la
+> dimension « Service » côté outillage. Là où l'acquittement mesure la prise en
+> charge, cette brique couvre la suite : **assignation** d'un analyste
+> (`POST /incidents/{id}/assign`, audité), **résolution** (`POST /incidents/{id}/resolve`,
+> idempotent, statut→closed, audité) et **temps moyens** MTTA (aware→ack) / MTTR
+> (aware→résolution) via `GET /incidents/metrics`. Module pur `incident-lifecycle.ts`
+> (`resolutionMinutesFor` S1 4h/S2 8h/S3 24h/S4 72h, `resolutionStatus`,
+> `summarizeLifecycle` — MTTA/MTTR **null** si aucun échantillon, pas de 0 trompeur).
+> `resolution_due` posé à la création comme `ack_due`. Schéma incident +=
+> `assigned_to`/`resolved_at`/`resolved_by`/`resolution_due`. Agrégat parc
+> `parc_incident_lifecycle_metrics()` (SECURITY DEFINER, moyennes+comptes) exposé en
+> Prometheus (`vigie_incidents_mtta_minutes`, `_mttr_minutes`, `_resolution_overdue`,
+> `_unassigned_open`) + alerte `VigieIncidentResolutionEnDepassement`. Portail :
+> ligne MTTA/MTTR sur la page incidents (dégradation honnête). Tests :
+> `incident-lifecycle.spec` **+12** + e2e (assign audité, 400 vide, resolve + MTTR +
+> isolation 404) ; RLS **contrôle 13** (agrégat lifecycle inter-tenant sans fuite) →
+> API **306** ; portail **145** ; RLS **13/13**. Capture `incident-lifecycle.png`.
+> RUNBOOK §21.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -152,3 +152,17 @@ spec:
               {{ $value }} incident(s) ouvert(s) ont dépassé leur délai de prise en
               charge. Les acquitter au plus vite ; le détail par tenant et par
               gravité est lisible via /v1/incidents/sla (authentifié par tenant).
+        - alert: VigieIncidentResolutionEnDepassement
+          # Des incidents non resolus ont depasse leur delai de RESOLUTION
+          # (cycle de vie case management). Compte agrege inter-tenant via /metrics.
+          expr: vigie_incidents_resolution_overdue > 0
+          for: 15m
+          labels:
+            severity: warning
+            app: vigie
+          annotations:
+            summary: "Des incidents ne sont pas résolus dans les délais"
+            description: >
+              {{ $value }} incident(s) ont dépassé leur délai de résolution. Les
+              temps moyens (MTTA/MTTR) sont exposés par /metrics ; le détail par
+              tenant est lisible via /v1/incidents/metrics (authentifié par tenant).

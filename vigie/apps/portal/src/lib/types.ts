@@ -23,6 +23,16 @@ export interface IncidentSlaSummary {
   by_severity: Record<string, { open: number; overdue: number }>;
 }
 
+export interface IncidentLifecycleSummary {
+  at: string;
+  mtta_minutes: number | null;
+  mttr_minutes: number | null;
+  resolved: number;
+  resolution_overdue: number;
+  unassigned_open: number;
+  assigned_open: number;
+}
+
 export interface AuditEntry {
   at: string;
   actor: string;

@@ -3,12 +3,22 @@ import { DbService } from '../db/db.service';
 import { RegTimerClient } from '../regtimer/regtimer.client';
 import type { IncidentFacts, RegAssessment, RegRegime, RegStepStatus } from '../regtimer/regtimer.types';
 import { summarizeIncidentSla, type IncidentSlaSummary } from './incident-sla';
+import { summarizeLifecycle, type LifecycleSummary } from './incident-lifecycle';
 
 interface IncidentSlaDbRow {
   ack_due: Date | null;
   acknowledged_at: Date | null;
   status: string;
   severity: string | null;
+}
+
+interface LifecycleDbRow {
+  aware_at: Date | null;
+  acknowledged_at: Date | null;
+  resolution_due: Date | null;
+  resolved_at: Date | null;
+  status: string;
+  assigned_to: string | null;
 }
 
 export interface IncidentRow {
@@ -121,6 +131,76 @@ export class IncidentsService {
         [tenant, actor, JSON.stringify({ id, ref: r.rows[0].ref })],
       );
       return true;
+    });
+  }
+
+  /**
+   * ASSIGNATION d'un incident à un analyste (case management). Écrase l'assigné
+   * précédent (réassignation volontaire). Audité dans la même transaction.
+   * RLS -> hors tenant = introuvable. Renvoie false si l'incident est absent.
+   */
+  assign(tenant: string, id: string, assignee: string, actor: string): Promise<boolean> {
+    return this.db.withTenant(tenant, async (c) => {
+      const r = await c.query<{ ref: string }>(
+        `UPDATE incident SET assigned_to = $2 WHERE id = $1 RETURNING ref`,
+        [id, assignee],
+      );
+      if (r.rowCount === 0) return false;
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail)
+         VALUES ($1, $2, 'incident_assign', 'incident', $3::jsonb)`,
+        [tenant, actor, JSON.stringify({ id, ref: r.rows[0].ref, assignee })],
+      );
+      return true;
+    });
+  }
+
+  /**
+   * RÉSOLUTION d'un incident (clôture opérationnelle). Idempotent : le premier
+   * horodatage de résolution fait foi (COALESCE), passe le statut à 'closed'.
+   * Audité dans la même transaction. RLS -> hors tenant = introuvable.
+   */
+  resolve(tenant: string, id: string, actor: string): Promise<boolean> {
+    return this.db.withTenant(tenant, async (c) => {
+      const r = await c.query<{ ref: string }>(
+        `UPDATE incident
+            SET resolved_at = COALESCE(resolved_at, now()),
+                resolved_by = COALESCE(resolved_by, $2),
+                status = 'closed'
+          WHERE id = $1
+        RETURNING ref`,
+        [id, actor],
+      );
+      if (r.rowCount === 0) return false;
+      await c.query(
+        `INSERT INTO audit_log (tenant_id, actor, action, target, detail)
+         VALUES ($1, $2, 'incident_resolve', 'incident', $3::jsonb)`,
+        [tenant, actor, JSON.stringify({ id, ref: r.rows[0].ref })],
+      );
+      return true;
+    });
+  }
+
+  /** Métriques de cycle de vie (MTTA/MTTR) des incidents du tenant (RLS). */
+  lifecycleMetrics(tenant: string): Promise<LifecycleSummary> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c) => {
+      const rows = (
+        await c.query<LifecycleDbRow>(
+          'SELECT aware_at, acknowledged_at, resolution_due, resolved_at, status, assigned_to FROM incident',
+        )
+      ).rows;
+      return summarizeLifecycle(
+        rows.map((r) => ({
+          aware_at: r.aware_at === null ? null : r.aware_at.toISOString(),
+          acknowledged_at: r.acknowledged_at === null ? null : r.acknowledged_at.toISOString(),
+          resolution_due: r.resolution_due === null ? null : r.resolution_due.toISOString(),
+          resolved_at: r.resolved_at === null ? null : r.resolved_at.toISOString(),
+          status: r.status,
+          assigned_to: r.assigned_to,
+        })),
+        nowMs,
+      );
     });
   }
 

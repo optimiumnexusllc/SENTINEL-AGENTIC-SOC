@@ -102,6 +102,14 @@ export interface IncidentSlaParcMetrics {
   dueSoon: number; // échéance d'acquittement proche
 }
 
+export interface IncidentLifecycleParcMetrics {
+  mttaMinutes: number | null; // temps moyen d'acquittement (null si aucun échantillon)
+  mttrMinutes: number | null; // temps moyen de résolution (null si aucun échantillon)
+  resolved: number; // incidents résolus (tout le parc)
+  resolutionOverdue: number; // résolutions en dépassement — signal d'alerte
+  unassignedOpen: number; // incidents ouverts sans analyste assigné
+}
+
 /**
  * Accès PostgreSQL scopé au tenant. La connexion utilise un rôle NON
  * superutilisateur (sinon la RLS serait contournée). Chaque unité de travail
@@ -202,6 +210,32 @@ export class DbService implements OnModuleDestroy {
     );
     const row = r.rows[0];
     return { open: Number(row.open), overdue: Number(row.overdue), dueSoon: Number(row.due_soon) };
+  }
+
+  /**
+   * Métriques de CYCLE DE VIE des incidents AGRÉGÉES de tout le parc (MTTA/MTTR,
+   * résolutions, dépassements, non-assignés) via la fonction SECURITY DEFINER
+   * parc_incident_lifecycle_metrics : moyennes et comptes uniquement. MTTA/MTTR
+   * null si l'échantillon est vide (aucune moyenne à publier).
+   */
+  async parcIncidentLifecycleMetrics(): Promise<IncidentLifecycleParcMetrics> {
+    const r = await this.writePool.query<{
+      mtta_minutes: string | null;
+      mttr_minutes: string | null;
+      resolved: string;
+      resolution_overdue: string;
+      unassigned_open: string;
+    }>(
+      'SELECT mtta_minutes, mttr_minutes, resolved, resolution_overdue, unassigned_open FROM parc_incident_lifecycle_metrics()',
+    );
+    const row = r.rows[0];
+    return {
+      mttaMinutes: row.mtta_minutes === null ? null : Number(row.mtta_minutes),
+      mttrMinutes: row.mttr_minutes === null ? null : Number(row.mttr_minutes),
+      resolved: Number(row.resolved),
+      resolutionOverdue: Number(row.resolution_overdue),
+      unassignedOpen: Number(row.unassigned_open),
+    };
   }
 
   /**

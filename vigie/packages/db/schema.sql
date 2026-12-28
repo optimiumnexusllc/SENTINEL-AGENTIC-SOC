@@ -119,6 +119,10 @@ CREATE TABLE incident (
   ack_due       timestamptz,                  -- SLA prise en charge (§10) = aware_at + délai/gravité
   acknowledged_at timestamptz,                -- prise en charge effective (acquittement)
   acknowledged_by text,                        -- identité (sub) de l'analyste
+  assigned_to   text,                          -- analyste responsable (sub), case management
+  resolution_due timestamptz,                  -- SLA de résolution = aware_at + délai/gravité
+  resolved_at   timestamptz,                   -- résolution effective (clôture opérationnelle)
+  resolved_by   text,                          -- identité (sub) de l'analyste ayant résolu
   personal_data boolean NOT NULL DEFAULT false,
   high_risk     boolean NOT NULL DEFAULT false, -- RGPD art. 34 (risque élevé, déclaré analyste)
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -380,6 +384,30 @@ $$;
 -- Exposée au seul rôle applicatif (ne divulgue que des comptes agrégés).
 REVOKE EXECUTE ON FUNCTION parc_incident_sla_metrics(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION parc_incident_sla_metrics(integer) TO vigie_app;
+
+-- Métriques de CYCLE DE VIE des incidents, agrégées sur tout le parc : temps
+-- moyen d'acquittement (MTTA) et de résolution (MTTR) en minutes, résolutions en
+-- dépassement, et incidents non assignés. SECURITY DEFINER : moyennes et comptes
+-- uniquement (aucune ligne tenant). MTTA/MTTR calculés sur les incidents dotés
+-- des horodatages correspondants ; NULL si l'échantillon est vide (pas de 0 qui
+-- mentirait sur l'absence de mesure).
+CREATE OR REPLACE FUNCTION parc_incident_lifecycle_metrics()
+  RETURNS TABLE (mtta_minutes numeric, mttr_minutes numeric, resolved bigint,
+                 resolution_overdue bigint, unassigned_open bigint)
+  LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  SELECT
+    (SELECT round(avg(extract(epoch FROM acknowledged_at - aware_at) / 60)::numeric, 1)
+       FROM incident WHERE acknowledged_at IS NOT NULL AND aware_at IS NOT NULL),
+    (SELECT round(avg(extract(epoch FROM resolved_at - aware_at) / 60)::numeric, 1)
+       FROM incident WHERE resolved_at IS NOT NULL AND aware_at IS NOT NULL),
+    (SELECT count(*) FROM incident WHERE resolved_at IS NOT NULL),
+    (SELECT count(*) FROM incident
+       WHERE resolved_at IS NULL AND resolution_due IS NOT NULL AND resolution_due < now()),
+    (SELECT count(*) FROM incident
+       WHERE status <> 'closed' AND resolved_at IS NULL AND assigned_to IS NULL);
+$$;
+REVOKE EXECUTE ON FUNCTION parc_incident_lifecycle_metrics() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION parc_incident_lifecycle_metrics() TO vigie_app;
 
 -- audit_log : interdit UPDATE/DELETE (append-only) même au rôle applicatif.
 REVOKE UPDATE, DELETE ON audit_log FROM vigie_app;

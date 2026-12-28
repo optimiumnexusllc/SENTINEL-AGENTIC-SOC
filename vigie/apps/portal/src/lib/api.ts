@@ -17,6 +17,7 @@ import type {
   PostureReport,
   Incident,
   IncidentSlaSummary,
+  IncidentLifecycleSummary,
   NotificationDossier,
   PlaybookAction,
   PlaybookRun,
@@ -166,6 +167,12 @@ export async function getIncidentSlaSummary(token: string): Promise<IncidentSlaS
   const res = await fetch(`${apiBase()}/v1/incidents/sla`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API SLA incidents a répondu ${res.status}`);
   return (await res.json()) as IncidentSlaSummary;
+}
+
+export async function getIncidentMetrics(token: string): Promise<IncidentLifecycleSummary> {
+  const res = await fetch(`${apiBase()}/v1/incidents/metrics`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API métriques incidents a répondu ${res.status}`);
+  return (await res.json()) as IncidentLifecycleSummary;
 }
 
 export type AckResult = { ok: true } | { ok: false; reason: MutationReason };

@@ -1,7 +1,7 @@
 // Rendu des métriques au format d'exposition Prometheus (texte), en fonction
 // PURE. N'expose que des COMPTES agrégés du parc — aucune donnée tenant. Une
 // alerte se déclenche typiquement si vigie_parc_reports_unarchived > 0.
-import type { ParcMetrics, CtiMetrics, SlaParcMetrics, IncidentSlaParcMetrics } from '../db/db.service';
+import type { ParcMetrics, CtiMetrics, SlaParcMetrics, IncidentSlaParcMetrics, IncidentLifecycleParcMetrics } from '../db/db.service';
 
 const MS_PER_SECOND = 1000;
 
@@ -76,12 +76,31 @@ function incidentSlaMetricsOf(isla: IncidentSlaParcMetrics): Metric[] {
   ];
 }
 
+function incidentLifecycleMetricsOf(life: IncidentLifecycleParcMetrics): Metric[] {
+  // MTTA/MTTR omis quand null (aucun échantillon) : ne pas publier un 0 trompeur.
+  const base: Metric[] = [
+    { name: 'vigie_incidents_resolved_total', help: 'Incidents résolus (tout le parc)', value: life.resolved },
+    {
+      name: 'vigie_incidents_resolution_overdue',
+      help: 'Incidents dont le délai de résolution est dépassé (signal d\'alerte)',
+      value: life.resolutionOverdue,
+    },
+    { name: 'vigie_incidents_unassigned_open', help: 'Incidents ouverts sans analyste assigné', value: life.unassignedOpen },
+  ];
+  const mtta: Metric[] =
+    life.mttaMinutes === null ? [] : [{ name: 'vigie_incidents_mtta_minutes', help: 'Temps moyen d\'acquittement (minutes)', value: life.mttaMinutes }];
+  const mttr: Metric[] =
+    life.mttrMinutes === null ? [] : [{ name: 'vigie_incidents_mttr_minutes', help: 'Temps moyen de résolution (minutes)', value: life.mttrMinutes }];
+  return [...base, ...mtta, ...mttr];
+}
+
 export function renderParcMetrics(
   m: ParcMetrics,
   lastAnchorAt: Date | null = null,
   cti: CtiMetrics | null = null,
   sla: SlaParcMetrics | null = null,
   incidentSla: IncidentSlaParcMetrics | null = null,
+  lifecycle: IncidentLifecycleParcMetrics | null = null,
 ): string {
   const blocks = metricsOf(m).map(renderMetric);
   const lastBlock = timestampBlock(
@@ -98,5 +117,6 @@ export function renderParcMetrics(
   const ctiBlocks = cti === null ? [] : ctiMetricsOf(cti).map(renderMetric);
   const slaBlocks = sla === null ? [] : slaMetricsOf(sla).map(renderMetric);
   const incidentBlocks = incidentSla === null ? [] : incidentSlaMetricsOf(incidentSla).map(renderMetric);
-  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks, ...incidentBlocks].join('\n')}\n`;
+  const lifecycleBlocks = lifecycle === null ? [] : incidentLifecycleMetricsOf(lifecycle).map(renderMetric);
+  return `${[...blocks, lastBlock, anchorBlock, ...ctiBlocks, ...slaBlocks, ...incidentBlocks, ...lifecycleBlocks].join('\n')}\n`;
 }

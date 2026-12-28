@@ -217,4 +217,58 @@ describe('Boucle de notification réglementaire (ingestion -> reg_timer -> dossi
       .set('Authorization', `Bearer ${await token(TENANT_B, ['responder'])}`);
     expect(res.status).toBe(HttpStatus.NOT_FOUND);
   });
+
+  it('assignation : associe un analyste et l’audite', async () => {
+    const id = await ingestAndGetId('inc-agent-a', TENANT_A);
+    const res = await request(app.getHttpServer())
+      .post(`/v1/incidents/${id}/assign`)
+      .send({ assignee: 'analyste-7' })
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.assigned_to).toBe('analyste-7');
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    const a = await admin.query(
+      `SELECT detail FROM audit_log WHERE action='incident_assign' AND tenant_id=$1 AND detail->>'id'=$2`,
+      [TENANT_A, id],
+    );
+    await admin.end();
+    expect(a.rowCount).toBe(1);
+  });
+
+  it('assignation : refuse un assigné vide (400)', async () => {
+    const id = await ingestAndGetId('inc-agent-a', TENANT_A);
+    const res = await request(app.getHttpServer())
+      .post(`/v1/incidents/${id}/assign`)
+      .send({ assignee: '   ' })
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(res.status).toBe(HttpStatus.BAD_REQUEST);
+  });
+
+  it('résolution : clôt l’incident, nourrit MTTR, et isole par tenant', async () => {
+    const id = await ingestAndGetId('inc-agent-a', TENANT_A);
+    // Un autre tenant ne peut pas résoudre l’incident de A (404).
+    const foreign = await request(app.getHttpServer())
+      .post(`/v1/incidents/${id}/resolve`)
+      .set('Authorization', `Bearer ${await token(TENANT_B, ['responder'])}`);
+    expect(foreign.status).toBe(HttpStatus.NOT_FOUND);
+
+    const res = await request(app.getHttpServer())
+      .post(`/v1/incidents/${id}/resolve`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['responder'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.resolved).toBe(true);
+
+    const metrics = await request(app.getHttpServer())
+      .get('/v1/incidents/metrics')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(metrics.status).toBe(HttpStatus.OK);
+    expect(metrics.body.resolved).toBeGreaterThanOrEqual(1);
+    expect(metrics.body.mttr_minutes).not.toBeNull();
+  });
 });

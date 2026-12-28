@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { auth } from '@/auth';
-import { listIncidents, getIncidentSlaSummary } from '@/lib/api';
-import type { IncidentSlaSummary } from '@/lib/types';
+import { listIncidents, getIncidentSlaSummary, getIncidentMetrics } from '@/lib/api';
+import type { IncidentSlaSummary, IncidentLifecycleSummary } from '@/lib/types';
 import { IncidentsTable } from '@/components/IncidentsTable';
 
 export const dynamic = 'force-dynamic';
@@ -45,8 +45,16 @@ export default async function IncidentsPage({
       return null;
     }
   };
-  const [items, sla] = await Promise.all([listIncidents(token), safeSla()]);
+  const safeMetrics = async (): Promise<IncidentLifecycleSummary | null> => {
+    try {
+      return await getIncidentMetrics(token);
+    } catch {
+      return null;
+    }
+  };
+  const [items, sla, metrics] = await Promise.all([listIncidents(token), safeSla(), safeMetrics()]);
   const slaWarning = sla !== null && sla.overdue > 0;
+  const fmt = (m: number | null): string => (m === null ? '—' : `${m} min`);
 
   return (
     <section>
@@ -59,6 +67,13 @@ export default async function IncidentsPage({
       {sla !== null && (
         <p role="status" className={slaWarning ? 'banner banner-warn' : 'banner banner-ok'}>
           SLA de prise en charge : {sla.open} en attente · {sla.overdue} en dépassement · {sla.acknowledged} acquitté(s)
+        </p>
+      )}
+      {metrics !== null && (
+        <p role="status" className={metrics.resolution_overdue > 0 ? 'banner banner-warn' : 'banner banner-ok'}>
+          Cycle de vie : MTTA {fmt(metrics.mtta_minutes)} · MTTR {fmt(metrics.mttr_minutes)} ·{' '}
+          {metrics.resolved} résolu(s) · {metrics.resolution_overdue} résolution(s) en dépassement ·{' '}
+          {metrics.unassigned_open} non assigné(s)
         </p>
       )}
       <IncidentsTable items={items} canAck={canAck} />

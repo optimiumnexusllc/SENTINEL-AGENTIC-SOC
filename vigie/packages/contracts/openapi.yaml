@@ -582,6 +582,79 @@ paths:
                   acknowledged: { type: boolean }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /incidents/metrics:
+    get:
+      summary: Métriques de cycle de vie des incidents (MTTA/MTTR, tenant)
+      description: >
+        Temps moyens d'acquittement (MTTA) et de résolution (MTTR) en minutes,
+        nombre de résolutions, résolutions en dépassement, incidents ouverts
+        assignés/non assignés. Tenant-scopé (RLS). MTTA/MTTR null si aucun
+        échantillon (pas de 0 trompeur).
+      responses:
+        '200':
+          description: Métriques de cycle de vie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at:                 { type: string, format: date-time }
+                  mtta_minutes:       { type: number, nullable: true }
+                  mttr_minutes:       { type: number, nullable: true }
+                  resolved:           { type: integer }
+                  resolution_overdue: { type: integer }
+                  unassigned_open:    { type: integer }
+                  assigned_open:      { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+  /incidents/{id}/assign:
+    post:
+      summary: Assigner un incident à un analyste (rôle responder)
+      description: >
+        Associe un analyste responsable (case management). Réassignable. Audité.
+        Incident hors tenant invisible (404). Assigné vide -> 400.
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignee]
+              properties:
+                assignee: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Assigné
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:          { type: string, format: uuid }
+                  assigned_to: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /incidents/{id}/resolve:
+    post:
+      summary: Résoudre (clôturer) un incident (rôle responder)
+      description: >
+        Clôture opérationnelle : horodatage + analyste tracés, statut passé à
+        'closed', audité. Idempotent : la première résolution fait foi. Nourrit le
+        MTTR. Incident hors tenant invisible (404).
+      parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200':
+          description: Résolu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:       { type: string, format: uuid }
+                  resolved: { type: boolean }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /incidents/{id}/notification:
     get:
       summary: Dossier de notification réglementaire (CRA/NIS2/DORA/RGPD)

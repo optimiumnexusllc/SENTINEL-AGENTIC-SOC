@@ -247,6 +247,33 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- Contrôle 13 : parc_incident_lifecycle_metrics agrège tout le parc (MTTA/MTTR,
+-- résolutions, dépassements, non-assignés) sans divulguer de ligne tenant.
+INSERT INTO incident(tenant_id, ref, severity, status, aware_at, acknowledged_at, resolution_due, resolved_at)
+  VALUES ('11111111-1111-1111-1111-111111111111', 'INC-LC-A', 'S1', 'closed',
+          now() - interval '3 hours', now() - interval '2 hours',
+          now() - interval '1 hour', now() - interval '30 minutes');
+INSERT INTO incident(tenant_id, ref, severity, status, aware_at, resolution_due)
+  VALUES ('22222222-2222-2222-2222-222222222222', 'INC-LC-B', 'S2', 'open',
+          now() - interval '5 hours', now() - interval '1 hour'); -- résolution dépassée
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE m record;
+BEGIN
+  SELECT * INTO m FROM parc_incident_lifecycle_metrics();
+  IF m.resolved < 1 THEN
+    RAISE EXCEPTION 'FAIL lifecycle parc: resolved=% attendu >=1 (résolution A inter-tenant non vue)', m.resolved;
+  END IF;
+  IF m.mttr_minutes IS NULL THEN
+    RAISE EXCEPTION 'FAIL lifecycle parc: MTTR null alors qu''une résolution existe';
+  END IF;
+  IF m.resolution_overdue < 1 THEN
+    RAISE EXCEPTION 'FAIL lifecycle parc: resolution_overdue=% attendu >=1 (B en dépassement)', m.resolution_overdue;
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (12 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (13 contrôles passés)'
 \echo '================================'
