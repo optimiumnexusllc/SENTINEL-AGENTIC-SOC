@@ -32,16 +32,17 @@ sources = [
     ("Google Workspace", "SaaS / identite", GREEN, "T1110 · T1136 · T1562"),
     ("Microsoft 365", "SaaS / email", BLUE, "T1114 · T1530 · T1098"),
     ("CrowdStrike Falcon", "EDR endpoint", AMBER, "technique ATT&amp;CK native"),
+    ("Cloudflare", "bordure (WAF / ZTNA)", RED, "T1190 · T1498 · T1595 · T1133"),
     ("Wazuh", "SIEM (canonique)", GREEN, "T1110 · T1486 …"),
 ]
 srcs = ""
-sx, sy, sh = 40, 94, 46
+sx, sy, sh = 40, 92, 40
 for i, (name, kind, col, tech) in enumerate(sources):
-    y = sy + i * (sh + 5)
+    y = sy + i * (sh + 4)
     srcs += box(sx, y, 250, sh, col)
-    srcs += t(sx + 16, y + 20, INK, name, 12, False, "700")
-    srcs += t(sx + 16, y + 34, SUB, kind, 9)
-    srcs += t(sx + 16, y + 44, SUB, tech, 8, True)
+    srcs += t(sx + 16, y + 16, INK, name, 11.5, False, "700")
+    srcs += t(sx + 16, y + 28, SUB, kind, 9)
+    srcs += t(sx + 16, y + 37, SUB, tech, 8, True)
     srcs += arrow(sx + 250, y + sh / 2, 410, 300, CYAN)
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
@@ -79,7 +80,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {t(60, 498, INK, "Pourquoi c'est structurant", 13, False, "700")}
 {t(60, 522, SUB, "• Une alerte EDR, un evenement CloudTrail et une connexion Entra ID produisent la MEME enveloppe -> meme bus, meme detection, meme playbook.", 11)}
 {t(60, 542, SUB, "• Cloisonnement tenant preserve (events.&lt;tenant&gt;). Isolation prouvee par test. Evenement illisible route en DLQ, jamais perdu, jamais bloquant.", 11)}
-{t(60, 562, SUB, "• 7 sources, enveloppe commune, 45 tests Scale (dont integration bus multi-source). Deterministe, stdlib, extensible par un simple adaptateur.", 11)}
+{t(60, 562, SUB, "• 8 sources, enveloppe commune, 50 tests Scale (dont integration bus multi-source). Deterministe, stdlib, extensible par un simple adaptateur.", 11)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "connectors.png")

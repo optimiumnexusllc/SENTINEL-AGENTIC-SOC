@@ -56,6 +56,17 @@ M365 = {
     "ResultStatus": "Succeeded", "OrganizationId": "corp",
 }
 
+CF_WAF = {
+    "Datetime": "2026-12-28T07:00:00Z", "Action": "block", "Source": "waf",
+    "RuleId": "100015", "ClientIP": "203.0.113.77", "ClientRequestHost": "api.corp.com",
+    "ClientRequestPath": "/login", "ClientRequestUserAgent": "sqlmap/1.7",
+    "RayName": "8ab", "AccountID": "corp",
+}
+CF_ACCESS = {
+    "CreatedAt": "2026-12-28T07:05:00Z", "Email": "bob@corp.com", "AppDomain": "wiki.corp.com",
+    "IPAddress": "198.51.100.3", "Allowed": False, "AccountID": "corp",
+}
+
 ENVELOPE_KEYS = {"class_uid", "class_name", "family", "severity_id", "time",
                  "time_ms", "message", "finding", "device", "observables",
                  "metadata", "tenant", "raw"}
@@ -72,13 +83,15 @@ class TestDetectSource(unittest.TestCase):
         self.assertEqual(conn.detect_source(OKTA), "okta")
         self.assertEqual(conn.detect_source(GWS), "google_workspace")
         self.assertEqual(conn.detect_source(M365), "microsoft365")
+        self.assertEqual(conn.detect_source(CF_WAF), "cloudflare")
+        self.assertEqual(conn.detect_source(CF_ACCESS), "cloudflare")
         self.assertIsNone(conn.detect_source({"nope": 1}))
         self.assertIsNone(conn.detect_source("not-a-dict"))
 
 
 class TestSchemaParity(unittest.TestCase):
     def test_all_sources_same_envelope_schema(self):
-        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS, M365):
+        for ev in (CLOUDTRAIL, ENTRA, CROWDSTRIKE, WAZUH, OKTA, GWS, M365, CF_WAF, CF_ACCESS):
             env = conn.normalize(ev)
             self.assertEqual(set(env), ENVELOPE_KEYS, conn.detect_source(ev))
             self.assertEqual(set(env["finding"]), {"rule_id", "level", "mitre", "tactic"})
@@ -172,6 +185,39 @@ class TestMicrosoft365(unittest.TestCase):
     def test_oauth_consent_is_account_manipulation(self):
         ev = {**M365, "Operation": "Consent to application.", "Workload": "AzureActiveDirectory"}
         self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1098")
+
+
+class TestCloudflare(unittest.TestCase):
+    def test_waf_block_is_exploit_attempt(self):
+        env = conn.normalize(CF_WAF)
+        self.assertEqual(env["family"], "network")
+        self.assertEqual(env["finding"]["mitre"], "T1190")
+        self.assertEqual(env["finding"]["tactic"], "TA0001")
+        self.assertEqual(env["severity_id"], SEV_HIGH)
+        self.assertEqual(env["tenant"], "corp")
+        self.assertEqual(env["metadata"]["product"]["feature"], "Cloudflare WAF")
+        self.assertIn({"type": "ip", "value": "203.0.113.77"}, env["observables"])
+        self.assertIn("(contre)", env["message"])  # l'attaque a ete bloquee
+
+    def test_l7ddos_is_network_dos(self):
+        ev = {**CF_WAF, "Source": "l7ddos", "Action": "drop"}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1498")
+
+    def test_bot_scan_is_recon(self):
+        ev = {**CF_WAF, "Source": "bic", "Action": "managed_challenge"}
+        self.assertEqual(conn.normalize(ev)["finding"]["mitre"], "T1595")
+
+    def test_access_deny_is_external_remote_services(self):
+        env = conn.normalize(CF_ACCESS)
+        self.assertEqual(env["family"], "authentication")
+        self.assertEqual(env["finding"]["mitre"], "T1133")
+        self.assertEqual(env["metadata"]["product"]["feature"], "Cloudflare Zero Trust")
+        self.assertIn("refuse", env["message"])
+
+    def test_access_allow_is_informational(self):
+        env = conn.normalize({**CF_ACCESS, "Allowed": True})
+        self.assertIsNone(env["finding"]["mitre"])
+        self.assertIn("autorise", env["message"])
 
 
 class TestDispatchAndRobustness(unittest.TestCase):

@@ -12,7 +12,9 @@ Sources prises en charge (schemas JSON reels) :
   - wazuh       : delegue a sentinel_ocsf.normalize (canonique) ;
   - cloudtrail  : AWS CloudTrail (plan de controle cloud, identite/API) ;
   - entra_id    : Microsoft Entra ID / Azure AD — journaux de connexion ;
-  - crowdstrike : CrowdStrike Falcon — DetectionSummaryEvent (EDR endpoint).
+  - crowdstrike : CrowdStrike Falcon — DetectionSummaryEvent (EDR endpoint) ;
+  - okta, google_workspace, microsoft365 : identité / collaboration SaaS ;
+  - cloudflare  : bordure — WAF/firewall, rate limit, L7 DDoS, Zero Trust Access.
 
 Principes : fonctions PURES, stdlib uniquement, deterministes (aucun effet). Le
 document source est conserve sous "raw" (enrichir, jamais appauvrir). Une source
@@ -29,7 +31,7 @@ import sentinel_ocsf as ocsf  # noqa: E402
 
 PRODUCT = "SENTINEL-AGENTIC-SOC"
 VENDOR = "Optimium Nexus"
-SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace", "microsoft365")
+SOURCES = ("wazuh", "cloudtrail", "entra_id", "crowdstrike", "okta", "google_workspace", "microsoft365", "cloudflare")
 
 # Libelle de severite -> OCSF severity_id (1 Informational .. 6 Critical).
 _SEV_LABEL = {
@@ -322,6 +324,68 @@ def from_microsoft365(event, default_tenant="default"):
         device={"hostname": event.get("Workload"), "uid": None, "ip": ip}, observables=obs)
 
 
+# --------------------------------------------------------------------------
+# Cloudflare — bordure (edge). Deux familles d'evenements :
+#   * Security Events (WAF / firewall rules / rate limit / L7 DDoS / bot) :
+#     tentatives d'exploitation ou de deni de service en peripherie ;
+#   * Zero Trust Access : acces (autorise/refuse) aux applications internes
+#     via ZTNA (services distants externes).
+# Source WAF -> ATT&CK (techniques restreintes au catalogue de detection).
+_CF_SOURCE = {
+    "waf": ("network", "T1190", "TA0001", "high"),
+    "firewallrules": ("network", "T1190", "TA0001", "high"),
+    "firewallmanaged": ("network", "T1190", "TA0001", "high"),
+    "l7ddos": ("network", "T1498", "TA0040", "high"),
+    "ratelimit": ("network", "T1498", "TA0040", "medium"),
+    "bic": ("network", "T1595", "TA0043", "medium"),
+    "botfight": ("network", "T1595", "TA0043", "medium"),
+    "sanitycheck": ("network", "T1595", "TA0043", "low"),
+}
+# Action Cloudflare qui BLOQUE/defie la requete (l'attaque a ete contree).
+_CF_MITIGATED = {"block", "challenge", "jschallenge", "managed_challenge", "drop"}
+
+
+def from_cloudflare(event, default_tenant="default"):
+    if not isinstance(event, dict):
+        raise ValueError("evenement Cloudflare invalide")
+    # Zero Trust Access : acces applicatif (autorise/refuse) via ZTNA.
+    if "AppDomain" in event and "Email" in event:
+        allowed = bool(event.get("Allowed"))
+        fam, mitre, tactic, sev = (
+            ("authentication", None, None, "info") if allowed
+            else ("authentication", "T1133", "TA0001", "medium"))
+        user = event.get("Email")
+        ip = event.get("IPAddress")
+        app = event.get("AppDomain")
+        obs = _dedupe_observables([("ip", ip), ("user", user), ("domain", app)])
+        return _envelope(
+            fam, severity_id=_sev(sev), time=event.get("CreatedAt"),
+            message=f"Cloudflare Access {app}: {'autorise' if allowed else 'refuse'}",
+            feature="Cloudflare Zero Trust",
+            tenant=_tenant(event, ("AccountID", "account_id"), default_tenant), raw=event,
+            mitre=mitre, tactic=tactic, rule_id="access_" + ("allow" if allowed else "deny"),
+            device={"hostname": app, "uid": None, "ip": ip}, observables=obs)
+    # Security Events (WAF / firewall / rate limit / DDoS / bot).
+    if "Action" not in event or "Source" not in event:
+        raise ValueError("evenement Cloudflare invalide")
+    src = str(event.get("Source")).strip().lower()
+    action = str(event.get("Action")).strip().lower()
+    fam, mitre, tactic, sev = _CF_SOURCE.get(src, ("network", None, None, "low"))
+    host = event.get("ClientRequestHost")
+    path = event.get("ClientRequestPath")
+    ip = event.get("ClientIP")
+    ua = event.get("ClientRequestUserAgent")
+    obs = _dedupe_observables([("ip", ip), ("hostname", host), ("url", path), ("user_agent", ua)])
+    mitigated = action in _CF_MITIGATED
+    return _envelope(
+        fam, severity_id=_sev(sev), time=event.get("Datetime") or event.get("EdgeStartTimestamp"),
+        message=f"Cloudflare {src}: {action}" + (" (contre)" if mitigated else "") + (f" {host or ''}{path or ''}".rstrip()),
+        feature="Cloudflare WAF",
+        tenant=_tenant(event, ("AccountID", "ZoneName", "account_id"), default_tenant), raw=event,
+        mitre=mitre, tactic=tactic, rule_id=event.get("RuleId") or src,
+        device={"hostname": host, "uid": None, "ip": ip}, observables=obs)
+
+
 _ADAPTERS = {
     "cloudtrail": from_cloudtrail,
     "entra_id": from_entra_id,
@@ -329,6 +393,7 @@ _ADAPTERS = {
     "okta": from_okta,
     "google_workspace": from_google_workspace,
     "microsoft365": from_microsoft365,
+    "cloudflare": from_cloudflare,
 }
 
 
@@ -348,6 +413,10 @@ def detect_source(event):
         return "google_workspace"
     if "Operation" in event and "Workload" in event:
         return "microsoft365"
+    if "AppDomain" in event and "Email" in event and "Allowed" in event:
+        return "cloudflare"
+    if "Action" in event and "Source" in event and ("ClientIP" in event or "RayID" in event or "RayName" in event):
+        return "cloudflare"
     body = event.get("event") if isinstance(event.get("event"), dict) else event
     if isinstance(body, dict) and ("DetectName" in body or "TechniqueId" in body):
         return "crowdstrike"

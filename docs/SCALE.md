@@ -13,7 +13,7 @@ Cette approche évite le piège du *big-bang* : vous ne troquez pas votre avanta
 |---|---|---|---|---|---|
 | **0** | **Bus sémantique** (DLQ, replay, topics/tenant) | fichier (journaux segmentés) | Kafka / Redpanda | ⭐ 1 | **GA** |
 | **0** | **Normalisation OCSF-lite** | intégré | — | ⭐ 1 | **GA** |
-| **0** | **Connecteurs multi-source** (CloudTrail, Entra ID, Okta, Google Workspace, Microsoft 365, CrowdStrike) | adaptateurs intégrés | — | ⭐ 1 | **GA** |
+| **0** | **Connecteurs multi-source** (CloudTrail, Entra ID, Okta, Google Workspace, Microsoft 365, CrowdStrike, Cloudflare) | adaptateurs intégrés | — | ⭐ 1 | **GA** |
 | 1 | Threat intelligence (CTI) | enrichissement local | OpenCTI / MISP | 2 | beta |
 | 1 | Mémoire vectorielle (RAG copilot) | index fichier (cosinus) | Qdrant | 2 | beta |
 | 1 | Ontologie graphe | requêtes sur index | Neo4j | 4 | planned |
@@ -46,7 +46,7 @@ Le seul **vrai manque structurel** de la plateforme était la résilience d'inge
 - **Replay** : rejeu par plage de temps, par offset, ou **depuis la DLQ** (on corrige le décodeur, on rejoue).
 - **Rétention** : compaction automatique par âge (timer quotidien).
 - **Normalisation OCSF-lite** : chaque alerte Wazuh devient une enveloppe inspirée d'OCSF (famille, sévérité 1–6, observables IP/user/host/hash/CVE), le document original conservé sous `raw`.
-- **Connecteurs multi-source** (7 sources) : au-delà de Wazuh, des adaptateurs mappent **AWS CloudTrail** (cloud/identité), **Microsoft Entra ID** et **Okta** (identité/IdP), **Google Workspace** et **Microsoft 365** (SaaS/email), et **CrowdStrike Falcon** (EDR) vers la **même enveloppe OCSF-lite** — donc le même bus, la même détection ATT&CK et les mêmes playbooks. Auto-détection de la source par signature ; source inconnue → DLQ.
+- **Connecteurs multi-source** (8 sources) : au-delà de Wazuh, des adaptateurs mappent **AWS CloudTrail** (cloud/identité), **Microsoft Entra ID** et **Okta** (identité/IdP), **Google Workspace** et **Microsoft 365** (SaaS/email), **CrowdStrike Falcon** (EDR) et **Cloudflare** (bordure — WAF/firewall, rate limit, L7 DDoS, Zero Trust Access) vers la **même enveloppe OCSF-lite** — donc le même bus, la même détection ATT&CK et les mêmes playbooks. Auto-détection de la source par signature ; source inconnue → DLQ.
 
 ### Architecture
 

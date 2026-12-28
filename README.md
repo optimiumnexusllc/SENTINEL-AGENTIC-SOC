@@ -94,7 +94,7 @@ Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives
 | **Conformité & GRC** | Contrôles NIST, PCI-DSS, ISO 27001/27002 évalués sur preuves réelles **+** minuteur réglementaire UE (CRA/NIS2/RGPD/DORA) ancré dans le texte officiel cité, avec export du dossier de notification. |
 | **Rapports** | Exécutif + technique, par tenant, planifiés ou à la demande, avec graphiques natifs. |
 | **White-label** | De la console jusqu'au boot de l'OS. |
-| **Scale (opt-in)** | Bus sémantique (DLQ, replay, topics par tenant) + normalisation OCSF-lite + **connecteurs multi-source** (CloudTrail, Entra ID, CrowdStrike) ; architecture en couches activable par capacités. |
+| **Scale (opt-in)** | Bus sémantique (DLQ, replay, topics par tenant) + normalisation OCSF-lite + **connecteurs multi-source** (CloudTrail, Entra ID, Okta, Google Workspace, Microsoft 365, CrowdStrike, Cloudflare) ; architecture en couches activable par capacités. |
 | **Contenu (opt-in)** | Feeds CTI abuse.ch, catalogue Atomic Red Team (BAS), sources Sigma/YARA curées, playbooks IR, générateur **VEX CycloneDX**. |
 
 ---
@@ -202,14 +202,14 @@ Besoin d'aller au-delà de la VM unique ? L'**édition Scale** introduit l'archi
 
 La **Couche 0 est livrée (GA)** : un **bus sémantique** durable (DLQ, replay, topics par tenant) avec normalisation **OCSF-lite**, **stdlib-only** (backend fichier par défaut, bascule Kafka/Redpanda sans changement de code applicatif).
 
-**Ingestion multi-source** — un SOC managé ne corrèle pas que Wazuh. **Six sources** via des **connecteurs** (`sentinel_connectors.py`) : **AWS CloudTrail** (cloud/identité), **Microsoft Entra ID** et **Okta** (identité/IdP), **Google Workspace** (SaaS/identité), **CrowdStrike Falcon** (EDR) et **Wazuh** (SIEM canonique) — toutes mappées vers la **même enveloppe OCSF-lite** : elles convergent vers le **même bus cloisonné par tenant**, puis la **même détection ATT&CK** et les **mêmes playbooks**. Un événement illisible part en DLQ — jamais perdu, jamais bloquant.
+**Ingestion multi-source** — un SOC managé ne corrèle pas que Wazuh. **Huit sources** via des **connecteurs** (`sentinel_connectors.py`) : **AWS CloudTrail** (cloud/identité), **Microsoft Entra ID** et **Okta** (identité/IdP), **Google Workspace** et **Microsoft 365** (SaaS/email), **CrowdStrike Falcon** (EDR), **Cloudflare** (bordure — WAF/firewall, rate limit, L7 DDoS, Zero Trust Access) et **Wazuh** (SIEM canonique) — toutes mappées vers la **même enveloppe OCSF-lite** : elles convergent vers le **même bus cloisonné par tenant**, puis la **même détection ATT&CK** et les **mêmes playbooks**. Un événement illisible part en DLQ — jamais perdu, jamais bloquant.
 
 **Débit mesuré, pas promis** — un banc d'essai (`sentinel-scale bench`) mesure le débit **réel** du pipeline d'ingestion sur le code de production : normalisation multi-source, publication sur le bus (latences p50/p99), consommation (perte vérifiée à 0) et bout-en-bout. Sur un bac à sable **2 cœurs, backend fichier**, il mesure **~140 k ev/s** en normalisation et **~2 500 ev/s** en bout-en-bout (≈ 200 M événements/jour par cellule) — la publication fichier est le goulet, qu'un backend Kafka/Redpanda lève sans changer le code. Les chiffres sont **relatifs à l'environnement de mesure** (toujours reportés avec le matériel), jamais une promesse de production.
 
 ```bash
 sudo ./scale/install-scale.sh        # installateur opt-in, idempotent
 sentinel-scale status                # carte des capacités (Couche 0→5)
-sentinel-scale connectors sources    # 7 sources : wazuh, cloudtrail, entra_id, okta, google_workspace, microsoft365, crowdstrike
+sentinel-scale connectors sources    # 8 sources : wazuh, cloudtrail, entra_id, crowdstrike, okta, google_workspace, microsoft365, cloudflare
 sentinel-scale connectors ingest okta.jsonl --source okta             # IdP -> bus
 sentinel-scale bench --events 50000  # banc d'essai de débit (chiffres mesurés)
 sentinel-scale bus replay events.ingest.dlq --to events.<tenant>     # rejeu
@@ -284,7 +284,7 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 
 ![Correctif reverse_proxy — démarrage robuste du frontal nginx](docs/screenshots/reverse-proxy-fix.png)
 - **Diagnostic `check`** — [`tests/test_check_command.sh`](tests/test_check_command.sh) (9 cas) couvre les blocages (port tenu, mauvaise série Wazuh, état mixte, cumul) **et** la posture de sécurité : `ADMIN_CIDR=any` est signalé comme recommandation de durcissement (SSH + API 55000 ouverts) sans bloquer l'installation, tandis qu'un CIDR restreint est confirmé OK.
-- **Édition Scale** — 45 tests : le bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités), **les connecteurs multi-source** (`test_connectors.py` : parité de schéma des **7 sources**, mappings ATT&CK CloudTrail/Entra/Okta/Google Workspace/Microsoft 365/CrowdStrike, robustesse, intégration bus multi-source) **et le banc d'essai de débit** (`test_bench.py` : les événements synthétiques traversent le vrai pipeline sans erreur, consommation sans perte, bout-en-bout sans rejet, nettoyage du répertoire temporaire).
+- **Édition Scale** — 50 tests : le bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités), **les connecteurs multi-source** (`test_connectors.py` : parité de schéma des **8 sources**, mappings ATT&CK CloudTrail/Entra/Okta/Google Workspace/Microsoft 365/CrowdStrike/Cloudflare, robustesse, intégration bus multi-source) **et le banc d'essai de débit** (`test_bench.py` : les événements synthétiques traversent le vrai pipeline sans erreur, consommation sans perte, bout-en-bout sans rejet, nettoyage du répertoire temporaire).
 - **Pack de contenu** — 68 tests stdlib (CTI, store, Atomic, playbooks, scoring de priorité, fuzz) dont la **bibliothèque de détection ATT&CK** (`test_detections.py` : intégrité du catalogue de 72 techniques, cohérence de la couverture, enrichissement OCSF trié par sévérité, robustesse aux entrées hostiles).
 - **Cohérence de version** — `VERSION`, la version de l'installateur **et le badge du README** sont alignés (garde CI anti-dérive).
 - **Installateur prêt à l'emploi** — `bootstrap.sh` et les installateurs sont versionnés **exécutables** (une garde CI vérifie le bit `+x`), donc `sudo ./bootstrap.sh` fonctionne dès le `git clone`.

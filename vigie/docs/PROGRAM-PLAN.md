@@ -1388,6 +1388,20 @@ contrôle déterministe.
 > vérifié en base → API **347** ; RLS **16/16**. OpenAPI + smoke CI, capture
 > `delivery_retry.png`. RUNBOOK §25.
 
+> ✅ **SENTINEL — 8ᵉ source d'ingestion : Cloudflare (bordure)** : au-delà de l'EDR,
+> du cloud et de l'identité, Vigie corrèle désormais la **bordure**. Adaptateur
+> `from_cloudflare` (`scale/sentinel_connectors.py`, pur/stdlib) couvrant deux
+> familles d'événements : **Security Events** (WAF / firewall rules / rate limit /
+> L7 DDoS / bot) → `T1190` (exploitation d'appli exposée), `T1498` (déni de service
+> réseau), `T1595` (scan actif) ; et **Zero Trust Access** (ZTNA) → `T1133` (services
+> distants externes) sur refus, informational sur autorisation. Techniques
+> **restreintes au catalogue** (72 techniques, **0 lacune** maintenue). Auto-détection
+> par signature (`RayID`/`Action`+`Source`/`AppDomain`+`Email`), même enveloppe
+> OCSF-lite → même bus cloisonné → même détection → mêmes playbooks (smoke : WAF
+> block → `pb-web-exploit`). Tests : `test_connectors.py` **+5** (détection, parité
+> de schéma, WAF/DDoS/bot/ZTNA) → Scale **50 tests**. README + SCALE.md (8 sources),
+> capture `connectors.png` régénérée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
