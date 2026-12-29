@@ -365,6 +365,19 @@ CREATE OR REPLACE FUNCTION purge_ingest_receipts(retention interval)
 $$;
 REVOKE EXECUTE ON FUNCTION purge_ingest_receipts(interval) FROM PUBLIC;
 
+-- Rétention du JOURNAL de livraison webhook : purge les tentatives plus anciennes
+-- que `retention`. Borne la croissance de webhook_delivery. Fonction de maintenance
+-- (exécutée par le rôle BYPASSRLS du CronJob, hors RLS) ; renvoie le nombre de lignes
+-- supprimées. Sans effet de bord métier (le journal est de l'observabilité).
+CREATE OR REPLACE FUNCTION purge_webhook_deliveries(retention interval)
+  RETURNS integer LANGUAGE sql AS $$
+  WITH removed AS (
+    DELETE FROM webhook_delivery WHERE at < now() - retention RETURNING 1
+  )
+  SELECT count(*)::int FROM removed;
+$$;
+REVOKE EXECUTE ON FUNCTION purge_webhook_deliveries(interval) FROM PUBLIC;
+
 -- Métriques d'archivage du parc (observabilité). SECURITY DEFINER : agrège
 -- TOUS les tenants pour exposer des COMPTES uniquement (jamais de données
 -- tenant) — le rôle applicatif, soumis à la RLS, ne verrait sinon rien. Nourrit

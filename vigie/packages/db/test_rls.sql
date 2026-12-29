@@ -344,6 +344,26 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- Rétention du journal de livraison webhook (fonction de maintenance, hors RLS,
+-- comme le CronJob). Une tentative ancienne est purgée, une récente conservée.
+INSERT INTO webhook_delivery(tenant_id, at, ok, http_status, count, duration_ms) VALUES
+  ('11111111-1111-1111-1111-111111111111', now() - interval '100 days', true, 204, 1, 10),
+  ('11111111-1111-1111-1111-111111111111', now() - interval '1 day', false, 500, 1, 20);
+DO $$
+DECLARE purged int;
+BEGIN
+  purged := purge_webhook_deliveries(interval '90 days');
+  IF purged <> 1 THEN
+    RAISE EXCEPTION 'FAIL rétention webhook: % lignes purgées, attendu 1', purged;
+  END IF;
+  IF (SELECT count(*) FROM webhook_delivery WHERE at > now() - interval '7 days') < 1 THEN
+    RAISE EXCEPTION 'FAIL rétention webhook: la tentative récente a été purgée à tort';
+  END IF;
+  IF (SELECT count(*) FROM webhook_delivery WHERE at < now() - interval '90 days') <> 0 THEN
+    RAISE EXCEPTION 'FAIL rétention webhook: la tentative ancienne subsiste';
+  END IF;
+END $$;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (16 contrôles passés)'
+\echo 'RLS ISOLATION TEST: OK (16 contrôles + rétention webhook)'
 \echo '================================'

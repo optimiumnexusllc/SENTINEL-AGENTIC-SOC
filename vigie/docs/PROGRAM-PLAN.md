@@ -1450,6 +1450,18 @@ contrôle déterministe.
 > `test_correlate.py` **+8** → Scale **68 tests**. README + SCALE.md, capture
 > `correlation.png`.
 
+> ✅ **Vigie — rétention du journal de livraison webhook (CronJob)** : la dernière
+> pièce d'hygiène du sous-système de livraison. Fonction de maintenance
+> `purge_webhook_deliveries(interval)` (SQL, hors RLS, mirror de
+> `purge_ingest_receipts`) qui borne la croissance de `webhook_delivery` ; REVOKE
+> PUBLIC. CronJob `webhook-journal-retention-cronjob.yaml` (quotidien 03h41, image
+> pgclient, rôle de maintenance **BYPASSRLS** — jamais le rôle applicatif, pod non-root
+> FS read-only, caps drop ALL), purge > **90 jours**. Enregistré dans `kustomization`.
+> Test : contrôle de rétention ajouté à `run-rls-test.sh` (ancien purgé, récent
+> conservé) → **16 contrôles + rétention**. RUNBOOK §25 (purge manuelle), capture
+> capstone `webhook_lifecycle.png` (configurer → livrer → journaliser → backoff →
+> superviser → rejouer → **retenir**).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

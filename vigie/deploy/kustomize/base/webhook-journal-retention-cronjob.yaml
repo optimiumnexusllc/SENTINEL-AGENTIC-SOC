@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vigie-webhook-journal-retention
+  labels:
+    app.kubernetes.io/name: vigie-webhook-journal-retention
+    app.kubernetes.io/component: maintenance
+    app.kubernetes.io/part-of: vigie
+# Purge quotidienne du journal de livraison webhook (webhook_delivery) au-delà de
+# 90 jours. Borne la croissance d'une table d'observabilité append-only. Se connecte
+# avec un rôle de MAINTENANCE (BYPASSRLS), distinct du rôle applicatif soumis à la
+# RLS, via un Secret provisionné hors dépôt (OpenBao / CloudNativePG). Idempotent et
+# sans effet de bord métier (le journal ne porte aucune décision).
+spec:
+  schedule: "41 3 * * *" # quotidien, décalé des autres jobs de maintenance (17 3, 17 *)
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 300
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: vigie-webhook-journal-retention
+            app.kubernetes.io/component: maintenance
+            app.kubernetes.io/part-of: vigie
+        spec:
+          serviceAccountName: vigie
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: purge
+              image: ghcr.io/optimiumnexusllc/vigie-pgclient:17
+              command: ["psql"]
+              args:
+                - "--set=ON_ERROR_STOP=1"
+                - "-c"
+                - "SELECT purge_webhook_deliveries(interval '90 days') AS purged;"
+              env:
+                - name: PGHOST
+                  value: "vigie-pg-pooler-rw"
+                - name: PGPORT
+                  value: "5432"
+                - name: PGDATABASE
+                  value: "vigie"
+                # Rôle de maintenance (BYPASSRLS), JAMAIS le rôle applicatif.
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: vigie-pg-maintenance
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: vigie-pg-maintenance
+                      key: password
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi

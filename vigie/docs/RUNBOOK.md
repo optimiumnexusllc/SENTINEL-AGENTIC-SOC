@@ -756,6 +756,15 @@ curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/notifications/deliverie
 Le journal n'expose **ni le secret ni le corps livré** — seulement le statut, la
 durée et l'erreur éventuelle, pour l'observabilité et le diagnostic.
 
+La **rétention** du journal est automatique : un CronJob
+(`vigie/deploy/kustomize/base/webhook-journal-retention-cronjob.yaml`, quotidien à
+03h41) purge les tentatives de plus de **90 jours** via un rôle de maintenance
+(BYPASSRLS), bornant la croissance de la table. Purge manuelle :
+
+```sql
+SELECT purge_webhook_deliveries(interval '90 days');
+```
+
 #### Supervision opérateur (Prometheus)
 
 La santé de livraison est exposée **agrégée sur tout le parc** (comptes seulement,

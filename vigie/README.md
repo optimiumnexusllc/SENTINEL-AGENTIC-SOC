@@ -142,6 +142,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Ré-essai manuel de livraison — après réparation d'un endpoint, ré-arme le backoff et re-dispatche en un appel audité, cloisonné par tenant](docs/screenshots/delivery_retry.png)
 
+![Livraison webhook — cycle de vie complet : configurer, livrer, journaliser, backoff, superviser, rejouer, retenir (purge 90j), cloisonné par tenant](docs/screenshots/webhook_lifecycle.png)
+
 ![Posture du tenant sur le tableau de bord — verdict ok/dégradé par tenant, dérivé des SLA remédiation + acquittement](docs/screenshots/tenant-posture.png)
 
 ![Worklist « à traiter » du tenant — éléments réellement en dépassement, triés du plus urgent au moins urgent](docs/screenshots/worklist.png)
