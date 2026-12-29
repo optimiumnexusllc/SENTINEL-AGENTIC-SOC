@@ -139,6 +139,44 @@ def correlate(envelopes, **kwargs):
     return out
 
 
+EVENTS_TOPIC = "events"
+DETECTIONS_TOPIC = "detections"
+
+
+def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_TOPIC,
+                  max_records=5000, commit=True, **kwargs):
+    """Ferme la boucle du bus : consomme chaque topic `source.<tenant>`, corrèle PAR
+    TENANT (détecteur dédié, donc jamais de mélange inter-tenant) et publie les
+    détections dérivées sur `dest.<tenant>`. Commit d'offset pour une reprise exacte.
+    Renvoie {tenant: nb_detections_publiees}.
+
+    Note (honnêteté) : la corrélation évalue le LOT lu depuis l'offset commité ; un
+    motif à cheval sur deux lots est vu au lot suivant tant que la fenêtre le couvre.
+    """
+    prefix = source + "."
+    out = {}
+    for topic in bus.topics():
+        if not topic.startswith(prefix) or topic.endswith(bus.DLQ_SUFFIX):
+            continue
+        tenant = topic[len(prefix):]
+        cons = bus.consumer(group, topic)
+        records = cons.poll(max_records=max_records)
+        if not records:
+            continue
+        det = CredentialAttackDetector(**kwargs)
+        published, last_off = 0, cons.committed()
+        for off, rec in records:
+            for d in det.observe(rec.get("v")):
+                bus.publish(dest, d, tenant=tenant)
+                published += 1
+            last_off = off + 1
+        if commit:
+            cons.commit(last_off)
+        if published:
+            out[tenant] = published
+    return out
+
+
 def _main(argv=None):
     """CLI : lit des enveloppes normalisees (JSONL sur fichier ou '-') et imprime les
     detections derivees (une par ligne)."""

@@ -1462,6 +1462,20 @@ contrôle déterministe.
 > capstone `webhook_lifecycle.png` (configurer → livrer → journaliser → backoff →
 > superviser → rejouer → **retenir**).
 
+> ✅ **SENTINEL — boucle du bus fermée (events → corréler → detections)** : le bus
+> sémantique n'est plus qu'un tampon, il **porte la corrélation**. `correlate_bus`
+> consomme chaque topic `events.<tenant>`, corrèle **par tenant** (détecteur dédié,
+> jamais de mélange inter-tenant) et **publie les détections dérivées sur
+> `detections.<tenant>`** ; offsets commités (reprise exacte, pas de retraitement) ;
+> topics `.dlq` et de sortie ignorés. La détection publiée est une enveloppe OCSF-lite
+> identique → re-consommable, enrichissable (`pb-brute-force`), rejouable. CLI
+> `sentinel-scale connectors detect`. Honnêteté : la corrélation évalue le lot lu
+> depuis l'offset commité (motif à cheval sur deux lots vu au suivant tant que la
+> fenêtre le couvre). Tests : `test_correlate.py` **+4** (publication par tenant,
+> isolation sur le bus, idempotence des offsets, DLQ/sortie ignorées) → Scale **72
+> tests**. Smoke bout-en-bout : `ingest` CloudTrail → `detect` → `detections.corp`
+> porte `T1110.003`. README + SCALE.md, capture `bus_loop.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

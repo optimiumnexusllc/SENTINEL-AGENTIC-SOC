@@ -84,5 +84,50 @@ class TestCredentialAttackCorrelation(unittest.TestCase):
         self.assertEqual(det.observe(no_ip), [])
 
 
+class TestCorrelateBus(unittest.TestCase):
+    """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
+
+    def setUp(self):
+        import tempfile
+        import sentinel_bus
+        self._tmp = tempfile.mkdtemp(prefix="vigie-bus-")
+        self.bus = sentinel_bus.Bus(cfg={"BUS_DIR": self._tmp, "BUS_BACKEND": "file"})
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self._tmp, ignore_errors=True)
+
+    def _publish_spray(self, tenant, ip, n_users):
+        for ev in spray_events(tenant, ip, n_users):
+            self.bus.publish(corr.EVENTS_TOPIC, ev, tenant=tenant)
+
+    def test_publishes_derived_detections_per_tenant(self):
+        self._publish_spray("corp", "203.0.113.5", 6)
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        # La detection est bien sur detections.corp, avec la sous-technique.
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1110.003")
+
+    def test_tenant_isolation_on_the_bus(self):
+        self._publish_spray("tenant_a", "203.0.113.9", 6)
+        self._publish_spray("tenant_b", "203.0.113.9", 2)  # sous le seuil
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"tenant_a": 1})
+        self.assertNotIn("detections.tenant_b", self.bus.topics())
+
+    def test_idempotent_offsets_no_reprocess(self):
+        self._publish_spray("corp", "203.0.113.5", 6)
+        self.assertEqual(corr.correlate_bus(self.bus), {"corp": 1})
+        # Deuxieme passage : offset commite -> rien de neuf a traiter.
+        self.assertEqual(corr.correlate_bus(self.bus), {})
+
+    def test_ignores_dlq_and_non_events_topics(self):
+        self.bus.publish("detections", {"x": 1}, tenant="corp")      # topic de sortie
+        self.bus.dead_letter("events.corp", {"bad": 1}, "parse")      # DLQ
+        self.assertEqual(corr.correlate_bus(self.bus), {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,7 @@ Commandes :
   connectors normalize <f>    normalise un evenement brut -> OCSF-lite
   connectors ingest <f>       normalise un JSONL et publie sur le bus
   connectors correlate <f>    correle des echecs d'auth -> sous-technique de force brute
+  connectors detect           boucle du bus : events.<tenant> -> correle -> detections.<tenant>
 """
 import argparse
 import json
@@ -179,6 +180,13 @@ def cmd_conn_correlate(args):
     print(json.dumps(derived, indent=2, ensure_ascii=False))
 
 
+def cmd_conn_detect(args):
+    """Boucle du bus : consomme events.<tenant>, correle, publie detections.<tenant>."""
+    published = sentinel_correlate.correlate_bus(_bus(), window_seconds=args.window)
+    total = sum(published.values())
+    print(json.dumps({"published": published, "total": total}, indent=2, ensure_ascii=False))
+
+
 def _read_json_docs(path, lines):
     """Lit un document JSON (ou JSONL si `lines`) depuis un fichier ou stdin."""
     text = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
@@ -334,6 +342,9 @@ def build_parser():
     co.add_argument("file", nargs="?", default="-", help="JSONL d'enveloppes normalisees (defaut: stdin)")
     co.add_argument("--window", type=int, default=sentinel_correlate.WINDOW_SECONDS, help="fenetre glissante (s)")
     co.set_defaults(func=cmd_conn_correlate)
+    dt = cs.add_parser("detect", help="boucle du bus : events.<tenant> -> correle -> detections.<tenant>")
+    dt.add_argument("--window", type=int, default=sentinel_correlate.WINDOW_SECONDS, help="fenetre glissante (s)")
+    dt.set_defaults(func=cmd_conn_detect)
     return p
 
 
