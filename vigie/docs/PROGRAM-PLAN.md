@@ -1645,6 +1645,21 @@ contrôle déterministe.
 > tendance/sparkline, tendance omise si `none`) → **portail 176**, `tsc` propre. Capture
 > `posture_tile.png`, README + galerie à jour.
 
+> ✅ **Vigie — nature de l'atteinte persistée : le dossier guide la rédaction** : le dossier
+> ne disait pas de QUELLE nature était la violation. Nouvelle colonne `incident.breach_nature`
+> (`confidentiality`/`availability`/`integrity`, `NULL` si indéterminée, `CHECK` contraint),
+> dérivée à l'ingestion par le helper pur `breachNatureOf(mitre, tactic)` (exfiltration →
+> confidentialité, destruction/rançongiciel → disponibilité, altération → intégrité ;
+> sous-techniques héritées). Le dossier (`NotificationDossier`) expose `breach_nature` **et**
+> une `breach_guidance` adaptée (ex. disponibilité → « évaluer la perte irréversible et la
+> restauration depuis une sauvegarde saine ») — guide l'analyste **sans** se substituer à
+> l'appréciation juridique (disclaimer conservé). Contrat **mis à jour** dans le même
+> changement (OpenAPI : deux champs ajoutés au dossier + schéma). Portail : `NotificationDossierView`
+> affiche la nature (libellé lisible) et la consigne (`role="note"`). Tests : `detection.adapter`
+> **+1** (dérivation de la nature), e2e `incidents` **+1** (dossier rançongiciel → nature
+> `availability` + consigne), portail `NotificationDossierView.test` **+1** → **API 390,
+> portail 177**. Capture `dossier_nature.png`, README + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

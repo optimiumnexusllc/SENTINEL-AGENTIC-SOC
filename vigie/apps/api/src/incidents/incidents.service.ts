@@ -21,6 +21,8 @@ interface LifecycleDbRow {
   assigned_to: string | null;
 }
 
+export type BreachNature = 'confidentiality' | 'availability' | 'integrity' | null;
+
 export interface IncidentRow {
   id: string;
   ref: string;
@@ -30,7 +32,19 @@ export interface IncidentRow {
   created_at: Date;
   personal_data: boolean;
   high_risk: boolean;
+  breach_nature: BreachNature;
 }
+
+// Consigne de rédaction par nature d'atteinte (RGPD art. 4(12)). Guide l'analyste ;
+// ne se substitue pas à l'appréciation juridique (cf. disclaimer du dossier).
+const BREACH_GUIDANCE: Record<'confidentiality' | 'availability' | 'integrity', string> = {
+  confidentiality:
+    'Atteinte à la confidentialité (divulgation/exfiltration de données personnelles) : décrire les catégories de données exposées et les personnes concernées.',
+  availability:
+    'Atteinte à la disponibilité (destruction/chiffrement de données personnelles) : évaluer la perte irréversible et la possibilité de restauration depuis une sauvegarde saine.',
+  integrity:
+    'Atteinte à l’intégrité (altération de données personnelles) : évaluer l’exactitude compromise et les décisions prises sur des données falsifiées.',
+};
 
 interface ProfileRow {
   is_manufacturer: boolean;
@@ -46,6 +60,8 @@ export interface NotificationDossier {
   applicable_count: number;
   regimes: RegRegime[];
   profile_declared: boolean;
+  breach_nature: BreachNature;
+  breach_guidance: string | null;
   disclaimer: string;
 }
 
@@ -77,7 +93,7 @@ const STATE_ORDER: readonly RegStepStatus['state'][] = ['overdue', 'due_soon', '
 const MAX_OPEN_ASSESSED = 50; // borne le nombre d'appels regtimer par requête
 
 const SELECT_INCIDENT =
-  `SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk
+  `SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk, breach_nature
    FROM incident WHERE id = $1`;
 const SELECT_OPEN_INCIDENTS =
   `SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk
@@ -237,6 +253,7 @@ export class IncidentsService {
     const { incident, profile } = prepared;
     // 2) Délégation au service regtimer (source unique citée).
     const assessment = await this.assess(incident, profile);
+    const nature = incident.breach_nature;
     return {
       incident_ref: incident.ref,
       aware_at: assessment.aware_at,
@@ -245,6 +262,8 @@ export class IncidentsService {
       applicable_count: assessment.applicable_count,
       regimes: assessment.regimes,
       profile_declared: profile !== null,
+      breach_nature: nature,
+      breach_guidance: nature === null ? null : BREACH_GUIDANCE[nature],
       disclaimer: assessment.disclaimer,
     };
   }

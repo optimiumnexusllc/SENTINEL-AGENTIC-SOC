@@ -1,7 +1,18 @@
 import type { ReactElement } from 'react';
 import { formatDate } from '@/lib/format';
-import type { NotificationDossier } from '@/lib/types';
+import type { BreachNature, NotificationDossier } from '@/lib/types';
 import { DeadlineBadge } from './DeadlineBadge';
+
+// Libellé lisible de la nature de l'atteinte (le sens passe par le texte).
+const NATURE_LABEL: Record<'confidentiality' | 'availability' | 'integrity', string> = {
+  confidentiality: 'Confidentialité (divulgation / exfiltration)',
+  availability: 'Disponibilité (destruction / chiffrement)',
+  integrity: 'Intégrité (altération)',
+};
+
+function natureLabel(nature: BreachNature): string {
+  return nature === null ? 'Indéterminée' : NATURE_LABEL[nature];
+}
 
 /**
  * Dossier de notification réglementaire : régimes applicables, échéances datées,
@@ -20,7 +31,15 @@ export function NotificationDossierView({ dossier }: { dossier: NotificationDoss
         <dd>{dossier.severity ?? '—'}</dd>
         <dt>Régimes applicables</dt>
         <dd>{dossier.applicable_count}</dd>
+        <dt>Nature de l’atteinte</dt>
+        <dd>{natureLabel(dossier.breach_nature)}</dd>
       </dl>
+
+      {dossier.breach_guidance !== null && (
+        <p role="note" className="banner banner-info">
+          {dossier.breach_guidance}
+        </p>
+      )}
 
       {!dossier.profile_declared && (
         <p role="alert" className="banner banner-warn">

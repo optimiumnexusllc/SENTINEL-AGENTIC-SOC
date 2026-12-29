@@ -25,7 +25,12 @@ export interface NormalizedDetection {
   feature: string | null;
   personalDataBreach: boolean;
   highRiskToRights: boolean;
+  breachNature: BreachNature;
 }
+
+// Nature de l'atteinte au sens RGPD art. 4(12), pour guider la rédaction de la
+// notification. `null` quand la technique ne permet pas de la déterminer.
+export type BreachNature = 'confidentiality' | 'availability' | 'integrity' | null;
 
 // Violation de DONNÉES À CARACTÈRE PERSONNEL au sens RGPD art. 4(12) : « violation de
 // la sécurité entraînant, de manière accidentelle ou illicite, la DESTRUCTION, la PERTE,
@@ -94,6 +99,18 @@ export function impliesHighRiskToRights(mitre: string | null): boolean {
   return matches(mitre, DESTRUCTION_TECHNIQUES);
 }
 
+/**
+ * Nature de l'atteinte RGPD : CONFIDENTIALITÉ (exfiltration/divulgation), DISPONIBILITÉ
+ * (destruction/rançongiciel/effacement) ou INTÉGRITÉ (altération), `null` sinon. Déterministe.
+ * Guide le libellé de la notification sans se substituer à l'appréciation juridique.
+ */
+export function breachNatureOf(mitre: string | null, tactic: string | null): BreachNature {
+  if (tactic === EXFILTRATION_TACTIC || matches(mitre, DISCLOSURE_TECHNIQUES)) return 'confidentiality';
+  if (matches(mitre, DESTRUCTION_TECHNIQUES)) return 'availability';
+  if (matches(mitre, ALTERATION_TECHNIQUES)) return 'integrity';
+  return null;
+}
+
 // OCSF severity_id -> sévérité d'incident Vigie (S1..S4).
 const OCSF_CRITICAL = 5; // 5 Critical, 6 Fatal -> S1
 const OCSF_HIGH = 4; // 4 High -> S2
@@ -138,5 +155,6 @@ export function normalizeDetection(env: DetectionEnvelope): NormalizedDetection 
     feature: env.metadata?.product?.feature ?? null,
     personalDataBreach: impliesPersonalDataBreach(mitre, tactic),
     highRiskToRights: impliesHighRiskToRights(mitre),
+    breachNature: breachNatureOf(mitre, tactic),
   };
 }

@@ -458,6 +458,8 @@ export interface PlaybookRunDetail {
   actions: PlaybookAction[];
 }
 
+export type BreachNature = 'confidentiality' | 'availability' | 'integrity' | null;
+
 export interface NotificationDossier {
   incident_ref: string;
   aware_at: string;
@@ -466,5 +468,7 @@ export interface NotificationDossier {
   applicable_count: number;
   regimes: RegulatoryRegime[];
   profile_declared: boolean;
+  breach_nature: BreachNature;
+  breach_guidance: string | null;
   disclaimer: string;
 }

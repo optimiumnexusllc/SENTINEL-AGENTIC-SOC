@@ -129,6 +129,31 @@ describe('Boucle de notification réglementaire (ingestion -> reg_timer -> dossi
     expect(notif.status.state).toBe('upcoming');
   });
 
+  it('qualifie la nature de l’atteinte dans le dossier (rançongiciel -> disponibilité)', async () => {
+    const SEV_CRITICAL = 5;
+    const ing = await request(app.getHttpServer())
+      .post('/v1/ingest/detection')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['ingest'])}`)
+      .send({
+        tenant: 'inc-a',
+        severity_id: SEV_CRITICAL,
+        message: 'Donnees chiffrees pour impact',
+        finding: { mitre: 'T1486', tactic: 'TA0040', rule_id: 'impact' },
+        observables: [{ type: 'host', value: 'fs01' }],
+      });
+    expect(ing.status).toBe(HttpStatus.CREATED);
+    const list = await request(app.getHttpServer())
+      .get('/v1/incidents')
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    const inc = list.body.find((i: { ref: string }) => i.ref === 'SENTINEL-T1486-na');
+    const res = await request(app.getHttpServer())
+      .get(`/v1/incidents/${inc.id}/notification`)
+      .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.breach_nature).toBe('availability');
+    expect(res.body.breach_guidance).toContain('disponibilité');
+  });
+
   it('isole le dossier : B ne peut pas lire la notification d’un incident de A (404)', async () => {
     const id = await ingestAndGetId('inc-agent-a', TENANT_A);
     const res = await request(app.getHttpServer())

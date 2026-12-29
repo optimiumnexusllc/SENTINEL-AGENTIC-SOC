@@ -4,6 +4,7 @@ import {
   detectionIdempotencyKey,
   impliesPersonalDataBreach,
   impliesHighRiskToRights,
+  breachNatureOf,
   type DetectionEnvelope,
 } from './detection.adapter';
 
@@ -91,7 +92,7 @@ describe('detection.adapter', () => {
     expect(impliesHighRiskToRights(null)).toBe(false);
   });
 
-  it('un rançongiciel est normalisé en violation à risque élevé', () => {
+  it('un rançongiciel est normalisé en violation à risque élevé (disponibilité)', () => {
     const ransomware: DetectionEnvelope = {
       tenant: 'corp',
       severity_id: SEV_CRITICAL,
@@ -102,6 +103,17 @@ describe('detection.adapter', () => {
     const n = normalizeDetection(ransomware);
     expect(n.personalDataBreach).toBe(true);
     expect(n.highRiskToRights).toBe(true);
+    expect(n.breachNature).toBe('availability');
+  });
+
+  it('dérive la nature de l’atteinte (confidentialité / disponibilité / intégrité)', () => {
+    expect(breachNatureOf('T1041', 'TA0010')).toBe('confidentiality'); // exfiltration
+    expect(breachNatureOf('T1567', null)).toBe('confidentiality');
+    expect(breachNatureOf('T1485', null)).toBe('availability'); // destruction
+    expect(breachNatureOf('T1486.001', null)).toBe('availability'); // sous-technique
+    expect(breachNatureOf('T1565', null)).toBe('integrity'); // altération
+    expect(breachNatureOf('T1110.003', 'TA0006')).toBeNull(); // hors atteinte données
+    expect(breachNatureOf(null, null)).toBeNull();
   });
 
   it('reste robuste sur une enveloppe minimale', () => {

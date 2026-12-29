@@ -117,6 +117,8 @@ components:
         applicable_count: { type: integer }
         regimes:      { type: array, items: { $ref: '#/components/schemas/RegulatoryRegime' } }
         profile_declared: { type: boolean, description: false => profil réglementaire du tenant non déclaré (sous-déclaration possible) }
+        breach_nature: { type: string, nullable: true, enum: [confidentiality, availability, integrity], description: nature de l'atteinte RGPD art. 4(12) derivee de la technique ATT&CK (null si indeterminee) }
+        breach_guidance: { type: string, nullable: true, description: consigne de redaction de la notification selon la nature de l'atteinte }
         disclaimer:   { type: string }
     Agent:
       type: object

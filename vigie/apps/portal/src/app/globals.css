@@ -99,6 +99,9 @@ body {
 .banner-warn {
   border-color: var(--tone-warning);
 }
+.banner-info {
+  border-color: #22d3ee;
+}
 
 .meta {
   display: grid;

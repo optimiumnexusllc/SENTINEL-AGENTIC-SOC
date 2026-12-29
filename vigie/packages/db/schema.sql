@@ -134,6 +134,10 @@ CREATE TABLE incident (
   resolved_by   text,                          -- identité (sub) de l'analyste ayant résolu
   personal_data boolean NOT NULL DEFAULT false,
   high_risk     boolean NOT NULL DEFAULT false, -- RGPD art. 34 (risque élevé, déclaré analyste)
+  -- Nature de l'atteinte RGPD art. 4(12), dérivée de la technique ATT&CK (NULL = non
+  -- déterminée). Guide la rédaction de la notification (divulgation / indisponibilité /
+  -- altération).
+  breach_nature text CHECK (breach_nature IN ('confidentiality','availability','integrity')),
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, ref)
 );

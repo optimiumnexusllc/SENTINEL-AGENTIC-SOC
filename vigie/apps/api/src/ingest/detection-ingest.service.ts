@@ -75,8 +75,8 @@ export class DetectionIngestService {
     const personalData = finding.personalDataBreach;
     const highRisk = finding.highRiskToRights;
     const r = await c.query<{ id: string }>(
-      `INSERT INTO incident (tenant_id, ref, severity, aware_at, ack_due, resolution_due, personal_data, high_risk)
-       VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4), now() + make_interval(mins => $5), $6, $7)
+      `INSERT INTO incident (tenant_id, ref, severity, aware_at, ack_due, resolution_due, personal_data, high_risk, breach_nature)
+       VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4), now() + make_interval(mins => $5), $6, $7, $8)
        RETURNING id`,
       [
         tenantId,
@@ -86,6 +86,7 @@ export class DetectionIngestService {
         resolutionMinutesFor(finding.severity),
         personalData,
         highRisk,
+        finding.breachNature,
       ],
     );
     const id = r.rows[0].id;

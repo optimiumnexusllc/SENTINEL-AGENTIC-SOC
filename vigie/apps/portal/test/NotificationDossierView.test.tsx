@@ -13,6 +13,8 @@ function dossier(partial: Partial<NotificationDossier>): NotificationDossier {
     severity: 'S1',
     applicable_count: APPLICABLE,
     profile_declared: true,
+    breach_nature: null,
+    breach_guidance: null,
     disclaimer: 'Calcul d’échéances, non un avis juridique.',
     regimes: [],
     ...partial,
@@ -48,5 +50,18 @@ describe('NotificationDossierView', () => {
   it('affiche le disclaimer (non un avis juridique)', () => {
     render(<NotificationDossierView dossier={dossier({})} />);
     expect(screen.getByText('Calcul d’échéances, non un avis juridique.')).toBeInTheDocument();
+  });
+
+  it('qualifie la nature de l’atteinte et affiche la consigne de rédaction', () => {
+    render(
+      <NotificationDossierView
+        dossier={dossier({
+          breach_nature: 'availability',
+          breach_guidance: 'Atteinte à la disponibilité : évaluer la perte irréversible.',
+        })}
+      />,
+    );
+    expect(screen.getByText('Disponibilité (destruction / chiffrement)')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('perte irréversible');
   });
 });
