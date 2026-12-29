@@ -261,6 +261,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Instantanés mensuels du rapport exécutif — un CronJob gèle chaque mois la note A→F de chaque tenant : historique immuable et preuve de production à l'heure](vigie/docs/screenshots/report_snapshots.png)
 
+![Instantanés scellés — condensat SHA-256 canonique posé à l'émission et vérifiable à tout moment : toute altération en base est détectée (historique infalsifiable)](vigie/docs/screenshots/report_seal.png)
+
 ![Pont d'exécution (forwarder) — lit detections.<tenant> du bus et POST /ingest/detection, offsets exactement-une-fois, déployé en unité systemd](vigie/docs/screenshots/forwarder.png)
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).

@@ -15,6 +15,7 @@ import { summarizeRemediation, type RemediationRow } from '../vulnerabilities/re
 import { buildScorecard, type Scorecard, type ScorecardInput } from './scorecard';
 import { buildExecutiveReport, type ExecutiveReport } from './report';
 import { buildDetectionsView, type DetectionsView, type DetectionRow } from './detections';
+import { sealDigest } from './seal';
 
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
@@ -56,6 +57,14 @@ export interface ReportSnapshotMeta {
   period: string;
   generated_at: string;
   grade: string | null;
+  digest: string; // sceau SHA-256 du rapport (inviolabilité)
+}
+
+export interface ReportSealVerification {
+  period: string;
+  generated_at: string;
+  digest: string;
+  intact: boolean; // false = le rapport archivé a été altéré depuis le scellement
 }
 
 interface DetectionDbRow {
@@ -250,9 +259,9 @@ export class DashboardService {
     return this.db.withTenant(tenant, async (c: PoolClient) => {
       const report = await this.buildReportOn(c, tenant, nowMs);
       const ins = await c.query<{ generated_at: Date }>(
-        `INSERT INTO report_snapshot (tenant_id, period, report) VALUES (app_tenant(), $1, $2::jsonb)
+        `INSERT INTO report_snapshot (tenant_id, period, report, digest) VALUES (app_tenant(), $1, $2::jsonb, $3)
          ON CONFLICT (tenant_id, period) DO NOTHING RETURNING generated_at`,
-        [period, JSON.stringify(report)],
+        [period, JSON.stringify(report), sealDigest(report)],
       );
       if (ins.rows.length > 0) {
         return { period, created: true, generated_at: ins.rows[0].generated_at.toISOString() };
@@ -265,14 +274,42 @@ export class DashboardService {
     });
   }
 
-  /** Liste les instantanés mensuels du tenant (métadonnées, plus récent d'abord). */
+  /** Liste les instantanés mensuels du tenant (métadonnées + sceau, plus récent d'abord). */
   listSnapshots(tenant: string): Promise<ReportSnapshotMeta[]> {
     return this.db.withTenantRead(tenant, async (c: PoolClient) => {
-      const r = await c.query<{ period: string; generated_at: Date; grade: string | null }>(
-        `SELECT period, generated_at, report->>'grade' AS grade
+      const r = await c.query<{ period: string; generated_at: Date; grade: string | null; digest: string }>(
+        `SELECT period, generated_at, report->>'grade' AS grade, digest
            FROM report_snapshot ORDER BY period DESC`,
       );
-      return r.rows.map((x) => ({ period: x.period, generated_at: x.generated_at.toISOString(), grade: x.grade }));
+      return r.rows.map((x) => ({
+        period: x.period,
+        generated_at: x.generated_at.toISOString(),
+        grade: x.grade,
+        digest: x.digest,
+      }));
+    });
+  }
+
+  /**
+   * Vérifie le sceau d'un instantané : recalcule le condensat canonique du rapport
+   * STOCKÉ et le compare au condensat scellé à l'émission. `intact=false` signale une
+   * altération en base (le rapport a été modifié après scellement). null si absent.
+   */
+  verifySnapshot(tenant: string, period: string): Promise<ReportSealVerification | null> {
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const r = await c.query<{ report: ExecutiveReport; digest: string; generated_at: Date }>(
+        'SELECT report, digest, generated_at FROM report_snapshot WHERE period = $1',
+        [period],
+      );
+      const row = r.rows[0];
+      if (row === undefined) return null;
+      const recomputed = sealDigest(row.report);
+      return {
+        period,
+        generated_at: row.generated_at.toISOString(),
+        digest: row.digest,
+        intact: recomputed === row.digest,
+      };
     });
   }
 

@@ -366,9 +366,9 @@ END $$;
 
 -- Contrôle 17 : les instantanés mensuels du rapport sont cloisonnés (RLS). Le tenant
 -- B ne voit que ses propres instantanés, jamais ceux de A.
-INSERT INTO report_snapshot(tenant_id, period, report) VALUES
-  ('11111111-1111-1111-1111-111111111111', '2026-11', '{"grade":"A"}'::jsonb),
-  ('22222222-2222-2222-2222-222222222222', '2026-11', '{"grade":"C"}'::jsonb);
+INSERT INTO report_snapshot(tenant_id, period, report, digest) VALUES
+  ('11111111-1111-1111-1111-111111111111', '2026-11', '{"grade":"A"}'::jsonb, 'sha256:a'),
+  ('22222222-2222-2222-2222-222222222222', '2026-11', '{"grade":"C"}'::jsonb, 'sha256:c');
 SET ROLE vigie_app;
 SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
 DO $$

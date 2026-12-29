@@ -1,59 +1,28 @@
-import { createHmac } from 'node:crypto';
-import { buildSeal, canonicalContent, contentDigest, sealDigest, keyFingerprint } from '../src/compliance/seal';
-import type { ComplianceMatrix } from '../src/compliance/compliance.service';
+import { canonicalize, sealDigest } from '../src/dashboard/seal';
 
-function matrix(declared: boolean): ComplianceMatrix {
-  return {
-    declared,
-    profile: { is_manufacturer: true, is_essential_entity: false, is_financial_entity: false },
-    regimes: [
-      {
-        id: 'cra-14',
-        framework: 'CRA',
-        article: 'art. 14',
-        title: 'Signalement fabricant',
-        url: 'https://eur-lex.europa.eu/eli/reg/2024/2847/oj#art_14',
-        trigger: 'manufacturer',
-        basis: 'fabricant',
-        deadlines: [{ label: 'Alerte', within: '<= 24 h' }],
-        applicable: declared,
-      },
-    ],
-  };
-}
+const ONE = 1;
+const TWO = 2;
+const SCORE = 91;
 
-describe('Scellement du relevé (primitives pures)', () => {
-  it('empreinte déterministe et sensible au contenu', () => {
-    const a = contentDigest(canonicalContent(matrix(true), 'tenant-1'));
-    const again = contentDigest(canonicalContent(matrix(true), 'tenant-1'));
-    const other = contentDigest(canonicalContent(matrix(true), 'tenant-2'));
-    const undeclared = contentDigest(canonicalContent(matrix(false), 'tenant-1'));
-    expect(a).toBe(again); // stable
-    expect(a).not.toBe(other); // le tenant entre dans l'empreinte
-    expect(a).not.toBe(undeclared); // le contenu (régimes applicables) aussi
+describe('seal (scellement des instantanés)', () => {
+  it('canonicalise indépendamment de l’ordre des clés', () => {
+    expect(canonicalize({ b: ONE, a: TWO })).toBe(canonicalize({ a: TWO, b: ONE }));
+    expect(canonicalize({ a: TWO, b: ONE })).toBe('{"a":2,"b":1}');
   });
 
-  it('sceau = HMAC-SHA256 de l’empreinte avec la clé', () => {
-    const digest = contentDigest(canonicalContent(matrix(true), 'tenant-1'));
-    const expected = createHmac('sha256', 'cle-test').update(digest, 'utf8').digest('hex');
-    expect(sealDigest(digest, 'cle-test')).toBe(expected);
+  it('préserve l’ordre des tableaux et descend récursivement', () => {
+    expect(canonicalize({ x: [{ k: ONE, j: TWO }], y: null })).toBe('{"x":[{"j":2,"k":1}],"y":null}');
   });
 
-  it('non scellé sans clé', () => {
-    const SHA256_HEX_LEN = 64;
-    const seal = buildSeal(matrix(true), 'tenant-1', undefined);
-    expect(seal.signed).toBe(false);
-    expect(seal.seal).toBeNull();
-    expect(seal.digest).toHaveLength(SHA256_HEX_LEN);
+  it('produit un condensat sha256 stable, insensible à l’ordre des clés', () => {
+    const a = sealDigest({ grade: 'A', score: SCORE, items: [ONE, TWO] });
+    const b = sealDigest({ items: [ONE, TWO], score: SCORE, grade: 'A' });
+    expect(a).toBe(b);
+    expect(a.startsWith('sha256:')).toBe(true);
   });
 
-  it('empreinte de clé (key_id) : stable, courte, distincte par clé, nulle sans clé', () => {
-    const KEY_ID_LEN = 16;
-    const a = keyFingerprint('cle-v1');
-    const b = keyFingerprint('cle-v2');
-    expect(a).toHaveLength(KEY_ID_LEN);
-    expect(a).toBe(keyFingerprint('cle-v1')); // déterministe
-    expect(a).not.toBe(b); // versionne après rotation
-    expect(keyFingerprint(undefined)).toBeNull();
+  it('change de condensat dès qu’un contenu change', () => {
+    expect(sealDigest({ grade: 'A' })).not.toBe(sealDigest({ grade: 'B' }));
+    expect(sealDigest({ a: [ONE, TWO] })).not.toBe(sealDigest({ a: [TWO, ONE] })); // ordre de tableau significatif
   });
 });

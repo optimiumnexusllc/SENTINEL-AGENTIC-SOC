@@ -361,6 +361,31 @@ paths:
                     period:       { type: string }
                     generated_at: { type: string, format: date-time }
                     grade:        { type: string, nullable: true }
+                    digest:       { type: string, description: sceau SHA-256 du rapport canonique }
+  /dashboard/report/snapshots/{period}/verify:
+    get:
+      summary: Vérifie le sceau d'un instantané (inviolabilité)
+      description: >
+        Recalcule le condensat canonique du rapport archivé et le compare au sceau
+        posé à l'émission. `intact=false` signale une altération en base.
+      parameters:
+        - name: period
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Résultat de vérification
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period:       { type: string }
+                  generated_at: { type: string, format: date-time }
+                  digest:       { type: string }
+                  intact:       { type: boolean }
+        '404': { $ref: '#/components/responses/Problem' }
   /dashboard/report/snapshots/{period}:
     get:
       summary: Rapport exécutif figé d'une période (YYYY-MM)

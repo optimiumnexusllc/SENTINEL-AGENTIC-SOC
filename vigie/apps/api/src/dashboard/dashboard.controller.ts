@@ -1,7 +1,7 @@
 import { Controller, ForbiddenException, Get, HttpCode, HttpStatus, NotFoundException, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
-import { DashboardService, type DashboardSummary, type ReportSnapshotMeta } from './dashboard.service';
+import { DashboardService, type DashboardSummary, type ReportSnapshotMeta, type ReportSealVerification } from './dashboard.service';
 import type { Worklist } from './worklist';
 import type { Scorecard } from './scorecard';
 import { previousMonthPeriod, type ExecutiveReport } from './report';
@@ -67,6 +67,15 @@ export class DashboardController {
     const report = await this.svc.getSnapshot(req.auth.tenant, period);
     if (report === null) throw new NotFoundException('aucun instantané pour cette période');
     return report;
+  }
+
+  // Vérifie le sceau d'un instantané (recalcul du condensat canonique vs scellé).
+  @Get('report/snapshots/:period/verify')
+  async verifySnapshot(@Req() req: AuthedRequest, @Param('period') period: string): Promise<ReportSealVerification> {
+    if (!validPeriod(period)) throw new NotFoundException('période invalide');
+    const result = await this.svc.verifySnapshot(req.auth.tenant, period);
+    if (result === null) throw new NotFoundException('aucun instantané pour cette période');
+    return result;
   }
 
   // Génère l'instantané mensuel pour TOUS les tenants actifs (plateforme/CronJob).

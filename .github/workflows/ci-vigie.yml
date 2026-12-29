@@ -242,6 +242,9 @@ jobs:
           assert '/dashboard/report/snapshot-all' in d['paths'], 'route report/snapshot-all absente'
           sa = d['paths']['/dashboard/report/snapshot-all']['post']['responses']['200']['content']['application/json']['schema']['properties']
           assert {'period', 'created', 'skipped'} <= set(sa), set(sa)
+          assert '/dashboard/report/snapshots/{period}/verify' in d['paths'], 'route verify absente'
+          vp = d['paths']['/dashboard/report/snapshots/{period}/verify']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'period', 'digest', 'intact'} <= set(vp), set(vp)
           print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard + rapport + notifications + scan-all + webhook + journal + détection OK — contrat complet')
           PY
 

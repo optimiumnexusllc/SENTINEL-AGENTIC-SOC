@@ -80,6 +80,42 @@ describe('Instantanés mensuels du rapport exécutif', () => {
     expect(typeof snap.body.score).toBe('number');
   });
 
+  it('scelle l’instantané (condensat SHA-256) et vérifie son intégrité', async () => {
+    const list = await request(app.getHttpServer())
+      .get('/v1/dashboard/report/snapshots')
+      .set('Authorization', `Bearer ${await analyst(TENANT_A)}`);
+    expect(list.body[0].digest.startsWith('sha256:')).toBe(true);
+
+    const verify = await request(app.getHttpServer())
+      .get(`/v1/dashboard/report/snapshots/${PERIOD}/verify`)
+      .set('Authorization', `Bearer ${await analyst(TENANT_A)}`);
+    expect(verify.status).toBe(HttpStatus.OK);
+    expect(verify.body.intact).toBe(true);
+    expect(verify.body.digest).toBe(list.body[0].digest);
+  });
+
+  it('détecte une altération du rapport archivé (intact=false)', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    // Falsifie le rapport en base SANS recalculer le sceau : le condensat ne colle plus.
+    await admin.query(
+      `UPDATE report_snapshot SET report = jsonb_set(report, '{title}', '"TITRE FALSIFIÉ"') WHERE tenant_id = $1 AND period = $2`,
+      [TENANT_B, PERIOD],
+    );
+    await admin.end();
+
+    const verify = await request(app.getHttpServer())
+      .get(`/v1/dashboard/report/snapshots/${PERIOD}/verify`)
+      .set('Authorization', `Bearer ${await analyst(TENANT_B)}`);
+    expect(verify.status).toBe(HttpStatus.OK);
+    expect(verify.body.intact).toBe(false); // l'altération est détectée
+  });
+
   it('isole les instantanés par tenant (B n’a que le sien)', async () => {
     const list = await request(app.getHttpServer())
       .get('/v1/dashboard/report/snapshots')

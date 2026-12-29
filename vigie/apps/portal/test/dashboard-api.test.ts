@@ -32,7 +32,7 @@ describe('client API tableau de bord', () => {
   });
 
   it('liste les instantanés mensuels du rapport', async () => {
-    const body = [{ period: '2026-11', generated_at: '2026-12-01T04:33:00.000Z', grade: 'A' }];
+    const body = [{ period: '2026-11', generated_at: '2026-12-01T04:33:00.000Z', grade: 'A', digest: 'sha256:aa11bb22cc' }];
     const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => body });
     vi.stubGlobal('fetch', fetchMock);
     const s = await getReportSnapshots('jeton');

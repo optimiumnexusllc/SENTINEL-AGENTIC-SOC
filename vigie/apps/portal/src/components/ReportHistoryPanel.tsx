@@ -1,6 +1,13 @@
 import type { ReactElement } from 'react';
 import type { ReportSnapshotMeta } from '@/lib/types';
 
+const DIGEST_SHORT = 18; // 'sha256:' + 10 hex, assez pour un repère visuel du sceau
+
+// Forme courte et lisible du sceau (l'intégralité reste vérifiable via l'API).
+function shortDigest(digest: string): string {
+  return digest.length > DIGEST_SHORT ? `${digest.slice(0, DIGEST_SHORT)}…` : digest;
+}
+
 /**
  * Historique des instantanés mensuels du rapport exécutif : la trajectoire de la note
  * A→F mois après mois. Chaque ligne mène au rapport figé de la période. Donne au
@@ -18,6 +25,7 @@ export function ReportHistoryPanel({ snapshots }: { snapshots: ReportSnapshotMet
               <th>Période</th>
               <th>Note</th>
               <th>Gelé le</th>
+              <th>Sceau</th>
               <th>Rapport</th>
             </tr>
           </thead>
@@ -27,6 +35,9 @@ export function ReportHistoryPanel({ snapshots }: { snapshots: ReportSnapshotMet
                 <td>{s.period}</td>
                 <td>{s.grade ?? '—'}</td>
                 <td>{new Date(s.generated_at).toLocaleDateString('fr-FR')}</td>
+                <td title={s.digest}>
+                  <code>{shortDigest(s.digest)}</code>
+                </td>
                 <td>
                   <a href={`/reports/${s.period}`}>Voir le rapport figé</a>
                 </td>

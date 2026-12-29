@@ -174,6 +174,7 @@ CREATE TABLE report_snapshot (
   period       text NOT NULL,          -- 'YYYY-MM'
   generated_at timestamptz NOT NULL DEFAULT now(),
   report       jsonb NOT NULL,         -- rapport exécutif figé (buildExecutiveReport)
+  digest       text NOT NULL,          -- sceau SHA-256 du rapport canonique (inviolabilité)
   UNIQUE (tenant_id, period)
 );
 CREATE INDEX report_snapshot_tenant_period ON report_snapshot (tenant_id, period DESC);

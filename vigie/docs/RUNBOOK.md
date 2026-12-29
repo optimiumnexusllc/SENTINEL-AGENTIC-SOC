@@ -689,6 +689,19 @@ Cela donne un **historique immuable** (évolution de la note A→F mois après m
 (RLS, contrôle 17). Génération manuelle d'une période précise :
 `POST /v1/dashboard/report/snapshot-all?period=2026-11`.
 
+Chaque instantané est **scellé** : un condensat **SHA-256** du rapport canonique
+(clés triées) est posé à l'émission et exposé dans la liste. L'intégrité se vérifie à
+tout moment :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/dashboard/report/snapshots/2026-11/verify"
+# -> { "period":"2026-11", "digest":"sha256:…", "intact": true }
+```
+
+`intact:false` signale qu'un rapport archivé a été **altéré en base** après scellement
+(le condensat recalculé ne colle plus). L'historique est ainsi **cryptographiquement
+infalsifiable**, comme le relevé de conformité.
+
 ---
 
 ## 25. Outbox de notifications (alerter)

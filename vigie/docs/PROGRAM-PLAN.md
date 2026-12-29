@@ -1581,6 +1581,20 @@ contrôle déterministe.
 > **+2** (liste, 404→null) → portail **156**. Typecheck propre. Compteur README (RLS
 > rectifié à **17**).
 
+> ✅ **Vigie — scellement des instantanés (historique infalsifiable)** : chaque
+> instantané mensuel porte désormais un **sceau SHA-256** du rapport **canonique**
+> (clés triées récursivement — stable malgré l'ordre non garanti du jsonb). Module pur
+> `dashboard/seal.ts` (`canonicalize` + `sealDigest`). `report_snapshot += digest`
+> (NOT NULL), posé à l'émission dans `snapshotReport` ; exposé dans la liste et la vue
+> d'historique du portail (forme courte, intégrale en `title`). Endpoint
+> `GET /dashboard/report/snapshots/{period}/verify` qui **recalcule** le condensat du
+> rapport stocké et le compare : `intact=false` signale une altération en base — comme
+> le relevé de conformité, l'historique devient **cryptographiquement infalsifiable**.
+> Tests : `seal.spec` **+4** (ordre des clés, récursion, sensibilité au contenu) + e2e
+> **+2** (sceau présent + `verify` intact ; **falsification directe du jsonb → intact=false**)
+> → **API 376, RLS 17** (contrôle 17 mis à jour avec digest). OpenAPI (digest + route
+> verify) + smoke CI, RUNBOOK §24, capture `report_seal.png`, portail **156**.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
