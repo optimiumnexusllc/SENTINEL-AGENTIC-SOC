@@ -170,7 +170,7 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 > conformité probante** (relevé scellé → horodaté RFC 3161 → registre append‑only
 > → archivage WORM S3 → vérifiable par un tiers) et l'**ingestion idempotente**
 > (exactement‑une‑fois) sont **réels et couverts par tests** (API **365** +
-> portail **151** + isolation RLS **16 contrôles** + overlays HA validés par schéma
+> portail **152** + isolation RLS **16 contrôles** + overlays HA validés par schéma
 > en CI). Chaque brique est livrée « réelle et testée », jamais factice (principe
 > hérité de l'audit dishonest‑code). Détail et reste à faire :
 > [`docs/PROGRAM-PLAN.md`](docs/PROGRAM-PLAN.md).

@@ -1544,6 +1544,15 @@ contrôle déterministe.
 > succès anonyme, pas de doublon) → Scale **84 tests**. README + SCALE.md, capture
 > `correlation.png` régénérée (4 motifs).
 
+> ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
+> des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
+> portail. `getDetections` ajouté au client API (`lib/api`, route
+> `/v1/dashboard/detections`, erreur honnête sur non-2xx — pas d'échec silencieux) ;
+> la page d'accueil (`app/page.tsx`) la charge en **mode indicatif** (try/catch : un
+> appel qui échoue ne casse pas le tableau de bord) et **n'affiche le panneau que
+> s'il y a des détections**. Tests : `dashboard-api.test` **+1** (bonne route, parsing)
+> → portail **152**. Typecheck portail propre.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

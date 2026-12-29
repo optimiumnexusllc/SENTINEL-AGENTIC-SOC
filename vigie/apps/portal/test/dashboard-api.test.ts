@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getDashboardSummary } from '@/lib/api';
+import { getDashboardSummary, getDetections } from '@/lib/api';
 
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
@@ -19,5 +19,14 @@ describe('client API tableau de bord', () => {
   it('lève sur réponse non 2xx (pas d’échec silencieux)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_FORBIDDEN, json: async () => ({}) }));
     await expect(getDashboardSummary('jeton')).rejects.toThrow('403');
+  });
+
+  it('récupère les détections SENTINEL depuis la bonne route', async () => {
+    const body = { at: '2026-12-29T10:00:00.000Z', detections: [{ id: 'i1', ref: 'SENTINEL-T1078-1.2.3.4', severity: 'S1', mitre: 'T1078', source_ip: '1.2.3.4', status: 'open', ack_status: 'on_track', aware_at: null }] };
+    const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => body });
+    vi.stubGlobal('fetch', fetchMock);
+    const v = await getDetections('jeton');
+    expect(v.detections[0]?.mitre).toBe('T1078');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/dashboard/detections');
   });
 });

@@ -8,6 +8,7 @@ import type {
   DashboardSummary,
   Worklist,
   Scorecard,
+  DetectionsView,
   ExecutiveReport,
   Notification,
   OpenDeadlines,
@@ -388,6 +389,12 @@ export async function getScorecard(token: string): Promise<Scorecard> {
   const res = await fetch(`${apiBase()}/v1/dashboard/scorecard`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API scorecard a répondu ${res.status}`);
   return (await res.json()) as Scorecard;
+}
+
+export async function getDetections(token: string): Promise<DetectionsView> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/detections`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API detections a répondu ${res.status}`);
+  return (await res.json()) as DetectionsView;
 }
 
 export async function getExecutiveReport(token: string): Promise<ExecutiveReport> {

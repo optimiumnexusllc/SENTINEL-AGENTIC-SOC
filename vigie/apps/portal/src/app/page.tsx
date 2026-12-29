@@ -1,11 +1,12 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
 import { ScorecardBadge } from '@/components/ScorecardBadge';
 import { NotificationsPanel } from '@/components/NotificationsPanel';
-import type { Worklist, Scorecard, Notification } from '@/lib/types';
+import { DetectionsPanel } from '@/components/DetectionsPanel';
+import type { Worklist, Scorecard, Notification, DetectionsView } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +47,15 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const notifications = await safeNotifications();
+  // Détections SENTINEL : indicatives ; n'affichées que s'il y en a, sans casser la page.
+  const safeDetections = async (): Promise<DetectionsView | null> => {
+    try {
+      return await getDetections(token);
+    } catch {
+      return null;
+    }
+  };
+  const detections = await safeDetections();
   return (
     <section>
       <h1>Tableau de bord</h1>
@@ -59,6 +69,7 @@ export default async function HomePage(): Promise<ReactElement> {
         {degraded && ` — ${posture.findings.join(' · ')}`}
       </p>
       {worklist && <WorklistPanel worklist={worklist} />}
+      {detections && detections.detections.length > 0 && <DetectionsPanel view={detections} />}
       <KpiTiles summary={summary} />
     </section>
   );
