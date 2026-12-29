@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { formatDate } from '@/lib/format';
-import type { Incident } from '@/lib/types';
+import type { Incident, PendingDeadline } from '@/lib/types';
+import { deadlineBadge } from '@/lib/reg-deadline';
 import { ackIncidentAction } from '@/app/incidents/actions';
 
 // États où un incident attend encore une prise en charge (acquittable).
@@ -15,6 +16,18 @@ function AckButton({ id }: { id: string }): ReactElement {
   );
 }
 
+// Pastille d'échéance réglementaire : le sens est dans le texte (libellé + lecture
+// d'écran), la couleur n'est qu'un renfort (WCAG). `data-tone` pilote le style.
+function DeadlinePill({ deadline }: { deadline: PendingDeadline }): ReactElement {
+  const badge = deadlineBadge(deadline);
+  return (
+    <span className="reg-pill" data-tone={badge.tone}>
+      <span aria-hidden="true">{badge.label}</span>
+      <span className="sr-only">{badge.srText}</span>
+    </span>
+  );
+}
+
 /**
  * Table des incidents du tenant, avec lien vers le dossier de notification. Un
  * responder peut acquitter (prendre en charge) un incident encore ouvert ;
@@ -23,9 +36,11 @@ function AckButton({ id }: { id: string }): ReactElement {
 export function IncidentsTable({
   items,
   canAck = false,
+  deadlines,
 }: {
   items: readonly Incident[];
   canAck?: boolean;
+  deadlines?: ReadonlyMap<string, PendingDeadline>;
 }): ReactElement {
   if (items.length === 0) {
     return <p role="status">Aucun incident pour ce tenant.</p>;
@@ -54,6 +69,12 @@ export function IncidentsTable({
             <td>{i.personal_data ? 'Oui' : 'Non'}</td>
             <td>
               <a href={`/incidents/${i.id}/notification`}>Dossier réglementaire</a>
+              {deadlines?.get(i.ref) !== undefined && (
+                <>
+                  {' '}
+                  <DeadlinePill deadline={deadlines.get(i.ref)!} />
+                </>
+              )}
             </td>
             {canAck && <td>{OPEN_STATES.includes(i.status) ? <AckButton id={i.id} /> : '—'}</td>}
           </tr>

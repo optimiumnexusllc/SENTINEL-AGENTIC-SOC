@@ -1576,6 +1576,21 @@ contrôle déterministe.
 > **+1** (exfiltration ingérée → `pb-data-breach` enrôlé) → **API 384**. Capture
 > `exfil_rgpd.png`, README + galerie à jour.
 
+> ✅ **Vigie — échéance réglementaire dans la liste des incidents** : rend visible, par
+> incident et d'un coup d'œil, l'obligation de notification en cours (ex. RGPD art. 33 —
+> 72 h) au lieu de la réserver à la page dossier. Module **pur** `lib/reg-deadline.ts` :
+> `soonestDeadlineByRef` retient, par `incident_ref`, l'échéance la plus urgente (ordre
+> dépassé > proche > à venir ; à état égal, le temps restant le plus court) ; `deadlineBadge`
+> produit un libellé **accessible** (régime + référence d'article + état + heures restantes).
+> `IncidentsTable` affiche une pastille `.reg-pill` (`data-tone` pour le style, **sens porté
+> par le texte** : libellé visible + phrase lecteur d'écran via `.sr-only` — WCAG, jamais la
+> couleur seule). Données réelles de `GET /incidents/deadlines` (`getOpenDeadlines`),
+> récupération **non bloquante** (échec → liste utilisable, aucune échéance inventée). Aucun
+> changement de contrat. Tests : `reg-deadline.test` **+5** (sélection par urgence, temps
+> restant, série vide, libellé, heures restantes) + `IncidentsTable.test` **+1** (pastille
+> art. 33, absente si pas d'échéance) → **portail 172**. Capture `reg_pill.png`, README +
+> galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

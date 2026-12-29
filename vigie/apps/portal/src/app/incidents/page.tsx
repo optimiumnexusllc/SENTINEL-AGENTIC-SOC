@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 import { auth } from '@/auth';
-import { listIncidents, getIncidentSlaSummary, getIncidentMetrics } from '@/lib/api';
-import type { IncidentSlaSummary, IncidentLifecycleSummary } from '@/lib/types';
+import { listIncidents, getIncidentSlaSummary, getIncidentMetrics, getOpenDeadlines } from '@/lib/api';
+import type { IncidentSlaSummary, IncidentLifecycleSummary, PendingDeadline } from '@/lib/types';
+import { soonestDeadlineByRef } from '@/lib/reg-deadline';
 import { IncidentsTable } from '@/components/IncidentsTable';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +53,21 @@ export default async function IncidentsPage({
       return null;
     }
   };
-  const [items, sla, metrics] = await Promise.all([listIncidents(token), safeSla(), safeMetrics()]);
+  // Échéances réglementaires en cours (RGPD art. 33, etc.) : indicatif, non bloquant.
+  const safeDeadlines = async (): Promise<ReadonlyMap<string, PendingDeadline>> => {
+    try {
+      const open = await getOpenDeadlines(token);
+      return soonestDeadlineByRef(open.pending);
+    } catch {
+      return new Map<string, PendingDeadline>();
+    }
+  };
+  const [items, sla, metrics, deadlines] = await Promise.all([
+    listIncidents(token),
+    safeSla(),
+    safeMetrics(),
+    safeDeadlines(),
+  ]);
   const slaWarning = sla !== null && sla.overdue > 0;
   const fmt = (m: number | null): string => (m === null ? '—' : `${m} min`);
 
@@ -76,7 +91,7 @@ export default async function IncidentsPage({
           {metrics.unassigned_open} non assigné(s)
         </p>
       )}
-      <IncidentsTable items={items} canAck={canAck} />
+      <IncidentsTable items={items} canAck={canAck} deadlines={deadlines} />
     </section>
   );
 }

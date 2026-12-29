@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { IncidentsTable } from '@/components/IncidentsTable';
-import type { Incident } from '@/lib/types';
+import type { Incident, PendingDeadline } from '@/lib/types';
+
+const REMAIN_18 = 18;
 
 // La table importe une server action ('use server') : on la neutralise au rendu.
 vi.mock('@/app/incidents/actions', () => ({ ackIncidentAction: vi.fn() }));
@@ -22,6 +24,23 @@ describe('IncidentsTable', () => {
     const links = within(table).getAllByRole('link', { name: 'Dossier réglementaire' });
     expect(links.some((l) => l.getAttribute('href') === '/incidents/i1/notification')).toBe(true);
     expect(within(table).getByText('Oui')).toBeInTheDocument(); // données personnelles
+  });
+
+  it('affiche la pastille d’échéance réglementaire (art. 33) sur l’incident concerné', () => {
+    const deadlines = new Map<string, PendingDeadline>([
+      ['WZ-1', {
+        incident_ref: 'WZ-1', regime_id: 'gdpr', regime_label: 'RGPD', regime_ref: 'art. 33',
+        step: 'notify_authority', description: 'Notifier', deadline: '2026-12-30T00:00:00Z',
+        state: 'due_soon', remaining_h: REMAIN_18,
+      }],
+    ]);
+    render(<IncidentsTable items={ROWS} deadlines={deadlines} />);
+    const table = screen.getByRole('table');
+    // Sens porté par le texte, lisible au lecteur d'écran.
+    expect(within(table).getByText('RGPD, art. 33 : Échéance proche, 18 h restantes')).toBeInTheDocument();
+    expect(within(table).getByText('art. 33 — Échéance proche')).toBeInTheDocument();
+    // WZ-2 n'a pas d'échéance -> une seule pastille dans toute la table.
+    expect(within(table).getAllByText('art. 33 — Échéance proche')).toHaveLength(1);
   });
 
   it('annonce l’état vide via role=status', () => {

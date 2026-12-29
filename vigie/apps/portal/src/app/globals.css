@@ -377,3 +377,40 @@ body {
   color: var(--accent, #22c55e);
   border-bottom-color: currentColor;
 }
+
+/* Texte réservé aux lecteurs d'écran (sens porté par le texte, pas la couleur). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Pastille d'échéance réglementaire dans la liste des incidents. */
+.reg-pill {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.reg-pill[data-tone='overdue'] {
+  color: #f87171;
+}
+.reg-pill[data-tone='due_soon'] {
+  color: #f59e0b;
+}
+.reg-pill[data-tone='upcoming'] {
+  color: #9bb3c7;
+}
+.reg-pill[data-tone='conditional'] {
+  color: #9bb3c7;
+  font-style: italic;
+}
