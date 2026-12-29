@@ -14,6 +14,7 @@ import { summarizeLifecycle, type LifecycleRow } from '../incidents/incident-lif
 import { summarizeRemediation, type RemediationRow } from '../vulnerabilities/remediation';
 import { buildScorecard, type Scorecard, type ScorecardInput } from './scorecard';
 import { buildExecutiveReport, type ExecutiveReport } from './report';
+import { buildDetectionsView, type DetectionsView, type DetectionRow } from './detections';
 
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
@@ -43,6 +44,16 @@ interface IncidentAckRow {
 interface CountRow {
   key: string;
   n: number;
+}
+
+interface DetectionDbRow {
+  id: string;
+  ref: string;
+  severity: string | null;
+  status: string;
+  ack_due: Date | null;
+  acknowledged_at: Date | null;
+  aware_at: Date | null;
 }
 
 const SEVERITIES = ['S1', 'S2', 'S3', 'S4'];
@@ -144,6 +155,34 @@ export class DashboardService {
         status: r.status,
       }));
       return buildWorklist(vulnWork, incWork, nowMs);
+    });
+  }
+
+  /**
+   * Vue « détections SENTINEL » : incidents d'origine corrélée (référence
+   * `SENTINEL-…`), enrichis de leur technique ATT&CK et IP source. Lecture RLS ;
+   * la projection est faite par buildDetectionsView (pur, déterministe). Filtre côté
+   * SQL sur le préfixe pour ne ramener que les incidents concernés.
+   */
+  detections(tenant: string): Promise<DetectionsView> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const rows = (
+        await c.query<DetectionDbRow>(
+          `SELECT id, ref, severity, status, ack_due, acknowledged_at, aware_at
+             FROM incident WHERE ref LIKE 'SENTINEL-%' ORDER BY aware_at DESC`,
+        )
+      ).rows;
+      const mapped: DetectionRow[] = rows.map((r) => ({
+        id: r.id,
+        ref: r.ref,
+        severity: r.severity,
+        status: r.status,
+        ack_due: r.ack_due === null ? null : r.ack_due.toISOString(),
+        acknowledged_at: r.acknowledged_at === null ? null : r.acknowledged_at.toISOString(),
+        aware_at: r.aware_at === null ? null : r.aware_at.toISOString(),
+      }));
+      return buildDetectionsView(mapped, nowMs);
     });
   }
 

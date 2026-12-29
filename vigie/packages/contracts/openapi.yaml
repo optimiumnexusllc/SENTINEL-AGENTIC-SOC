@@ -312,6 +312,36 @@ paths:
                       verdict:  { type: string, enum: [ok, degraded] }
                       findings: { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Problem' }
+  /dashboard/detections:
+    get:
+      summary: Détections SENTINEL du tenant (incidents corrélés, lecture seule)
+      description: >
+        Les incidents d'origine corrélée (ingérés via le pont bus → /ingest/detection,
+        référence `SENTINEL-<technique>-<ip>`), enrichis de leur technique ATT&CK et de
+        l'IP source, triés du plus récent. Statut d'acquittement réel (même logique que
+        /incidents/sla). Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Détections corrélées
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at: { type: string, format: date-time }
+                  detections:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:         { type: string, format: uuid }
+                        ref:        { type: string }
+                        severity:   { type: string, nullable: true, enum: [S1, S2, S3, S4, null] }
+                        mitre:      { type: string, nullable: true }
+                        source_ip:  { type: string, nullable: true }
+                        status:     { type: string }
+                        ack_status: { type: string, enum: [acknowledged, overdue, due_soon, on_track, closed] }
+                        aware_at:   { type: string, format: date-time, nullable: true }
   /dashboard/worklist:
     get:
       summary: Worklist « à traiter » du tenant (lecture seule)

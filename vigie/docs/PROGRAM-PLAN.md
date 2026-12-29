@@ -1520,6 +1520,17 @@ contrôle déterministe.
 > `incident_critique_ouvert` présent) → **API 359**. Schéma (commentaire kinds).
 > Capture capstone `closed_loop.png` (8 étapes : échec d'auth → … → alerte webhook).
 
+> ✅ **Vigie — vue analyste « détections SENTINEL » dans le portail** : le pendant
+> lecture du pont. Module pur `dashboard/detections.ts` (`isDetectionRef`,
+> `parseDetectionRef` — extrait technique ATT&CK + IP source de la référence
+> `SENTINEL-<technique>-<ip>` **sans regex**, un marqueur `na` rend `null`, jamais
+> d'invention ; `buildDetectionsView` réutilise `ackStatus`, source unique).
+> `GET /dashboard/detections` (filtre SQL `ref LIKE 'SENTINEL-%'`, lecture RLS, tri du
+> plus récent). Composant portail `DetectionsPanel` (sens porté par le texte, pas la
+> couleur — WCAG) + type `DetectionsView`. Tests : `detections-view.spec` **+6** +
+> portail `DetectionsPanel.test` **+2** → **API 365, portail 151**. OpenAPI
+> `/dashboard/detections` + smoke CI, capture `detections_view.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

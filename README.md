@@ -257,6 +257,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Pont SENTINEL → Vigie — une détection corrélée du bus devient un incident + plan SOAR dans le portail managé, tenant résolu par slug validé, idempotent](vigie/docs/screenshots/detection_bridge.png)
 
+![Vue analyste des détections SENTINEL — incidents d'origine corrélée avec technique ATT&CK, IP source et statut d'acquittement, cloisonnée par tenant](vigie/docs/screenshots/detections_view.png)
+
 ![Pont d'exécution (forwarder) — lit detections.<tenant> du bus et POST /ingest/detection, offsets exactement-une-fois, déployé en unité systemd](vigie/docs/screenshots/forwarder.png)
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).

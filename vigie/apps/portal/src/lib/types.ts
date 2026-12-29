@@ -396,6 +396,22 @@ export interface Worklist {
   incidents: WorklistIncident[];
 }
 
+export interface DetectionItem {
+  id: string;
+  ref: string;
+  severity: string | null;
+  mitre: string | null;
+  source_ip: string | null;
+  status: string;
+  ack_status: string;
+  aware_at: string | null;
+}
+
+export interface DetectionsView {
+  at: string;
+  detections: DetectionItem[];
+}
+
 export type ActionDecision = 'auto' | 'needs_approval' | 'blocked';
 export type ActionState = 'proposed' | 'approved' | 'rejected';
 

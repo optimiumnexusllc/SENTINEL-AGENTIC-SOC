@@ -236,6 +236,9 @@ jobs:
           assert '/ingest/detection' in d['paths'], 'route ingest/detection absente'
           di = d['paths']['/ingest/detection']['post']['responses']['201']['content']['application/json']['schema']['properties']
           assert {'accepted', 'kind', 'id', 'replayed'} <= set(di), set(di)
+          assert '/dashboard/detections' in d['paths'], 'route dashboard/detections absente'
+          dv = d['paths']['/dashboard/detections']['get']['responses']['200']['content']['application/json']['schema']['properties']['detections']['items']['properties']
+          assert {'id', 'ref', 'mitre', 'source_ip', 'ack_status'} <= set(dv), set(dv)
           print('CTI + SLA + santé + accept + registre + audit + CSV + incident-SLA + posture-tenant + worklist + cycle-de-vie + remediation + scorecard + rapport + notifications + scan-all + webhook + journal + détection OK — contrat complet')
           PY
 
