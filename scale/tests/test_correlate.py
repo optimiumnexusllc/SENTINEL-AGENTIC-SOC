@@ -222,6 +222,61 @@ class TestExfiltrationCorrelation(unittest.TestCase):
         self.assertEqual(out[0]["finding"]["mitre"], "T1041")
 
 
+def file_change(tenant, host, path, ts_ms, action="modified"):
+    """Evenement fichier denotant une modification (action configurable)."""
+    env = _envelope(
+        "file", severity_id=4, time=None, message="fim", feature="test",
+        tenant=tenant, raw={"action": action}, mitre=None, tactic=None, rule_id="syscheck",
+        device={"hostname": host, "uid": None, "ip": None},
+        observables=[{"type": "file", "value": path}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+class TestRansomwareCorrelation(unittest.TestCase):
+    THRESHOLD = 50
+
+    def _mass(self, tenant, host, n, base=BASE_MS):
+        return [file_change(tenant, host, f"/srv/share/doc_{i}.xlsx", base + i) for i in range(n)]
+
+    def test_mass_file_modification_is_ransomware(self):
+        out = corr.correlate_ransomware(self._mass("corp", "fs01", self.THRESHOLD))
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1486")
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0040")
+        self.assertEqual(out[0]["metadata"]["product"]["feature"], "Correlation")
+        self.assertIn({"type": "host", "value": "fs01"}, out[0]["observables"])
+
+    def test_below_threshold_is_silent(self):
+        out = corr.correlate_ransomware(self._mass("corp", "fs01", self.THRESHOLD - 1))
+        self.assertEqual(out, [])
+
+    def test_same_file_touched_repeatedly_is_not_mass(self):
+        # 60 evenements mais UN seul fichier distinct : pas un chiffrement de masse.
+        evs = [file_change("corp", "fs01", "/srv/share/doc.xlsx", BASE_MS + i) for i in range(60)]
+        self.assertEqual(corr.correlate_ransomware(evs), [])
+
+    def test_non_change_action_ignored(self):
+        # Lectures (pas de modification) -> jamais un rancongiciel.
+        evs = [file_change("corp", "fs01", f"/f/{i}", BASE_MS + i, action="read") for i in range(self.THRESHOLD)]
+        self.assertEqual(corr.correlate_ransomware(evs), [])
+
+    def test_tenant_isolation(self):
+        # Fichiers repartis sur deux tenants : aucun n'atteint le seuil.
+        evs = self._mass("tenant_a", "fs01", self.THRESHOLD) + self._mass("tenant_b", "fs01", self.THRESHOLD - 1)
+        out = corr.correlate_ransomware(evs)
+        self.assertEqual(len(out), 1)  # seul tenant_a atteint le seuil
+
+    def test_spread_outside_window_does_not_trigger(self):
+        evs = [file_change("corp", "fs01", f"/f/{i}", BASE_MS + i * 10_000) for i in range(self.THRESHOLD)]
+        self.assertEqual(corr.correlate_ransomware(evs, window_seconds=120), [])
+
+    def test_no_duplicate_within_same_salvo(self):
+        evs = self._mass("corp", "fs01", self.THRESHOLD + 20)
+        out = corr.correlate_ransomware(evs)
+        self.assertEqual(len([d for d in out if d["finding"]["mitre"] == "T1486"]), 1)
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
@@ -274,6 +329,15 @@ class TestCorrelateBus(unittest.TestCase):
         self.assertEqual(published, {"corp": 1})
         recs = self.bus.backend.read("detections.corp")
         self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1041")
+
+    def test_ransomware_detected_on_the_bus(self):
+        # 50 fichiers distincts modifies sur le meme hote -> T1486 publie.
+        for i in range(50):
+            self.bus.publish(corr.EVENTS_TOPIC, file_change("corp", "fs01", f"/s/{i}", BASE_MS + i), tenant="corp")
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1486")
 
 
 if __name__ == "__main__":

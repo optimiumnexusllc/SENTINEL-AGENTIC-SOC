@@ -1617,6 +1617,21 @@ contrôle déterministe.
 > **+1** (rançongiciel `T1486` → incident `personal_data` **et** `high_risk`) → **API 388**.
 > Capture `rgpd_breach.png`, README + galerie à jour.
 
+> ✅ **SENTINEL — 4ᵉ corrélation : rançongiciel par chiffrement de masse (`T1486`)** :
+> ferme la boucle de la brique RGPD précédente en alimentant réellement le chemin
+> `high_risk`. `RansomwareDetector` (fenêtre glissante par `(tenant, hôte)`) ne dérive
+> `T1486` (TA0040, *critical*) que lorsque le nombre de **fichiers distincts** modifiés/
+> chiffrés dépasse le seuil (50 fichiers / 120 s par défaut) — la signature comportementale
+> du chiffrement de masse. Honnête : un seul fichier touché 60 fois → rien (1 distinct) ;
+> une action de **lecture** → rien (pas une modification) ; dispersion **hors fenêtre** → rien.
+> Lecture de l'action dans `raw` (modified/encrypted/renamed/…) et du chemin via l'observable
+> fichier. Cloisonné par tenant. Intégré à la **boucle du bus** (`correlate_bus` exécute
+> désormais trois détecteurs) et au CLI ; détection dérivée = enveloppe OCSF-lite identique,
+> `T1486` au catalogue. Bout-en-bout : SENTINEL émet `T1486` → `/ingest/detection` → adaptateur
+> → incident `high_risk=true` → notification RGPD art. 34. Tests : `test_correlate.py` **+8**
+> (7 unitaires + 1 boucle du bus) → **Scale 102** ; content 68 inchangé. Capture
+> `ransomware.png`, README + SCALE.md + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

@@ -17,6 +17,10 @@ volume sortant n'est pas, SEUL, une exfiltration (une sauvegarde l'est aussi). O
 l'affirme que lorsque la fenetre prouve, sur le MEME hote, un acces prealable (compte
 valide T1078 ou acces initial TA0001) ET un volume sortant cumule au-dela du seuil.
 
+Un troisieme motif derive `T1486` (rancongiciel) : le chiffrement de masse se signale
+par de NOMBREUX fichiers DISTINCTS modifies par un meme hote en peu de temps. Un fichier
+seul ne prouve rien ; seul le compte de fichiers distincts au-dela du seuil fait foi.
+
 Deterministe, stdlib. Cloisonne par tenant (une IP frappant le tenant A ne correle
 jamais avec le tenant B). La detection derivee est une enveloppe OCSF-lite IDENTIQUE
 a celles des connecteurs : meme bus, meme enrichissement ATT&CK, meme playbook
@@ -61,6 +65,23 @@ _EXFIL = ("T1041", "TA0010", "critical", "exfiltration")
 # Champs d'octets sortants reconnus dans l'evenement d'origine (env["raw"]).
 _EGRESS_BYTE_KEYS = ("bytes_out", "bytes_sent", "out_bytes", "tx_bytes", "egress_bytes")
 _OUTBOUND_DIRECTIONS = ("out", "outbound", "egress", "tx")
+
+# Correlation rancongiciel : le chiffrement de masse laisse une signature comportementale
+# nette -- de NOMBREUX fichiers DISTINCTS modifies/chiffres/renommes par le meme hote en
+# peu de temps. Un seul fichier modifie n'est rien ; c'est le volume de fichiers distincts
+# qui fait la preuve. On ne derive T1486 que des evenements fichier portant une action de
+# changement ET un chemin, au-dela d'un seuil de fichiers distincts dans la fenetre.
+FILE_FAMILY = "file"
+RANSOMWARE_WINDOW_SECONDS = 120
+RANSOMWARE_MIN_FILES = 50           # nombre de fichiers distincts touches dans la fenetre
+_RANSOMWARE = ("T1486", "TA0040", "critical", "chiffrement de masse")
+# Actions (dans env["raw"]) qui denotent une MODIFICATION de fichier.
+_FILE_CHANGE_ACTIONS = (
+    "modified", "modify", "encrypted", "encrypt", "renamed", "rename",
+    "changed", "written", "write", "deleted", "delete",
+)
+_FILE_ACTION_KEYS = ("action", "event", "event_type", "operation")
+_FILE_PATH_FIELDS = ("file", "path", "filepath", "filename")
 
 
 def _obs_value(env, types):
@@ -157,6 +178,37 @@ def _exfil_signal(env):
     if finding.get("mitre") == ACCESS_TECHNIQUE or finding.get("tactic") == INITIAL_ACCESS_TACTIC:
         return (tenant, host, int(ts), ACCESS, 0)
     return None
+
+
+def _file_action(raw):
+    """Action de changement de fichier lue dans l'evenement d'origine, '' si aucune."""
+    if not isinstance(raw, dict):
+        return ""
+    for k in _FILE_ACTION_KEYS:
+        v = raw.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip().lower()
+    return ""
+
+
+def _file_change_signal(env):
+    """(tenant, hote, ts_ms, chemin) si l'enveloppe est un evenement FICHIER denotant une
+    MODIFICATION (action de changement) avec un chemin exploitable. Sinon None. C'est la
+    brique du compte de fichiers distincts qui prouve un chiffrement de masse."""
+    if not isinstance(env, dict) or env.get("family") != FILE_FAMILY:
+        return None
+    ts = env.get("time_ms")
+    host = _host_value(env)
+    if ts is None or host is None:
+        return None
+    raw = env.get("raw")
+    if _file_action(raw) not in _FILE_CHANGE_ACTIONS:
+        return None
+    path = _obs_value(env, _FILE_PATH_FIELDS)
+    if path in (None, ""):
+        return None
+    tenant = str(env.get("tenant") or "default")
+    return (tenant, host, int(ts), str(path))
 
 
 class CredentialAttackDetector:
@@ -311,10 +363,70 @@ class ExfiltrationDetector:
             observables=_dedupe_observables([("host", host)]))
 
 
+class RansomwareDetector:
+    """Detecteur a fenetre glissante par (tenant, hote). `observe(env)` renvoie la liste
+    (0 ou 1) des detections de rancongiciel declenchees par cet evenement.
+
+    T1486 n'est derive que lorsque le nombre de fichiers DISTINCTS modifies/chiffres par
+    un meme hote depasse le seuil dans la fenetre -- la signature du chiffrement de masse.
+    Un seul fichier modifie ne prouve rien : seul le volume de fichiers distincts compte."""
+
+    def __init__(self, window_seconds=RANSOMWARE_WINDOW_SECONDS, min_files=RANSOMWARE_MIN_FILES):
+        self.window_ms = int(window_seconds) * _MS
+        self.min_files = int(min_files)
+        self._win = {}       # (tenant, hote) -> deque[(ts_ms, chemin)]
+        self._emitted = {}   # (tenant, hote) -> True si deja emis pour cette salve
+
+    def observe(self, env):
+        sig = _file_change_signal(env)
+        if sig is None:
+            return []
+        tenant, host, ts, path = sig
+        key = (tenant, host)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, path))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:
+            self._emitted.pop(key, None)
+            return []
+        distinct = {p for _, p in win}
+        if len(distinct) < self.min_files:
+            return []
+        if self._emitted.get(key):
+            return []                     # une seule detection par salve et par hote
+        self._emitted[key] = True
+        return [self._detection(tenant, host, ts, len(distinct))]
+
+    def _detection(self, tenant, host, ts, count):
+        window_s = self.window_ms // _MS
+        subtech, tactic, sev, label = _RANSOMWARE
+        msg = f"Correlation {label} : {host} -> {count} fichiers distincts modifies en {window_s}s"
+        return _envelope(
+            FILE_FAMILY, severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "host": host, "distinct_files": count,
+                 "window_seconds": window_s},
+            mitre=subtech, tactic=tactic, rule_id="ransomware",
+            device={"hostname": host, "uid": None, "ip": None},
+            observables=_dedupe_observables([("host", host)]))
+
+
 def correlate(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
     detections derivees, dans l'ordre de declenchement."""
     det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_ransomware(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur de rancongiciel neuf et renvoie
+    toutes les detections T1486 derivees, dans l'ordre de declenchement."""
+    det = RansomwareDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -357,6 +469,7 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
             continue
         det = CredentialAttackDetector(**kwargs)
         exfil = ExfiltrationDetector()
+        ransomware = RansomwareDetector()
         published, last_off = 0, cons.committed()
         for off, rec in records:
             v = rec.get("v")
@@ -364,6 +477,9 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
                 bus.publish(dest, d, tenant=tenant)
                 published += 1
             for d in exfil.observe(v):
+                bus.publish(dest, d, tenant=tenant)
+                published += 1
+            for d in ransomware.observe(v):
                 bus.publish(dest, d, tenant=tenant)
                 published += 1
             last_off = off + 1
@@ -385,7 +501,7 @@ def _main(argv=None):
     finally:
         if stream is not sys.stdin:
             stream.close()
-    for d in correlate(envs) + correlate_exfil(envs):
+    for d in correlate(envs) + correlate_exfil(envs) + correlate_ransomware(envs):
         sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n")
     return 0
 
