@@ -344,3 +344,36 @@ body {
     border-color: #000;
   }
 }
+
+/* Sparkline de la note dans l'historique : courbe cliquable + liste de liens. */
+.sparkline {
+  margin: 0 0 1rem;
+  color: var(--accent, #22c55e);
+}
+.sparkline figcaption {
+  font-size: 0.85rem;
+  color: var(--muted, #9bb3c7);
+  margin-bottom: 0.25rem;
+}
+.sparkline svg a {
+  cursor: pointer;
+}
+.sparkline-points {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+}
+.sparkline-points a {
+  color: var(--muted, #9bb3c7);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.sparkline-points a:hover,
+.sparkline-points a:focus-visible {
+  color: var(--accent, #22c55e);
+  border-bottom-color: currentColor;
+}

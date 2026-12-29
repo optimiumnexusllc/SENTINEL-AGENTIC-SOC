@@ -1619,6 +1619,18 @@ contrôle déterministe.
 > (API 381 inchangée). OpenAPI : `score` ajouté aux items de `/dashboard/report/snapshots`
 > + smoke CI, capture `sparkline.png`.
 
+> ✅ **Vigie — sparkline navigable (chaque point → rapport figé)** : la mini-courbe
+> devient un moyen de navigation. Chaque point renvoie au rapport **figé et scellé** de
+> sa période (`/reports/{period}`, même cible que la ligne du tableau). Accessibilité :
+> la courbe SVG reste **décorative** (`aria-hidden`), et la navigation passe par une
+> **liste de liens réels** (`<ul class="sparkline-points">`) — focusables au clavier,
+> lus par le lecteur d'écran, chaque lien portant période **et** note en texte (le sens
+> n'est jamais porté par la couleur ni la position seule). Points SVG cliquables à la
+> souris (`tabIndex=-1`, cible de clic élargie). Style discret dans `globals.css`.
+> `ScoreSparkline.test` réécrit **+2** (un lien par instantané mesuré, href correct
+> ancien→récent, note en `aria-label` ; garde < 2 points). Portail **166** (API 381
+> inchangée). Capture `sparkline.png` actualisée.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

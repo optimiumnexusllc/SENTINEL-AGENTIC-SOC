@@ -36,30 +36,32 @@ dots = ""
 for i, (x, y, p, s) in enumerate(pts):
     r = 6 if i == len(pts) - 1 else 4
     dots += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r}" fill="{GREEN}"/>'
-    dots += t(x, gy + gh + 22, SUB, p[-2:], 10, True, "400", "middle")
+    # Periode cliquable (soulignee, couleur de lien) -> rapport fige de la periode.
+    dots += (f'<text x="{x:.0f}" y="{gy + gh + 24}" fill="{CYAN}" font-size="11" text-anchor="middle" '
+             f'font-family="{MONO}" text-decoration="underline">{p}</text>')
     dots += t(x, y - 12, INK, str(s), 11, True, "700", "middle")
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
-{t(40, 46, INK, "Sparkline : la trajectoire de la note en un trait", 22, False, "700")}
-{t(40, 74, SUB, "Dans la page d'historique, une mini-courbe resume l'evolution mensuelle de la note. SVG inline, pur, avec alternative textuelle accessible.", 12)}
+{t(40, 46, INK, "Sparkline navigable : la trajectoire de la note, cliquable", 22, False, "700")}
+{t(40, 74, SUB, "Dans la page d'historique, une mini-courbe resume la note mois par mois. Chaque point renvoie au rapport fige de sa periode.", 12)}
 {box(90, 128, 600, 200, GREEN)}
 {t(110, 150 - 6, SUB, "Evolution de la note : 62 (2026-07) -&gt; 91 (2026-11)", 12, False, "700")}
 <polyline points="{poly}" fill="none" stroke="{GREEN}" stroke-width="3"/>
 {dots}
 
 {box(720, 128, 420, 200, CYAN)}
-{t(744, 156, INK, "Honnete &amp; accessible", 14, False, "700")}
-{t(744, 184, SUB, "• Scores lus du plus ANCIEN (gauche)", 11)}
-{t(756, 202, SUB, "au plus RECENT (droite).", 11)}
-{t(744, 226, SUB, "• Serie vide -&gt; rien (aucun point", 11)}
-{t(756, 244, SUB, "invente) ; &lt; 2 points -&gt; pas de courbe.", 11)}
-{t(744, 268, SUB, "• Serie plate -&gt; ligne mediane (pas de", 11)}
-{t(756, 286, SUB, "division par zero).", 11)}
-{t(744, 310, SUB, "• La serie est donnee en texte (aria-", 11)}
-{t(756, 328 - 6, SUB, "label) : jamais la couleur seule (WCAG).", 11)}
+{t(744, 156, INK, "Navigable &amp; accessible", 14, False, "700")}
+{t(744, 184, SUB, "• Chaque point / periode -&gt; /reports/", 11)}
+{t(756, 202, SUB, "{{period}} (rapport fige scelle).", 11)}
+{t(744, 226, SUB, "• Liste de liens reels : focusables au", 11)}
+{t(756, 244, SUB, "clavier, lus par le lecteur d'ecran.", 11)}
+{t(744, 268, SUB, "• Courbe decorative (aria-hidden) ; sens", 11)}
+{t(756, 286, SUB, "jamais par la couleur/position seule.", 11)}
+{t(744, 310, SUB, "• &lt; 2 points mesures -&gt; rien (aucune", 11)}
+{t(756, 328 - 6, SUB, "courbe inventee).", 11)}
 
-{t(40, 372, SUB, "Module pur lib/sparkline.ts -&gt; composant ScoreSparkline (figure + figcaption). Tests : 5 unitaires + 2 composant. Portail 166.", 10.5)}
+{t(40, 372, SUB, "Module pur lib/sparkline.ts -&gt; composant ScoreSparkline (SVG + liste de liens). Tests : 5 unitaires + 2 composant. Portail 166.", 10.5)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "sparkline.png")

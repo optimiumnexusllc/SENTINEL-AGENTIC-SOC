@@ -4,25 +4,37 @@ import type { ReportSnapshotMeta } from '@/lib/types';
 
 const DOT_R = 2.2;
 const LAST_DOT_R = 3.4;
+const HIT_R = 7; // cible de clic invisible, confortable à la souris
 const MIN_POINTS = 2;
+
+type Measured = ReportSnapshotMeta & { score: number };
+
+function hasScore(s: ReportSnapshotMeta): s is Measured {
+  return typeof s.score === 'number';
+}
+
+function reportHref(period: string): string {
+  return `/reports/${period}`;
+}
 
 /**
  * Mini-courbe (sparkline) de la note sur les derniers instantanés mensuels. Les
  * instantanés arrivent du plus RÉCENT au plus ancien ; on les retourne pour lire la
- * courbe de gauche (ancien) à droite (récent). Accessibilité : la série est aussi
- * donnée en texte (la courbe est décorative, `aria-hidden`), jamais la couleur seule.
+ * courbe de gauche (ancien) à droite (récent).
+ *
+ * Navigable : chaque point renvoie au rapport figé de sa période. Accessibilité : la
+ * courbe SVG est purement décorative (`aria-hidden`), et la série + la navigation sont
+ * données en texte par une liste de liens réels (focusables au clavier, lus par les
+ * lecteurs d'écran) — le sens n'est jamais porté par la couleur ni la position seules.
  */
 export function ScoreSparkline({ snapshots }: { snapshots: ReportSnapshotMeta[] }): ReactElement | null {
-  const series = snapshots
-    .filter((s): s is ReportSnapshotMeta & { score: number } => typeof s.score === 'number')
-    .slice()
-    .reverse(); // ancien -> récent
+  const series = snapshots.filter(hasScore).slice().reverse(); // ancien -> récent
   if (series.length < MIN_POINTS) return null;
 
   const spark = buildSparkline(series.map((s) => s.score));
-  const textual = series.map((s) => `${s.period} : ${s.score}`).join(', ');
   const first = series[0];
   const last = series[series.length - 1];
+  const lastIndex = series.length - 1;
 
   return (
     <figure className="sparkline">
@@ -33,17 +45,25 @@ export function ScoreSparkline({ snapshots }: { snapshots: ReportSnapshotMeta[] 
         viewBox={`0 0 ${spark.width} ${spark.height}`}
         width={spark.width}
         height={spark.height}
-        role="img"
-        aria-label={`Courbe de la note mensuelle : ${textual}`}
+        aria-hidden="true"
       >
-        <polyline points={spark.points} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" />
-        {spark.dots.map((d) => (
-          <circle key={`${d.x}-${d.y}`} cx={d.x} cy={d.y} r={DOT_R} fill="currentColor" aria-hidden="true" />
+        <polyline points={spark.points} fill="none" stroke="currentColor" strokeWidth="2" />
+        {spark.dots.map((d, i) => (
+          <a key={series[i]?.period ?? `${d.x}-${d.y}`} href={reportHref(series[i]?.period ?? '')} tabIndex={-1}>
+            <circle cx={d.x} cy={d.y} r={i === lastIndex ? LAST_DOT_R : DOT_R} fill="currentColor" />
+            <circle cx={d.x} cy={d.y} r={HIT_R} fill="transparent" />
+          </a>
         ))}
-        {spark.last !== null && (
-          <circle cx={spark.last.x} cy={spark.last.y} r={LAST_DOT_R} fill="currentColor" aria-hidden="true" />
-        )}
       </svg>
+      <ul className="sparkline-points" aria-label="Notes mensuelles, de la plus ancienne à la plus récente">
+        {series.map((s) => (
+          <li key={s.period}>
+            <a href={reportHref(s.period)} aria-label={`Rapport figé de ${s.period}, note ${s.score}`}>
+              {s.period} ({s.score})
+            </a>
+          </li>
+        ))}
+      </ul>
     </figure>
   );
 }
