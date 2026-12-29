@@ -1,0 +1,30 @@
+# Pont bus -> Vigie : lit detections.<tenant> du bus semantique et POST chaque
+# detection corrélée sur l'API Vigie (POST /v1/ingest/detection). Draine ce qui est
+# disponible puis sort (one-shot) ; declenche par le .timer. Idempotent (cle par
+# offset de bus) : une re-execution ne cree pas de doublon cote Vigie.
+#
+# Durcissement : utilisateur dedie, systeme en lecture seule, pas de nouveaux
+# privileges. Le secret du client machine (role ingest) est fourni via un
+# EnvironmentFile hors depot (provisionne par OpenBao), JAMAIS en clair ici.
+[Unit]
+Description=SENTINEL detection forwarder (bus -> Vigie ingest)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=sentinel
+Group=sentinel
+# Variables non secretes (bus, URL API, OIDC) :
+EnvironmentFile=/etc/sentinel-soc/scale.env
+# Secret du client machine (FORWARD_CLIENT_ID / FORWARD_CLIENT_SECRET), mode 0400 :
+EnvironmentFile=/etc/sentinel-soc/forward-client.env
+ExecStart=/usr/bin/python3 /opt/sentinel-soc/scale/sentinel_detection_forwarder.py
+# Durcissement
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sentinel-soc/scale/bus
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=

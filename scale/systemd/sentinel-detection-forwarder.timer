@@ -1,0 +1,14 @@
+# Declenche le pont bus -> Vigie toutes les minutes (persistant : rattrape un
+# creneau manque apres un arret). Le service est one-shot et idempotent, donc un
+# chevauchement ou un rattrapage est sans danger.
+[Unit]
+Description=Declenche periodiquement le pont de detections SENTINEL -> Vigie
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=60
+Persistent=true
+Unit=sentinel-detection-forwarder.service
+
+[Install]
+WantedBy=timers.target

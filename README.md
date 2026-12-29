@@ -255,6 +255,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Pont SENTINEL → Vigie — une détection corrélée du bus devient un incident + plan SOAR dans le portail managé, tenant résolu par slug validé, idempotent](vigie/docs/screenshots/detection_bridge.png)
 
+![Pont d'exécution (forwarder) — lit detections.<tenant> du bus et POST /ingest/detection, offsets exactement-une-fois, déployé en unité systemd](vigie/docs/screenshots/forwarder.png)
+
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).
 
 ---
@@ -292,7 +294,7 @@ Chaque *commit* est validé automatiquement par l'intégration continue ([`.gith
 
 ![Correctif reverse_proxy — démarrage robuste du frontal nginx](docs/screenshots/reverse-proxy-fix.png)
 - **Diagnostic `check`** — [`tests/test_check_command.sh`](tests/test_check_command.sh) (9 cas) couvre les blocages (port tenu, mauvaise série Wazuh, état mixte, cumul) **et** la posture de sécurité : `ADMIN_CIDR=any` est signalé comme recommandation de durcissement (SSH + API 55000 ouverts) sans bloquer l'installation, tandis qu'un CIDR restreint est confirmé OK.
-- **Édition Scale** — 72 tests : le bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités), **les connecteurs multi-source** (`test_connectors.py` : parité de schéma des **10 sources**, mappings ATT&CK CloudTrail/Entra/Okta/Google Workspace/Microsoft 365/CrowdStrike/Cloudflare/GitHub/Proofpoint (dont sous-techniques), robustesse, intégration bus multi-source) **le corrélateur multi-événements** (`test_correlate.py` : pulvérisation/devinette/bourrage, cloisonnement tenant, fenêtre glissante, déduplication) **et le banc d'essai de débit** (`test_bench.py` : les événements synthétiques traversent le vrai pipeline sans erreur, consommation sans perte, bout-en-bout sans rejet, nettoyage du répertoire temporaire).
+- **Édition Scale** — 79 tests : le bus sémantique (offsets, isolation tenant, DLQ, replay, rotation de segment, lecture résiliente, normalisation OCSF, capacités), **les connecteurs multi-source** (`test_connectors.py` : parité de schéma des **10 sources**, mappings ATT&CK CloudTrail/Entra/Okta/Google Workspace/Microsoft 365/CrowdStrike/Cloudflare/GitHub/Proofpoint (dont sous-techniques), robustesse, intégration bus multi-source) **le corrélateur multi-événements** (`test_correlate.py` : pulvérisation/devinette/bourrage, cloisonnement tenant, fenêtre glissante, déduplication, boucle du bus), **le pont bus → Vigie** (`test_detection_forwarder.py` : idempotence par offset, blocage/retente sur échec transitoire, saut du 404, isolation inter-topics) **et le banc d'essai de débit** (`test_bench.py` : les événements synthétiques traversent le vrai pipeline sans erreur, consommation sans perte, bout-en-bout sans rejet, nettoyage du répertoire temporaire).
 - **Pack de contenu** — 68 tests stdlib (CTI, store, Atomic, playbooks, scoring de priorité, fuzz) dont la **bibliothèque de détection ATT&CK** (`test_detections.py` : intégrité du catalogue de 74 techniques, cohérence de la couverture, enrichissement OCSF trié par sévérité, robustesse aux entrées hostiles).
 - **Cohérence de version** — `VERSION`, la version de l'installateur **et le badge du README** sont alignés (garde CI anti-dérive).
 - **Installateur prêt à l'emploi** — `bootstrap.sh` et les installateurs sont versionnés **exécutables** (une garde CI vérifie le bit `+x`), donc `sudo ./bootstrap.sh` fonctionne dès le `git clone`.

@@ -1491,6 +1491,22 @@ contrôle déterministe.
 > sans rôle, 404 tenant inconnu) → **API 356**, RLS 16+rétention. OpenAPI `/ingest/detection`
 > + smoke CI, RUNBOOK §4b, capture `detection_bridge.png`.
 
+> ✅ **SENTINEL — pont d'exécution bus → Vigie (forwarder)** : la glue qui fait
+> **vraiment tourner** la boucle inter-produits de bout en bout. Module
+> `scale/sentinel_detection_forwarder.py` (stdlib, urllib) : `forward(bus, post, …)`
+> consomme chaque topic `detections.<tenant>` et POST chaque détection sur
+> `POST /v1/ingest/detection` (jeton machine `client_credentials`, rôle `ingest`).
+> **Exactement-une-fois** : clé `Idempotency-Key = "<tenant>:<offset>"` déterministe
+> par position de bus (rejeu → même incident, `replayed=true`) ; l'offset n'avance
+> que sur `2xx` (accepté) ou `404` (tenant inconnu, terminal), un échec transitoire
+> (`5xx`/réseau) **bloque et retente** (rien perdu). Le POST est **injecté** (testable
+> sans réseau) ; `_main` câble le vrai jeton OIDC + un POST urllib. Déployé en unité
+> **systemd one-shot + timer** (`scale/systemd/`, durcie : user dédié, FS read-only,
+> caps vides, secret via OpenBao). Tests : `test_detection_forwarder.py` **+7**
+> (idempotence par offset, blocage/retente sur 5xx, commit partiel après succès, saut
+> 404, isolation inter-topics, DLQ ignorée) → Scale **79 tests**. README + SCALE.md,
+> capture `forwarder.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.
