@@ -1591,6 +1591,17 @@ contrôle déterministe.
 > art. 33, absente si pas d'échéance) → **portail 172**. Capture `reg_pill.png`, README +
 > galerie à jour.
 
+> ✅ **Vigie — bandeau d'alerte réglementaire en tête de la liste** : dès qu'au moins une
+> notification réglementaire est **dépassée**, un bandeau d'alerte (`role="alert"`) apparaît
+> en tête de la liste des incidents, au même niveau que le bandeau SLA — « Notification
+> réglementaire : N en retard · M à échéance proche ». Une échéance seulement **proche**
+> donne un simple avis (`role="status"`), aucun bruit si rien n'est en cours. Helper **pur**
+> `regulatorySummary(pending)` → `{ overdue, dueSoon }` (ignore les états non actifs).
+> Récupération non bloquante partagée avec les pastilles (une seule lecture de
+> `/incidents/deadlines`). Déterministe, aucun changement de contrat. Tests :
+> `reg-deadline.test` **+2** (comptage dépassé/proche, série vide) → **portail 174**.
+> Capture `reg_pill.png` enrichie du bandeau, README à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

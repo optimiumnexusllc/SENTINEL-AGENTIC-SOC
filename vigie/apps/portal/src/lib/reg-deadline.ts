@@ -48,6 +48,28 @@ const STATE_LABEL: Record<DeadlineState, string> = {
   conditional: 'Sous conditions',
 };
 
+export interface RegulatorySummary {
+  overdue: number; // notifications dont l'échéance est dépassée
+  dueSoon: number; // notifications dont l'échéance approche
+}
+
+const ZERO = 0;
+const ONE = 1;
+
+/**
+ * Compte, sur l'ensemble des échéances en cours, celles qui sont dépassées et celles
+ * qui approchent. Sert à décider s'il faut alerter en tête de liste. Pur, déterministe.
+ */
+export function regulatorySummary(pending: readonly PendingDeadline[]): RegulatorySummary {
+  return pending.reduce(
+    (acc, d) => ({
+      overdue: acc.overdue + (d.state === 'overdue' ? ONE : ZERO),
+      dueSoon: acc.dueSoon + (d.state === 'due_soon' ? ONE : ZERO),
+    }),
+    { overdue: ZERO, dueSoon: ZERO },
+  );
+}
+
 export interface DeadlineBadge {
   tone: DeadlineState; // pour le style uniquement ; le sens est dans `label`/`srText`
   label: string; // ex. « art. 33 — Échéance proche »

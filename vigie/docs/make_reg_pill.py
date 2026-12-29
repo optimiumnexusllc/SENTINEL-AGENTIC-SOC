@@ -55,7 +55,9 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <rect width="{W}" height="{H}" fill="{BG}"/>
 {t(40, 46, INK, "Echeance reglementaire en un coup d'oeil, dans la liste des incidents", 22, False, "700")}
 {t(40, 74, SUB, "La liste fait remonter, par incident, l'echeance reglementaire la PLUS urgente (depasse &gt; proche &gt; a venir), reliee au dossier.", 12)}
-{box(40, 120, 1100, 190, "#24324a")}
+<rect x="40" y="94" width="1100" height="26" rx="6" fill="#2a1518" stroke="{RED}"/>
+{t(54, 111, RED, "\u26a0 Notification reglementaire : 1 en retard \u00b7 1 a echeance proche", 12, False, "700")}
+{box(40, 128, 1100, 182, "#24324a")}
 {head}
 <line x1="56" y1="162" x2="1124" y2="162" stroke="#24324a"/>
 {body}
@@ -63,7 +65,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {box(40, 330, 1100, 86, VIOLET)}
 {t(64, 358, INK, "Honnete &amp; accessible", 13.5, False, "700")}
 {t(64, 382, SUB, "• Donnees reelles de l'API (/incidents/deadlines) : aucune echeance inventee ; serie vide -&gt; aucune pastille.", 11)}
-{t(64, 402, SUB, "• Le sens est dans le TEXTE (libelle + phrase lecteur d'ecran avec heures restantes) ; la couleur n'est qu'un renfort (WCAG). Portail 172.", 11)}
+{t(64, 402, SUB, "• Le sens est dans le TEXTE (libelle + phrase lecteur d'ecran avec heures restantes) ; la couleur n'est qu'un renfort (WCAG). Portail 174.", 11)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "reg_pill.png")

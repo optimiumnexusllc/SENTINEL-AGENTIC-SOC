@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { auth } from '@/auth';
 import { listIncidents, getIncidentSlaSummary, getIncidentMetrics, getOpenDeadlines } from '@/lib/api';
 import type { IncidentSlaSummary, IncidentLifecycleSummary, PendingDeadline } from '@/lib/types';
-import { soonestDeadlineByRef } from '@/lib/reg-deadline';
+import { soonestDeadlineByRef, regulatorySummary } from '@/lib/reg-deadline';
 import { IncidentsTable } from '@/components/IncidentsTable';
 
 export const dynamic = 'force-dynamic';
@@ -54,22 +54,41 @@ export default async function IncidentsPage({
     }
   };
   // Échéances réglementaires en cours (RGPD art. 33, etc.) : indicatif, non bloquant.
-  const safeDeadlines = async (): Promise<ReadonlyMap<string, PendingDeadline>> => {
+  const safePending = async (): Promise<readonly PendingDeadline[]> => {
     try {
-      const open = await getOpenDeadlines(token);
-      return soonestDeadlineByRef(open.pending);
+      return (await getOpenDeadlines(token)).pending;
     } catch {
-      return new Map<string, PendingDeadline>();
+      return [];
     }
   };
-  const [items, sla, metrics, deadlines] = await Promise.all([
+  const [items, sla, metrics, pending] = await Promise.all([
     listIncidents(token),
     safeSla(),
     safeMetrics(),
-    safeDeadlines(),
+    safePending(),
   ]);
+  const deadlines = soonestDeadlineByRef(pending);
+  const regSummary = regulatorySummary(pending);
   const slaWarning = sla !== null && sla.overdue > 0;
   const fmt = (m: number | null): string => (m === null ? '—' : `${m} min`);
+
+  // Alerte réglementaire en tête de liste : une notification DÉPASSÉE est une alerte
+  // (role=alert) ; une échéance seulement proche est un simple avis (role=status).
+  const regDueSoonSuffix = regSummary.dueSoon > 0 ? ` · ${regSummary.dueSoon} à échéance proche` : '';
+  let regBanner: { tone: string; role: 'alert' | 'status'; text: string } | null = null;
+  if (regSummary.overdue > 0) {
+    regBanner = {
+      tone: 'banner-warn',
+      role: 'alert',
+      text: `Notification réglementaire : ${regSummary.overdue} en retard${regDueSoonSuffix}`,
+    };
+  } else if (regSummary.dueSoon > 0) {
+    regBanner = {
+      tone: 'banner-ok',
+      role: 'status',
+      text: `Notification réglementaire : ${regSummary.dueSoon} à échéance proche`,
+    };
+  }
 
   return (
     <section>
@@ -77,6 +96,11 @@ export default async function IncidentsPage({
       {ackMsg && (
         <p role="status" className={sp.ack === 'ok' ? 'banner banner-ok' : 'banner banner-warn'}>
           {ackMsg}
+        </p>
+      )}
+      {regBanner !== null && (
+        <p role={regBanner.role} className={`banner ${regBanner.tone}`}>
+          {regBanner.text}
         </p>
       )}
       {sla !== null && (

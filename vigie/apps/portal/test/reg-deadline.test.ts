@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { soonestDeadlineByRef, deadlineBadge } from '@/lib/reg-deadline';
+import { soonestDeadlineByRef, deadlineBadge, regulatorySummary } from '@/lib/reg-deadline';
 import type { PendingDeadline } from '@/lib/types';
 
 const REMAIN_18 = 18;
@@ -42,6 +42,27 @@ describe('soonestDeadlineByRef', () => {
 
   it('série vide → carte vide (aucune échéance inventée)', () => {
     expect(soonestDeadlineByRef([]).size).toBe(0);
+  });
+});
+
+describe('regulatorySummary', () => {
+  const TWO = 2;
+  const ONE = 1;
+
+  it('compte les échéances dépassées et proches (ignore les autres états)', () => {
+    const s = regulatorySummary([
+      pd({ state: 'overdue' }),
+      pd({ state: 'overdue' }),
+      pd({ state: 'due_soon' }),
+      pd({ state: 'upcoming' }),
+      pd({ state: 'conditional' }),
+    ]);
+    expect(s.overdue).toBe(TWO);
+    expect(s.dueSoon).toBe(ONE);
+  });
+
+  it('série vide → aucun compte (0, 0)', () => {
+    expect(regulatorySummary([])).toEqual({ overdue: 0, dueSoon: 0 });
   });
 });
 
