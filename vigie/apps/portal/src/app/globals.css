@@ -414,3 +414,21 @@ body {
   color: #9bb3c7;
   font-style: italic;
 }
+
+/* Tuile de posture d'accueil : note + tendance + sparkline regroupées. */
+.posture-tile {
+  border: 1px solid #24324a;
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  background: #0e1626;
+}
+.posture-tile > .banner {
+  margin-top: 0;
+}
+.posture-tile .trend-badge {
+  margin: 0.4rem 0;
+}
+.posture-tile .sparkline {
+  margin-bottom: 0;
+}

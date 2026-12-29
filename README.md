@@ -267,6 +267,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Instantanés scellés — condensat SHA-256 canonique posé à l'émission et vérifiable à tout moment : toute altération en base est détectée (historique infalsifiable)](vigie/docs/screenshots/report_seal.png)
 
+![Tuile de posture d'accueil — regroupe en un bloc la note globale (A→F + score/100), sa tendance mensuelle (▲/▼/▬ vs le dernier instantané scellé) et la sparkline navigable des instantanés (chaque point → rapport figé) ; l'instant, la trajectoire et le lien d'un coup d'œil, sens porté par le texte (WCAG)](vigie/docs/screenshots/posture_tile.png)
+
 ![Badge de tendance de la note — direction ▲/▼/▬ et écart vs le dernier instantané mensuel scellé ; sans référence, direction « none » honnête](vigie/docs/screenshots/trend_badge.png)
 
 ![Sparkline navigable de la note — mini-courbe des instantanés mensuels (ancien→récent) dont chaque point renvoie au rapport figé scellé `/reports/{période}` ; liste de liens réels focusables au clavier et lus par le lecteur d'écran, courbe SVG décorative (aria-hidden), sens jamais porté par la couleur/position seule (WCAG) ; < 2 points mesurés → pas de courbe inventée](vigie/docs/screenshots/sparkline.png)

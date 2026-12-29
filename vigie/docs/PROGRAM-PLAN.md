@@ -1632,6 +1632,19 @@ contrôle déterministe.
 > (7 unitaires + 1 boucle du bus) → **Scale 102** ; content 68 inchangé. Capture
 > `ransomware.png`, README + SCALE.md + galerie à jour.
 
+> ✅ **Vigie — tuile de posture d'accueil (note + tendance + sparkline en un bloc)** :
+> consolide la vue « d'un coup d'œil » sur la page d'accueil. Nouveau composant `PostureTile`
+> regroupant dans une seule `<section aria-label="Posture de sécurité">` la **note globale**
+> (A→F + score/100), la **tendance** mensuelle (`TrendBadge`, masquée si direction `none`) et
+> la **sparkline navigable** (`ScoreSparkline`, chaque point → rapport figé). Pour éviter de
+> dupliquer l'en-tête, `ScorecardBadge` reçoit une prop rétro-compatible `showHeadline`
+> (défaut `true`) : la page d'accueil l'affiche désormais **sans** en-tête (la tuile le porte)
+> tout en gardant ses KPI détaillés (MTTA/MTTR, SLA). Instantanés récupérés de façon **non
+> bloquante** (`getReportSnapshots`, échec → tuile sans courbe). Sens porté par le texte
+> (WCAG). Aucun changement de contrat. Tests : `PostureTile.test` **+2** (composition note/
+> tendance/sparkline, tendance omise si `none`) → **portail 176**, `tsc` propre. Capture
+> `posture_tile.png`, README + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getScoreTrend } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getScoreTrend, getReportSnapshots } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
+import { PostureTile } from '@/components/PostureTile';
 import { ScorecardBadge } from '@/components/ScorecardBadge';
-import { TrendBadge } from '@/components/TrendBadge';
 import { NotificationsPanel } from '@/components/NotificationsPanel';
 import { DetectionsPanel } from '@/components/DetectionsPanel';
-import type { Worklist, Scorecard, Notification, DetectionsView, ScoreTrend } from '@/lib/types';
+import type { Worklist, Scorecard, Notification, DetectionsView, ScoreTrend, ReportSnapshotMeta } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,12 +66,21 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const trend = await safeTrend();
+  // Instantanés mensuels pour la sparkline de la tuile : indicatifs, non bloquants.
+  const safeSnapshots = async (): Promise<ReportSnapshotMeta[]> => {
+    try {
+      return await getReportSnapshots(token);
+    } catch {
+      return [];
+    }
+  };
+  const snapshots = await safeSnapshots();
   return (
     <section>
       <h1>Tableau de bord</h1>
       <NotificationsPanel notifications={notifications} />
-      {scorecard && <ScorecardBadge scorecard={scorecard} />}
-      {trend && trend.direction !== 'none' && <TrendBadge trend={trend} />}
+      {scorecard && <PostureTile scorecard={scorecard} trend={trend} snapshots={snapshots} />}
+      {scorecard && <ScorecardBadge scorecard={scorecard} showHeadline={false} />}
       <p>
         <a href="/reports">Rapport exécutif (imprimable / PDF) →</a>
       </p>
