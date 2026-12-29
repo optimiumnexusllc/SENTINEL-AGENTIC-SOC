@@ -1,12 +1,13 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getScoreTrend } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
 import { ScorecardBadge } from '@/components/ScorecardBadge';
+import { TrendBadge } from '@/components/TrendBadge';
 import { NotificationsPanel } from '@/components/NotificationsPanel';
 import { DetectionsPanel } from '@/components/DetectionsPanel';
-import type { Worklist, Scorecard, Notification, DetectionsView } from '@/lib/types';
+import type { Worklist, Scorecard, Notification, DetectionsView, ScoreTrend } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,11 +57,21 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const detections = await safeDetections();
+  // Tendance de la note : indicative ; n'affichée que s'il y a une référence mensuelle.
+  const safeTrend = async (): Promise<ScoreTrend | null> => {
+    try {
+      return await getScoreTrend(token);
+    } catch {
+      return null;
+    }
+  };
+  const trend = await safeTrend();
   return (
     <section>
       <h1>Tableau de bord</h1>
       <NotificationsPanel notifications={notifications} />
       {scorecard && <ScorecardBadge scorecard={scorecard} />}
+      {trend && trend.direction !== 'none' && <TrendBadge trend={trend} />}
       <p>
         <a href="/reports">Rapport exécutif (imprimable / PDF) →</a>
       </p>

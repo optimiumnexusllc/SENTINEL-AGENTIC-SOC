@@ -16,6 +16,7 @@ import { buildScorecard, type Scorecard, type ScorecardInput } from './scorecard
 import { buildExecutiveReport, type ExecutiveReport } from './report';
 import { buildDetectionsView, type DetectionsView, type DetectionRow } from './detections';
 import { sealDigest } from './seal';
+import { buildScoreTrend, type ScoreTrend } from './trend';
 
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
@@ -213,6 +214,25 @@ export class DashboardService {
    * (MTTR, dépassements SLA, non-assignées). Une lecture RLS par table ; la note
    * est calculée par buildScorecard (déterministe).
    */
+  /**
+   * Tendance de la note : score courant (live) vs score du dernier instantané
+   * mensuel scellé. Une seule lecture RLS ; `buildScoreTrend` (pur) décide la
+   * direction. Sans instantané de référence, direction `none` (honnête).
+   */
+  scoreTrend(tenant: string): Promise<ScoreTrend> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const input = await this.scorecardInput(c, nowMs);
+      const current = buildScorecard(input, nowMs).score;
+      const snap = await c.query<{ score: string | null; period: string }>(
+        `SELECT report->>'score' AS score, period FROM report_snapshot ORDER BY period DESC LIMIT 1`,
+      );
+      const row = snap.rows[0];
+      const previous = row === undefined || row.score === null ? null : Number(row.score);
+      return buildScoreTrend(current, previous, row?.period ?? null);
+    });
+  }
+
   scorecard(tenant: string): Promise<Scorecard> {
     const nowMs = Date.now();
     return this.db.withTenantRead(tenant, async (c: PoolClient) => {

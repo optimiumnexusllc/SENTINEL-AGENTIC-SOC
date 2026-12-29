@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getDashboardSummary, getDetections, getReportSnapshots, getReportSnapshot } from '@/lib/api';
+import { getDashboardSummary, getDetections, getReportSnapshots, getReportSnapshot, getScoreTrend } from '@/lib/api';
 
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
+const TREND_CUR = 84;
+const TREND_PREV = 73;
+const TREND_DELTA = 11;
 
 describe('client API tableau de bord', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -43,5 +46,14 @@ describe('client API tableau de bord', () => {
   it('renvoie null pour un instantané absent (404) sans lever', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: HTTP_NOT_FOUND, json: async () => ({}) }));
     await expect(getReportSnapshot('jeton', '2020-01')).resolves.toBeNull();
+  });
+
+  it('récupère la tendance de la note depuis la bonne route', async () => {
+    const body = { current_score: TREND_CUR, previous_score: TREND_PREV, previous_period: '2026-11', delta: TREND_DELTA, direction: 'up' };
+    const fetchMock = vi.fn().mockResolvedValue({ status: HTTP_OK, json: async () => body });
+    vi.stubGlobal('fetch', fetchMock);
+    const t = await getScoreTrend('jeton');
+    expect(t.direction).toBe('up');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/dashboard/trend');
   });
 });

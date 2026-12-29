@@ -130,6 +130,33 @@ describe('Instantanés mensuels du rapport exécutif', () => {
     expect(res.status).toBe(HttpStatus.NOT_FOUND);
   });
 
+  it('la tendance compare le score courant au dernier instantané (none si aucun)', async () => {
+    const admin = new Pool({
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT) || undefined,
+      database: process.env.PGDATABASE,
+      user: process.env.PGADMINUSER || 'postgres',
+      password: process.env.PGADMINPASSWORD,
+    });
+    // Tenant B n'a (après son instantané réel) qu'un score courant = 100 (état vide).
+    // On force le score de son instantané de référence à REF_SCORE -> tendance « up ».
+    const REF_SCORE = 60;
+    await admin.query(
+      `UPDATE report_snapshot SET report = jsonb_set(report, '{score}', $3::jsonb) WHERE tenant_id = $1 AND period = $2`,
+      [TENANT_B, PERIOD, String(REF_SCORE)],
+    );
+    await admin.end();
+
+    const up = await request(app.getHttpServer())
+      .get('/v1/dashboard/trend')
+      .set('Authorization', `Bearer ${await analyst(TENANT_B)}`);
+    expect(up.status).toBe(HttpStatus.OK);
+    expect(up.body.direction).toBe('up');
+    expect(up.body.previous_score).toBe(REF_SCORE);
+    expect(up.body.previous_period).toBe(PERIOD);
+    expect(up.body.delta).toBeGreaterThan(0);
+  });
+
   it('refuse snapshot-all sans le rôle platform (403)', async () => {
     const res = await request(app.getHttpServer())
       .post('/v1/dashboard/report/snapshot-all')

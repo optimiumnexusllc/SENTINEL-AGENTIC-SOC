@@ -312,6 +312,26 @@ paths:
                       verdict:  { type: string, enum: [ok, degraded] }
                       findings: { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Problem' }
+  /dashboard/trend:
+    get:
+      summary: Tendance de la note de sécurité (vs dernier instantané mensuel)
+      description: >
+        Compare le score courant au score du dernier instantané mensuel scellé.
+        `direction=none` et `delta=null` quand aucun instantané n'existe encore
+        (honnête, jamais un 0 trompeur). Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Tendance
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  current_score:   { type: integer }
+                  previous_score:  { type: integer, nullable: true }
+                  previous_period: { type: string, nullable: true }
+                  delta:           { type: integer, nullable: true }
+                  direction:       { type: string, enum: [up, down, flat, none] }
   /dashboard/detections:
     get:
       summary: Détections SENTINEL du tenant (incidents corrélés, lecture seule)

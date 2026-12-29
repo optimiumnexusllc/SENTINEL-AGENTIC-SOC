@@ -263,6 +263,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Instantanés scellés — condensat SHA-256 canonique posé à l'émission et vérifiable à tout moment : toute altération en base est détectée (historique infalsifiable)](vigie/docs/screenshots/report_seal.png)
 
+![Badge de tendance de la note — direction ▲/▼/▬ et écart vs le dernier instantané mensuel scellé ; sans référence, direction « none » honnête](vigie/docs/screenshots/trend_badge.png)
+
 ![Pont d'exécution (forwarder) — lit detections.<tenant> du bus et POST /ingest/detection, offsets exactement-une-fois, déployé en unité systemd](vigie/docs/screenshots/forwarder.png)
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).

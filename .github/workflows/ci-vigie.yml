@@ -236,6 +236,9 @@ jobs:
           assert '/ingest/detection' in d['paths'], 'route ingest/detection absente'
           di = d['paths']['/ingest/detection']['post']['responses']['201']['content']['application/json']['schema']['properties']
           assert {'accepted', 'kind', 'id', 'replayed'} <= set(di), set(di)
+          assert '/dashboard/trend' in d['paths'], 'route dashboard/trend absente'
+          tr = d['paths']['/dashboard/trend']['get']['responses']['200']['content']['application/json']['schema']['properties']
+          assert {'current_score', 'previous_score', 'delta', 'direction'} <= set(tr), set(tr)
           assert '/dashboard/detections' in d['paths'], 'route dashboard/detections absente'
           dv = d['paths']['/dashboard/detections']['get']['responses']['200']['content']['application/json']['schema']['properties']['detections']['items']['properties']
           assert {'id', 'ref', 'mitre', 'source_ip', 'ack_status'} <= set(dv), set(dv)

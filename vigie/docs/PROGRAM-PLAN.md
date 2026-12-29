@@ -1595,6 +1595,17 @@ contrôle déterministe.
 > → **API 376, RLS 17** (contrôle 17 mis à jour avec digest). OpenAPI (digest + route
 > verify) + smoke CI, RUNBOOK §24, capture `report_seal.png`, portail **156**.
 
+> ✅ **Vigie — badge de tendance de la note (trajectoire sur le tableau de bord)** :
+> exploite les instantanés pour montrer la **direction**. Module pur `dashboard/trend.ts`
+> (`buildScoreTrend` → `up`/`down`/`flat`, et **`none`/`delta=null`** sans instantané de
+> référence, jamais un 0 trompeur). `GET /dashboard/trend` compare le score courant
+> (live) au score du **dernier instantané mensuel scellé** (une lecture RLS). Portail :
+> composant `TrendBadge` (flèche ▲/▼/▬ **et** libellé texte, `aria-label` — sens jamais
+> porté par la couleur seule), monté sur l'accueil et affiché seulement s'il y a une
+> référence. Tests : `trend.spec` **+4** + e2e **+1** (hausse vs instantané forcé) +
+> portail `TrendBadge.test` **+2** + `dashboard-api` **+1** → **API 381, portail 159**.
+> OpenAPI `/dashboard/trend` + smoke CI, capture `trend_badge.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

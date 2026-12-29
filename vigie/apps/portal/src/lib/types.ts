@@ -67,6 +67,14 @@ export interface ReportSnapshotMeta {
   digest: string;
 }
 
+export interface ScoreTrend {
+  current_score: number;
+  previous_score: number | null;
+  previous_period: string | null;
+  delta: number | null;
+  direction: 'up' | 'down' | 'flat' | 'none';
+}
+
 export interface Scorecard {
   at: string;
   grade: 'A' | 'B' | 'C' | 'D' | 'F';

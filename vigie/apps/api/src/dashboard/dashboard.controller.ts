@@ -6,6 +6,7 @@ import type { Worklist } from './worklist';
 import type { Scorecard } from './scorecard';
 import { previousMonthPeriod, type ExecutiveReport } from './report';
 import type { DetectionsView } from './detections';
+import type { ScoreTrend } from './trend';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -46,6 +47,12 @@ export class DashboardController {
   @Get('report')
   report(@Req() req: AuthedRequest): Promise<ExecutiveReport> {
     return this.svc.report(req.auth.tenant);
+  }
+
+  // Tendance de la note : score courant vs dernier instantané mensuel scellé.
+  @Get('trend')
+  trend(@Req() req: AuthedRequest): Promise<ScoreTrend> {
+    return this.svc.scoreTrend(req.auth.tenant);
   }
 
   // Détections d'origine SENTINEL (incidents corrélés), avec technique ATT&CK et IP.

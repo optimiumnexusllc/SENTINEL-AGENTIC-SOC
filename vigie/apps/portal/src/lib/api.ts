@@ -10,6 +10,7 @@ import type {
   Scorecard,
   DetectionsView,
   ReportSnapshotMeta,
+  ScoreTrend,
   ExecutiveReport,
   Notification,
   OpenDeadlines,
@@ -390,6 +391,12 @@ export async function getScorecard(token: string): Promise<Scorecard> {
   const res = await fetch(`${apiBase()}/v1/dashboard/scorecard`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API scorecard a répondu ${res.status}`);
   return (await res.json()) as Scorecard;
+}
+
+export async function getScoreTrend(token: string): Promise<ScoreTrend> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/trend`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API trend a répondu ${res.status}`);
+  return (await res.json()) as ScoreTrend;
 }
 
 export async function getDetections(token: string): Promise<DetectionsView> {
