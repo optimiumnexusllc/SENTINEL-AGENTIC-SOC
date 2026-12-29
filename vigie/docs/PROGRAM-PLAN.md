@@ -1553,6 +1553,22 @@ contrôle déterministe.
 > s'il y a des détections**. Tests : `dashboard-api.test` **+1** (bonne route, parsing)
 > → portail **152**. Typecheck portail propre.
 
+> ✅ **Vigie — rapport exécutif mensuel planifié (instantanés immuables)** : une
+> piste signalée depuis le début. Table `report_snapshot` (RLS, UNIQUE
+> `(tenant_id, period)`) qui **gèle** le rapport exécutif d'une période `YYYY-MM`.
+> Helper pur `previousMonthPeriod` (bascule d'année en janvier, zéro-pad). Service :
+> `snapshotReport` (idempotent, `ON CONFLICT DO NOTHING` → renvoie l'existant sans
+> l'écraser — preuve stable), `listSnapshots`, `getSnapshot`, `snapshotAll` (tous les
+> tenants actifs). Endpoints : `GET /dashboard/report/snapshots` (historique),
+> `GET /dashboard/report/snapshots/{period}` (rapport figé, 404 si absent),
+> `POST /dashboard/report/snapshot-all` (platform, période par défaut = mois précédent).
+> **CronJob mensuel** `report-snapshot-cronjob.yaml` (1er du mois 04h33) + runner
+> `report-snapshot-runner.mjs` (jeton machine platform), enregistrés dans kustomization.
+> Donne un **historique immuable** de la note A→F et une **preuve de production à
+> l'heure** (SLA managé). Tests : `report-period.spec` **+3** + e2e **+6** (génération,
+> idempotence, lecture, isolation, 404, 403) + RLS **contrôle 17** → **API 374, RLS
+> 17**. OpenAPI (3 routes) + smoke CI, RUNBOOK §24, capture `report_snapshots.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

@@ -364,6 +364,27 @@ BEGIN
   END IF;
 END $$;
 
+-- Contrôle 17 : les instantanés mensuels du rapport sont cloisonnés (RLS). Le tenant
+-- B ne voit que ses propres instantanés, jamais ceux de A.
+INSERT INTO report_snapshot(tenant_id, period, report) VALUES
+  ('11111111-1111-1111-1111-111111111111', '2026-11', '{"grade":"A"}'::jsonb),
+  ('22222222-2222-2222-2222-222222222222', '2026-11', '{"grade":"C"}'::jsonb);
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$
+DECLARE n integer; g text;
+BEGIN
+  SELECT count(*) INTO n FROM report_snapshot;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'FAIL report_snapshot RLS: B voit % lignes, attendu 1 (fuite inter-tenant)', n;
+  END IF;
+  SELECT report->>'grade' INTO g FROM report_snapshot LIMIT 1;
+  IF g <> 'C' THEN
+    RAISE EXCEPTION 'FAIL report_snapshot RLS: B voit l''instantané de A (grade=%)', g;
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (16 contrôles + rétention webhook)'
+\echo 'RLS ISOLATION TEST: OK (17 contrôles + rétention webhook)'
 \echo '================================'

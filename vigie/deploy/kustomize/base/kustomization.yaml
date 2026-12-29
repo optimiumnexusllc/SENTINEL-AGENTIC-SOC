@@ -23,6 +23,7 @@ resources:
   - anchor-cronjob.yaml
   - notification-scan-cronjob.yaml
   - webhook-journal-retention-cronjob.yaml
+  - report-snapshot-cronjob.yaml
   - prometheus-rules.yaml
 
 # Script du runner d'émission groupée, monté dans le CronJob. Nom stable (pas de
@@ -37,6 +38,9 @@ configMapGenerator:
   - name: vigie-notifscan-script
     files:
       - jobs/notification-scan-runner.mjs
+  - name: vigie-report-snapshot-script
+    files:
+      - jobs/report-snapshot-runner.mjs
 
 generatorOptions:
   disableNameSuffixHash: true

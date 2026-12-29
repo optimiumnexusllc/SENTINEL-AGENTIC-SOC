@@ -46,6 +46,18 @@ interface CountRow {
   n: number;
 }
 
+export interface ReportSnapshotResult {
+  period: string;
+  created: boolean; // false = l'instantané existait déjà (idempotent)
+  generated_at: string;
+}
+
+export interface ReportSnapshotMeta {
+  period: string;
+  generated_at: string;
+  grade: string | null;
+}
+
 interface DetectionDbRow {
   id: string;
   ref: string;
@@ -208,21 +220,88 @@ export class DashboardService {
    */
   report(tenant: string): Promise<ExecutiveReport> {
     const nowMs = Date.now();
-    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
-      const input = await this.scorecardInput(c, nowMs);
-      return buildExecutiveReport(
-        {
-          tenant,
-          scorecard: buildScorecard(input, nowMs),
-          posture: buildTenantPosture(input.vulnSla.overdue, input.incidentSla.overdue),
-          incidentSla: input.incidentSla,
-          vulnSla: input.vulnSla,
-          lifecycle: input.incidentLifecycle,
-          remediation: input.remediation,
-        },
-        nowMs,
+    return this.db.withTenantRead(tenant, (c: PoolClient) => this.buildReportOn(c, tenant, nowMs));
+  }
+
+  /** Assemble le rapport exécutif à partir d'un client RLS donné (source unique). */
+  private async buildReportOn(c: PoolClient, tenant: string, nowMs: number): Promise<ExecutiveReport> {
+    const input = await this.scorecardInput(c, nowMs);
+    return buildExecutiveReport(
+      {
+        tenant,
+        scorecard: buildScorecard(input, nowMs),
+        posture: buildTenantPosture(input.vulnSla.overdue, input.incidentSla.overdue),
+        incidentSla: input.incidentSla,
+        vulnSla: input.vulnSla,
+        lifecycle: input.incidentLifecycle,
+        remediation: input.remediation,
+      },
+      nowMs,
+    );
+  }
+
+  /**
+   * Gèle le rapport exécutif du tenant en instantané immuable pour `period`
+   * (YYYY-MM). Idempotent : au plus un instantané par (tenant, période) — une
+   * re-génération renvoie l'existant sans l'écraser (preuve de production stable).
+   */
+  async snapshotReport(tenant: string, period: string): Promise<ReportSnapshotResult> {
+    const nowMs = Date.now();
+    return this.db.withTenant(tenant, async (c: PoolClient) => {
+      const report = await this.buildReportOn(c, tenant, nowMs);
+      const ins = await c.query<{ generated_at: Date }>(
+        `INSERT INTO report_snapshot (tenant_id, period, report) VALUES (app_tenant(), $1, $2::jsonb)
+         ON CONFLICT (tenant_id, period) DO NOTHING RETURNING generated_at`,
+        [period, JSON.stringify(report)],
       );
+      if (ins.rows.length > 0) {
+        return { period, created: true, generated_at: ins.rows[0].generated_at.toISOString() };
+      }
+      const prev = await c.query<{ generated_at: Date }>(
+        'SELECT generated_at FROM report_snapshot WHERE period = $1',
+        [period],
+      );
+      return { period, created: false, generated_at: prev.rows[0].generated_at.toISOString() };
     });
+  }
+
+  /** Liste les instantanés mensuels du tenant (métadonnées, plus récent d'abord). */
+  listSnapshots(tenant: string): Promise<ReportSnapshotMeta[]> {
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const r = await c.query<{ period: string; generated_at: Date; grade: string | null }>(
+        `SELECT period, generated_at, report->>'grade' AS grade
+           FROM report_snapshot ORDER BY period DESC`,
+      );
+      return r.rows.map((x) => ({ period: x.period, generated_at: x.generated_at.toISOString(), grade: x.grade }));
+    });
+  }
+
+  /** Renvoie le rapport figé d'une période, ou null si aucun instantané. */
+  getSnapshot(tenant: string, period: string): Promise<ExecutiveReport | null> {
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const r = await c.query<{ report: ExecutiveReport }>(
+        'SELECT report FROM report_snapshot WHERE period = $1',
+        [period],
+      );
+      return r.rows[0]?.report ?? null;
+    });
+  }
+
+  /**
+   * Génère l'instantané mensuel pour TOUS les tenants actifs (maintenance
+   * plateforme, déclenchée par CronJob). Séquentiel, idempotent. Renvoie le nombre
+   * d'instantanés créés et ignorés (déjà présents).
+   */
+  async snapshotAll(period: string): Promise<{ period: string; created: number; skipped: number }> {
+    const tenants = (await this.db.listTenants()).filter((t) => t.status === 'active');
+    return tenants.reduce<Promise<{ period: string; created: number; skipped: number }>>(
+      async (accP, t) => {
+        const acc = await accP;
+        const res = await this.snapshotReport(t.id, period);
+        return { period, created: acc.created + (res.created ? 1 : 0), skipped: acc.skipped + (res.created ? 0 : 1) };
+      },
+      Promise.resolve({ period, created: 0, skipped: 0 }),
+    );
   }
 
   /**

@@ -259,6 +259,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Vue analyste des détections SENTINEL — incidents d'origine corrélée avec technique ATT&CK, IP source et statut d'acquittement, cloisonnée par tenant](vigie/docs/screenshots/detections_view.png)
 
+![Instantanés mensuels du rapport exécutif — un CronJob gèle chaque mois la note A→F de chaque tenant : historique immuable et preuve de production à l'heure](vigie/docs/screenshots/report_snapshots.png)
+
 ![Pont d'exécution (forwarder) — lit detections.<tenant> du bus et POST /ingest/detection, offsets exactement-une-fois, déployé en unité systemd](vigie/docs/screenshots/forwarder.png)
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).

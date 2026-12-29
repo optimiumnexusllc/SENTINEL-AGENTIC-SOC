@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vigie-report-snapshot
+  labels:
+    app.kubernetes.io/name: vigie-report-snapshot
+    app.kubernetes.io/component: maintenance
+    app.kubernetes.io/part-of: vigie
+# Instantané MENSUEL du rapport exécutif : appelle POST /v1/dashboard/report/snapshot-all
+# le 1er du mois pour geler, par tenant actif, le rapport du mois précédent (historique
+# + preuve de production à l'heure). IDEMPOTENT côté API (au plus un instantané par
+# (tenant, période)) : un chevauchement ou un re-run est sûr. Le runner obtient un jeton
+# machine (client_credentials) ; le client porte le rôle platform. Secret via OpenBao.
+spec:
+  schedule: "33 4 1 * *" # le 1er de chaque mois à 04h33 (après la clôture du mois)
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 600
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: vigie-report-snapshot
+            app.kubernetes.io/component: maintenance
+            app.kubernetes.io/part-of: vigie
+        spec:
+          serviceAccountName: vigie
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            - name: runner
+              configMap:
+                name: vigie-report-snapshot-script
+          containers:
+            - name: report-snapshot
+              image: ghcr.io/optimiumnexusllc/vigie-api:0.1.0
+              command: ["node", "/runner/report-snapshot-runner.mjs"]
+              envFrom:
+                - configMapRef:
+                    name: vigie-config # OIDC_ISSUER, OIDC_AUDIENCE, VIGIE_API_URL
+              env:
+                - name: REPORT_SNAPSHOT_CLIENT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: vigie-report-snapshot-client
+                      key: client_id
+                - name: REPORT_SNAPSHOT_CLIENT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: vigie-report-snapshot-client
+                      key: client_secret
+              volumeMounts:
+                - name: runner
+                  mountPath: /runner
+                  readOnly: true
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 96Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi

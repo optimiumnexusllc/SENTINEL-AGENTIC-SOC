@@ -164,6 +164,20 @@ CREATE TABLE report_issuance (
   at          timestamptz NOT NULL DEFAULT now()
 );
 
+-- INSTANTANÉ mensuel du rapport exécutif : gèle l'état opérationnel d'un tenant à la
+-- clôture d'une période (YYYY-MM) pour l'historique et la preuve de production à
+-- l'heure (SLA du service managé). Cloisonné par tenant (RLS). Au plus un instantané
+-- par (tenant, période) : la génération mensuelle est idempotente.
+CREATE TABLE report_snapshot (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id    uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  period       text NOT NULL,          -- 'YYYY-MM'
+  generated_at timestamptz NOT NULL DEFAULT now(),
+  report       jsonb NOT NULL,         -- rapport exécutif figé (buildExecutiveReport)
+  UNIQUE (tenant_id, period)
+);
+CREATE INDEX report_snapshot_tenant_period ON report_snapshot (tenant_id, period DESC);
+
 -- -------------------------------------------- journal des exports (append-only, global)
 -- Piste d'audit des exports du coffre (opération PLATEFORME, multi-tenant) : qui a
 -- extrait quoi et quand. Table GLOBALE (sans tenant_id, donc hors RLS) et
@@ -339,7 +353,7 @@ CREATE INDEX webhook_delivery_tenant_at ON webhook_delivery (tenant_id, at DESC)
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','webhook_delivery','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','webhook_delivery','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance','report_snapshot']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

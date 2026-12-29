@@ -342,6 +342,64 @@ paths:
                         status:     { type: string }
                         ack_status: { type: string, enum: [acknowledged, overdue, due_soon, on_track, closed] }
                         aware_at:   { type: string, format: date-time, nullable: true }
+  /dashboard/report/snapshots:
+    get:
+      summary: Historique des instantanés mensuels du rapport exécutif (métadonnées)
+      description: >
+        Les instantanés mensuels figés du rapport exécutif (période YYYY-MM), plus
+        récent d'abord. Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Métadonnées des instantanés
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    period:       { type: string }
+                    generated_at: { type: string, format: date-time }
+                    grade:        { type: string, nullable: true }
+  /dashboard/report/snapshots/{period}:
+    get:
+      summary: Rapport exécutif figé d'une période (YYYY-MM)
+      parameters:
+        - name: period
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Le rapport exécutif figé
+          content:
+            application/json:
+              schema: { type: object }
+        '404': { $ref: '#/components/responses/Problem' }
+  /dashboard/report/snapshot-all:
+    post:
+      summary: Geler l'instantané mensuel pour tous les tenants actifs (plateforme)
+      description: >
+        Maintenance plateforme (CronJob mensuel). Gèle, pour chaque tenant actif, le
+        rapport exécutif de la période (défaut : mois précédent). Idempotent (au plus
+        un instantané par tenant et période).
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema: { type: string, description: "YYYY-MM ; défaut = mois précédent" }
+      responses:
+        '200':
+          description: Bilan de génération
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period:  { type: string }
+                  created: { type: integer }
+                  skipped: { type: integer }
+        '403': { $ref: '#/components/responses/Problem' }
   /dashboard/worklist:
     get:
       summary: Worklist « à traiter » du tenant (lecture seule)

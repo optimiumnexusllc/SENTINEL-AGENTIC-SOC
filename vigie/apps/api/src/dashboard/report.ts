@@ -11,6 +11,25 @@ import type { SlaSummary } from '../vulnerabilities/sla';
 import type { LifecycleSummary } from '../incidents/incident-lifecycle';
 import type { RemediationSummary } from '../vulnerabilities/remediation';
 
+const MONTHS_IN_YEAR = 12;
+const PERIOD_PAD = 2;
+const JANUARY_INDEX = 0;
+
+/**
+ * Période (YYYY-MM) du MOIS PRÉCÉDENT par rapport à `nowMs` (UTC). Utilisé par la
+ * génération mensuelle : au 1er du mois, on gèle le mois qui vient de se clore. Pur.
+ */
+export function previousMonthPeriod(nowMs: number): string {
+  const d = new Date(nowMs);
+  let year = d.getUTCFullYear();
+  let month = d.getUTCMonth(); // 0..11, déjà « mois - 1 » par rapport au numéro humain
+  if (month === JANUARY_INDEX) {
+    year -= 1;
+    month = MONTHS_IN_YEAR;
+  }
+  return `${year}-${String(month).padStart(PERIOD_PAD, '0')}`;
+}
+
 export interface ReportInput {
   readonly tenant: string;
   readonly scorecard: Scorecard;

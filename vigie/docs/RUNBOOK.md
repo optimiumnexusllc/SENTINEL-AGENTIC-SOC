@@ -671,6 +671,24 @@ bouton « Imprimer / Exporter en PDF » qui appelle `window.print()`. Une règle
 `@media print` masque la navigation pour produire un PDF propre — **sans dépendance
 de génération PDF côté serveur**. La page est liée depuis l'accueil du tableau de bord.
 
+### Instantanés mensuels (historique + preuve de production)
+
+Un CronJob **mensuel** (`report-snapshot-cronjob.yaml`, le 1er du mois à 04h33)
+appelle `POST /v1/dashboard/report/snapshot-all` (rôle platform) qui **gèle**, pour
+chaque tenant actif, le rapport exécutif du **mois précédent** dans la table
+`report_snapshot`. Idempotent (au plus un instantané par tenant et période). Le tenant
+consulte son historique et chaque rapport figé :
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/dashboard/report/snapshots"            # liste
+curl -s -H "Authorization: Bearer $TOKEN" "$VIGIE_API/v1/dashboard/report/snapshots/2026-11"   # rapport figé
+```
+
+Cela donne un **historique immuable** (évolution de la note A→F mois après mois) et une
+**preuve de production à l'heure** pour le SLA du service managé. Cloisonné par tenant
+(RLS, contrôle 17). Génération manuelle d'une période précise :
+`POST /v1/dashboard/report/snapshot-all?period=2026-11`.
+
 ---
 
 ## 25. Outbox de notifications (alerter)
