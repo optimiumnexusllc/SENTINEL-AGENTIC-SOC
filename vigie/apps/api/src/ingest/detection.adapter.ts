@@ -24,20 +24,35 @@ export interface NormalizedDetection {
   sourceIp: string | null;
   feature: string | null;
   personalDataBreach: boolean;
+  highRiskToRights: boolean;
 }
 
-// Violation de DONNÉES À CARACTÈRE PERSONNEL au sens RGPD art. 4(12) : « violation
-// de la sécurité entraînant [...] la divulgation non autorisée de données [...] ».
-// Une EXFILTRATION (sortie non autorisée de données) en est le signal le plus direct ;
-// on la dérive de façon déterministe et CONSERVATRICE de la tactique/technique prouvée
-// par la corrélation, pour armer l'obligation de notification (art. 33, 72 h). Ce n'est
-// pas une qualification juridique : l'incident est marqué « à évaluer sous art. 33 ».
+// Violation de DONNÉES À CARACTÈRE PERSONNEL au sens RGPD art. 4(12) : « violation de
+// la sécurité entraînant, de manière accidentelle ou illicite, la DESTRUCTION, la PERTE,
+// l'ALTÉRATION, la DIVULGATION non autorisée de données [...] ». Une violation n'est donc
+// PAS que de la confidentialité : l'atteinte à la disponibilité (chiffrement par rançongiciel,
+// effacement) ou à l'intégrité (manipulation de données) en est une aussi. On dérive ces
+// verdicts de façon déterministe et CONSERVATRICE de la technique/tactique prouvée, pour
+// armer l'obligation de notification (art. 33). Ce n'est pas une qualification juridique :
+// l'incident est marqué « à évaluer sous art. 33 ».
 const EXFILTRATION_TACTIC = 'TA0010';
-const DATA_BREACH_TECHNIQUES: ReadonlySet<string> = new Set([
+// Atteinte à la CONFIDENTIALITÉ : divulgation / sortie non autorisée de données.
+const DISCLOSURE_TECHNIQUES: ReadonlySet<string> = new Set([
   'T1041', // Exfiltration via le canal C2
   'T1048', // Exfiltration via protocole alternatif
   'T1567', // Exfiltration via service web
   'T1530', // Données d'un dépôt de stockage cloud
+]);
+// Atteinte à la DISPONIBILITÉ, irréversible (destruction / perte) -> risque élevé pour
+// les droits des personnes (art. 34 : communication aux personnes concernées).
+const DESTRUCTION_TECHNIQUES: ReadonlySet<string> = new Set([
+  'T1485', // Destruction de données
+  'T1486', // Données chiffrées pour impact (rançongiciel)
+  'T1561', // Effacement de disque
+]);
+// Atteinte à l'INTÉGRITÉ : altération de données (violation sans perte irréversible).
+const ALTERATION_TECHNIQUES: ReadonlySet<string> = new Set([
+  'T1565', // Manipulation de données
 ]);
 const SUBTECHNIQUE_SEPARATOR = '.';
 const PARENT = 0;
@@ -46,18 +61,37 @@ function parentTechnique(mitre: string): string {
   return mitre.split(SUBTECHNIQUE_SEPARATOR)[PARENT] ?? mitre;
 }
 
+function matches(mitre: string | null, set: ReadonlySet<string>): boolean {
+  if (mitre === null) return false;
+  return set.has(parentTechnique(mitre));
+}
+
 /**
- * Vrai si la détection implique une probable violation de données personnelles
- * (exfiltration). Déterministe : même tactique/technique → même verdict. Les
- * sous-techniques (ex. T1048.003) héritent du verdict de leur technique parente.
+ * Vrai si la détection implique une probable violation de données personnelles —
+ * confidentialité (exfiltration), disponibilité (destruction/rançongiciel) ou intégrité
+ * (altération). Déterministe : même tactique/technique → même verdict. Les sous-techniques
+ * (ex. T1048.003) héritent du verdict de leur technique parente.
  */
 export function impliesPersonalDataBreach(
   mitre: string | null,
   tactic: string | null,
 ): boolean {
   if (tactic === EXFILTRATION_TACTIC) return true;
-  if (mitre === null) return false;
-  return DATA_BREACH_TECHNIQUES.has(parentTechnique(mitre));
+  return (
+    matches(mitre, DISCLOSURE_TECHNIQUES) ||
+    matches(mitre, DESTRUCTION_TECHNIQUES) ||
+    matches(mitre, ALTERATION_TECHNIQUES)
+  );
+}
+
+/**
+ * Vrai si la violation est susceptible d'engendrer un RISQUE ÉLEVÉ pour les droits des
+ * personnes (RGPD art. 34), ici la perte irréversible de données personnelles (destruction,
+ * rançongiciel, effacement). Conservateur : l'exfiltration seule n'est pas présumée à risque
+ * élevé (cela dépend des données) et reste à l'appréciation de l'analyste.
+ */
+export function impliesHighRiskToRights(mitre: string | null): boolean {
+  return matches(mitre, DESTRUCTION_TECHNIQUES);
 }
 
 // OCSF severity_id -> sévérité d'incident Vigie (S1..S4).
@@ -103,5 +137,6 @@ export function normalizeDetection(env: DetectionEnvelope): NormalizedDetection 
     sourceIp,
     feature: env.metadata?.product?.feature ?? null,
     personalDataBreach: impliesPersonalDataBreach(mitre, tactic),
+    highRiskToRights: impliesHighRiskToRights(mitre),
   };
 }

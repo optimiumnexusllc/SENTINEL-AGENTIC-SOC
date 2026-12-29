@@ -1602,6 +1602,21 @@ contrôle déterministe.
 > `reg-deadline.test` **+2** (comptage dépassé/proche, série vide) → **portail 174**.
 > Capture `reg_pill.png` enrichie du bandeau, README à jour.
 
+> ✅ **Vigie — violation RGPD : atteintes disponibilité/intégrité, pas que confidentialité** :
+> le mapping ne couvrait que l'exfiltration (confidentialité). Or l'art. 4(12) définit la
+> violation comme **destruction, perte, altération OU divulgation**. `impliesPersonalDataBreach`
+> couvre désormais trois atteintes : **confidentialité** (exfiltration `T1041`/`T1048`/`T1567`/
+> `T1530` + tactique `TA0010`), **disponibilité** (destruction `T1485`, rançongiciel `T1486`,
+> effacement `T1561`) et **intégrité** (manipulation `T1565`). Nouveau helper pur
+> `impliesHighRiskToRights` → `high_risk` (art. 34, communication aux personnes concernées)
+> **seulement** pour la perte irréversible (destruction/rançongiciel/effacement) ; l'exfiltration
+> et l'altération restent à l'appréciation de l'analyste (conservateur). Le service pose
+> désormais `high_risk` à l'ingestion (plus seulement `personal_data`). Sous-techniques
+> héritées, déterministe, aucun changement de contrat. Tests : `detection.adapter.spec` **+3**
+> (atteintes dispo/intégrité, risque élevé = perte irréversible, rançongiciel normalisé) + e2e
+> **+1** (rançongiciel `T1486` → incident `personal_data` **et** `high_risk`) → **API 388**.
+> Capture `rgpd_breach.png`, README + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

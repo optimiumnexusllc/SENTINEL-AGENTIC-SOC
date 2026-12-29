@@ -3,6 +3,7 @@ import {
   severityFromOcsf,
   detectionIdempotencyKey,
   impliesPersonalDataBreach,
+  impliesHighRiskToRights,
   type DetectionEnvelope,
 } from './detection.adapter';
 
@@ -68,6 +69,39 @@ describe('detection.adapter', () => {
     // Hors exfiltration -> faux (pas de sur-déclenchement).
     expect(impliesPersonalDataBreach('T1110.003', 'TA0006')).toBe(false);
     expect(impliesPersonalDataBreach(null, null)).toBe(false);
+  });
+
+  it('reconnaît les atteintes à la disponibilité/intégrité comme violations (art. 4(12))', () => {
+    // Destruction / rançongiciel / effacement -> violation (perte, destruction).
+    expect(impliesPersonalDataBreach('T1485', null)).toBe(true); // destruction
+    expect(impliesPersonalDataBreach('T1486', null)).toBe(true); // rançongiciel
+    expect(impliesPersonalDataBreach('T1561.001', null)).toBe(true); // effacement (sous-tech.)
+    // Altération de données -> violation (intégrité), mais pas « risque élevé » d'office.
+    expect(impliesPersonalDataBreach('T1565', null)).toBe(true);
+  });
+
+  it('marque le risque élevé (art. 34) seulement pour la perte irréversible', () => {
+    // Perte irréversible -> risque élevé pour les droits des personnes.
+    expect(impliesHighRiskToRights('T1486')).toBe(true); // rançongiciel
+    expect(impliesHighRiskToRights('T1485')).toBe(true); // destruction
+    // Exfiltration et altération -> violation, mais risque élevé laissé à l'analyste.
+    expect(impliesHighRiskToRights('T1041')).toBe(false); // exfiltration
+    expect(impliesHighRiskToRights('T1565')).toBe(false); // altération
+    expect(impliesHighRiskToRights('T1110.003')).toBe(false);
+    expect(impliesHighRiskToRights(null)).toBe(false);
+  });
+
+  it('un rançongiciel est normalisé en violation à risque élevé', () => {
+    const ransomware: DetectionEnvelope = {
+      tenant: 'corp',
+      severity_id: SEV_CRITICAL,
+      message: 'Donnees chiffrees pour impact',
+      finding: { mitre: 'T1486', tactic: 'TA0040', rule_id: 'impact' },
+      observables: [{ type: 'host', value: 'fs01' }],
+    };
+    const n = normalizeDetection(ransomware);
+    expect(n.personalDataBreach).toBe(true);
+    expect(n.highRiskToRights).toBe(true);
   });
 
   it('reste robuste sur une enveloppe minimale', () => {

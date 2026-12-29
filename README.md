@@ -273,6 +273,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Exfiltration → obligation RGPD art. 33 — l'ingestion dérive `personal_data` de la technique/tactique ATT&CK (exfiltration = violation de données probable) au lieu d'un `false` codé en dur ; le SOAR enrôle alors `pb-data-breach` (notifier le DPO + armer le minuteur de notification 72 h). La jonction détection → obligation réglementaire, déterministe et honnête](vigie/docs/screenshots/exfil_rgpd.png)
 
+![Taxonomie des violations RGPD — une violation (art. 4(12)) n'est pas que de la confidentialité : exfiltration (confidentialité), destruction/rançongiciel/effacement (disponibilité) et manipulation (intégrité) arment toutes `personal_data` (art. 33) ; la perte irréversible arme en plus `high_risk` (art. 34, communication aux personnes). Dérivé de façon déterministe et conservatrice de la technique ATT&CK, sous-techniques héritées](vigie/docs/screenshots/rgpd_breach.png)
+
 ![Échéance réglementaire dans la liste des incidents — bandeau d'alerte en tête (`role="alert"`) dès qu'une notification est dépassée, puis par incident l'échéance en cours la plus urgente (dépassé > proche > à venir) : pastille « art. 33 — … » reliée au dossier, données réelles de `/incidents/deadlines` (aucune échéance inventée), sens porté par le texte et la lecture d'écran (WCAG), la couleur n'étant qu'un renfort](vigie/docs/screenshots/reg_pill.png)
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).

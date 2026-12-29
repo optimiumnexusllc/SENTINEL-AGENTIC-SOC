@@ -33,6 +33,17 @@ function exfilDetection(tenantSlug: string, host: string): object {
   };
 }
 
+function ransomwareDetection(tenantSlug: string, host: string): object {
+  return {
+    tenant: tenantSlug,
+    severity_id: SEV_CRITICAL,
+    message: `Donnees chiffrees pour impact : ${host}`,
+    finding: { mitre: 'T1486', tactic: 'TA0040', rule_id: 'impact' },
+    observables: [{ type: 'host', value: host }],
+    metadata: { product: { name: 'sentinel', feature: 'Detection' } },
+  };
+}
+
 describe('Ingestion détection SENTINEL (detections.<tenant> -> incident Vigie)', () => {
   let app: INestApplication;
   let oidc: OidcHarness;
@@ -150,6 +161,22 @@ describe('Ingestion détection SENTINEL (detections.<tenant> -> incident Vigie)'
     const forExfil = runs.body.filter((r: { finding_ref: string }) => r.finding_ref === 'SENTINEL-T1041-na');
     const playbookIds = forExfil.map((r: { playbook_id: string }) => r.playbook_id);
     expect(playbookIds).toContain('pb-data-breach');
+  });
+
+  it('rançongiciel (T1486) : incident marqué violation ET risque élevé (art. 34)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/v1/ingest/detection')
+      .set('Authorization', `Bearer ${await ingestToken()}`)
+      .send(ransomwareDetection('tenant-a', 'fs01'));
+    expect(res.status).toBe(HttpStatus.CREATED);
+
+    const list = await request(app.getHttpServer())
+      .get('/v1/incidents')
+      .set('Authorization', `Bearer ${await responder(TENANT_A)}`);
+    expect(list.status).toBe(HttpStatus.OK);
+    const inc = list.body.find((i: { ref: string }) => i.ref === 'SENTINEL-T1486-na');
+    expect(inc?.personal_data).toBe(true); // perte de disponibilité = violation
+    expect(inc?.high_risk).toBe(true); // irréversible -> risque élevé pour les droits
   });
 
   it('refuse l’ingestion sans le rôle ingest (403)', async () => {

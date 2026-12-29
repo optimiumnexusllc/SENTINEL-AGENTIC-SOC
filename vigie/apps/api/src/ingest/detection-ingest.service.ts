@@ -68,13 +68,15 @@ export class DetectionIngestService {
     tenantId: string,
     finding: ReturnType<typeof normalizeDetection>,
   ): Promise<string> {
-    // personal_data dérivé de la technique/tactique (ex. exfiltration -> probable
-    // violation RGPD) : arme l'obligation de notification art. 33 via le dossier
-    // réglementaire par incident, au lieu d'un `false` systématique qui l'éteignait.
+    // personal_data et high_risk dérivés de la technique/tactique : exfiltration /
+    // destruction / altération -> probable violation RGPD (art. 33) ; perte irréversible
+    // (rançongiciel, destruction) -> risque élevé pour les droits (art. 34). On remplace
+    // un `false` systématique qui éteignait l'obligation réglementaire pour ces incidents.
     const personalData = finding.personalDataBreach;
+    const highRisk = finding.highRiskToRights;
     const r = await c.query<{ id: string }>(
-      `INSERT INTO incident (tenant_id, ref, severity, aware_at, ack_due, resolution_due, personal_data)
-       VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4), now() + make_interval(mins => $5), $6)
+      `INSERT INTO incident (tenant_id, ref, severity, aware_at, ack_due, resolution_due, personal_data, high_risk)
+       VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4), now() + make_interval(mins => $5), $6, $7)
        RETURNING id`,
       [
         tenantId,
@@ -83,6 +85,7 @@ export class DetectionIngestService {
         ackMinutesFor(finding.severity),
         resolutionMinutesFor(finding.severity),
         personalData,
+        highRisk,
       ],
     );
     const id = r.rows[0].id;
