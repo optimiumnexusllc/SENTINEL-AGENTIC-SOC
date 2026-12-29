@@ -9,6 +9,7 @@ import type {
   Worklist,
   Scorecard,
   DetectionsView,
+  ReportSnapshotMeta,
   ExecutiveReport,
   Notification,
   OpenDeadlines,
@@ -395,6 +396,22 @@ export async function getDetections(token: string): Promise<DetectionsView> {
   const res = await fetch(`${apiBase()}/v1/dashboard/detections`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API detections a répondu ${res.status}`);
   return (await res.json()) as DetectionsView;
+}
+
+export async function getReportSnapshots(token: string): Promise<ReportSnapshotMeta[]> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/report/snapshots`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API report/snapshots a répondu ${res.status}`);
+  return (await res.json()) as ReportSnapshotMeta[];
+}
+
+export async function getReportSnapshot(token: string, period: string): Promise<ExecutiveReport | null> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/report/snapshots/${encodeURIComponent(period)}`, {
+    headers: authHeaders(token),
+    cache: 'no-store',
+  });
+  if (res.status === HTTP_NOT_FOUND) return null;
+  if (!isOk(res.status)) throw new Error(`API report/snapshot a répondu ${res.status}`);
+  return (await res.json()) as ExecutiveReport;
 }
 
 export async function getExecutiveReport(token: string): Promise<ExecutiveReport> {

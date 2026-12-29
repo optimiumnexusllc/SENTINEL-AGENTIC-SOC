@@ -1569,6 +1569,18 @@ contrôle déterministe.
 > idempotence, lecture, isolation, 404, 403) + RLS **contrôle 17** → **API 374, RLS
 > 17**. OpenAPI (3 routes) + smoke CI, RUNBOOK §24, capture `report_snapshots.png`.
 
+> ✅ **Vigie — vue portail « Historique des rapports » (trajectoire A→F)** : le
+> pendant UI des instantanés. Composant `ReportDocument` **factorisé** (rendu unique
+> partagé par le rapport live et un rapport figé — un rapport archivé s'affiche
+> exactement comme le courant) ; composant `ReportHistoryPanel` (table période / note
+> / gelé le / lien). Nouvelle page `/reports/[period]` qui rend le rapport **figé**
+> d'un mois (404 → message, pas de lien mort), et la page `/reports` liste désormais
+> l'historique sous le rapport courant (chargement indicatif : un échec n'empêche pas
+> le rapport live). Client API `getReportSnapshots` + `getReportSnapshot` (404 → null,
+> pas d'échec silencieux). Tests : `ReportHistoryPanel.test` **+2** + `dashboard-api`
+> **+2** (liste, 404→null) → portail **156**. Typecheck propre. Compteur README (RLS
+> rectifié à **17**).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

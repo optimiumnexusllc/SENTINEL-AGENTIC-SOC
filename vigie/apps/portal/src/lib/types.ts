@@ -60,6 +60,12 @@ export interface ExecutiveReport {
   posture: { verdict: 'ok' | 'degraded'; findings: string[] };
 }
 
+export interface ReportSnapshotMeta {
+  period: string;
+  generated_at: string;
+  grade: string | null;
+}
+
 export interface Scorecard {
   at: string;
   grade: 'A' | 'B' | 'C' | 'D' | 'F';
