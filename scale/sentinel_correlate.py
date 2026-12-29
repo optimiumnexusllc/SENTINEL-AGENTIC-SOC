@@ -12,6 +12,11 @@ prouve :
     distincts, peu d'essais chacun (<= SPRAY_MAX_PER_USER) ;
   - `T1110.004` Bourrage d'identifiants : une source, >= STUFF_MIN_USERS comptes distincts.
 
+Un second motif, inter-tactique, derive `T1041` (exfiltration via canal C2) : un gros
+volume sortant n'est pas, SEUL, une exfiltration (une sauvegarde l'est aussi). On ne
+l'affirme que lorsque la fenetre prouve, sur le MEME hote, un acces prealable (compte
+valide T1078 ou acces initial TA0001) ET un volume sortant cumule au-dela du seuil.
+
 Deterministe, stdlib. Cloisonne par tenant (une IP frappant le tenant A ne correle
 jamais avec le tenant B). La detection derivee est une enveloppe OCSF-lite IDENTIQUE
 a celles des connecteurs : meme bus, meme enrichissement ATT&CK, meme playbook
@@ -39,6 +44,23 @@ _GUESS = ("T1110.001", "TA0006", "high", "devinette")
 _SPRAY = ("T1110.003", "TA0006", "high", "pulverisation")
 _STUFF = ("T1110.004", "TA0006", "critical", "bourrage")
 _COMPROMISE = ("T1078", "TA0001", "critical", "compromission probable")
+
+# Correlation d'exfiltration : un gros volume sortant n'est pas, SEUL, une exfiltration
+# (une sauvegarde legitime en est un aussi). On ne derive T1041 que lorsque la fenetre
+# prouve les DEUX : un acces prealable (compte valide T1078 ou acces initial TA0001) sur
+# le meme hote ET un volume sortant cumule au-dela du seuil. Sinon : silence honnete.
+NETWORK_FAMILY = "network"
+ACCESS_TECHNIQUE = "T1078"          # compte valide / succes d'auth
+INITIAL_ACCESS_TACTIC = "TA0001"    # acces initial (exploitation d'appli exposee, etc.)
+EXFIL_WINDOW_SECONDS = 600          # exfiltration plus lente que le brute force
+EXFIL_MIN_BYTES = 5_000_000         # volume sortant cumule minimal pour une affirmation
+BYTES_PER_MB = 1_000_000
+ACCESS = "access"
+EGRESS = "egress"
+_EXFIL = ("T1041", "TA0010", "critical", "exfiltration")
+# Champs d'octets sortants reconnus dans l'evenement d'origine (env["raw"]).
+_EGRESS_BYTE_KEYS = ("bytes_out", "bytes_sent", "out_bytes", "tx_bytes", "egress_bytes")
+_OUTBOUND_DIRECTIONS = ("out", "outbound", "egress", "tx")
 
 
 def _obs_value(env, types):
@@ -69,6 +91,72 @@ def _auth_signal(env):
         return None  # sans source ni temps, pas de correlation honnete possible
     user = _obs_value(env, ("user", "email"))
     return (str(env.get("tenant") or "default"), str(ip), user, int(ts), outcome)
+
+
+def _as_int(v):
+    """Entier non negatif a partir d'un champ heterogene, 0 si inexploitable. Les
+    booleens (sous-type d'int) sont rejetes : `True` n'est pas un volume d'octets."""
+    if isinstance(v, bool):
+        return 0
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        return int(v)
+    if isinstance(v, str) and v.strip().lstrip("-").isdigit():
+        return int(v.strip())
+    return 0
+
+
+def _host_value(env):
+    """Identite de l'hote source : nom d'hote ou uid, sinon observable hote, sinon IP.
+    C'est la cle de jointure entre l'acces (auth) et l'egress (reseau) du meme hote."""
+    dev = env.get("device") or {}
+    for k in ("hostname", "uid"):
+        v = dev.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    host_obs = _obs_value(env, ("host", "hostname"))
+    if host_obs not in (None, ""):
+        return str(host_obs)
+    ip = dev.get("ip") or _obs_value(env, ("ip",))
+    return str(ip) if ip not in (None, "") else None
+
+
+def _egress_bytes(env):
+    """Octets SORTANTS portes par l'evenement d'origine (`raw`), 0 si aucun. Un champ
+    explicite d'octets sortants fait foi ; a defaut, `bytes` ne compte que si la
+    direction est explicitement sortante (jamais d'inference optimiste)."""
+    raw = env.get("raw")
+    if not isinstance(raw, dict):
+        return 0
+    for k in _EGRESS_BYTE_KEYS:
+        n = _as_int(raw.get(k))
+        if n > 0:
+            return n
+    direction = str(raw.get("direction") or raw.get("flow") or "").strip().lower()
+    if direction in _OUTBOUND_DIRECTIONS:
+        return max(_as_int(raw.get("bytes")), 0)
+    return 0
+
+
+def _exfil_signal(env):
+    """(tenant, hote, ts_ms, genre, octets) si l'enveloppe est correlable pour
+    l'exfiltration : un EGRESS reseau (volume sortant > 0) ou un marqueur d'ACCES
+    (compte valide T1078 ou tactique d'acces initial TA0001). Sinon None."""
+    if not isinstance(env, dict):
+        return None
+    host = _host_value(env)
+    ts = env.get("time_ms")
+    if host is None or ts is None:
+        return None
+    tenant = str(env.get("tenant") or "default")
+    egress = _egress_bytes(env)
+    if env.get("family") == NETWORK_FAMILY and egress > 0:
+        return (tenant, host, int(ts), EGRESS, egress)
+    finding = env.get("finding") or {}
+    if finding.get("mitre") == ACCESS_TECHNIQUE or finding.get("tactic") == INITIAL_ACCESS_TACTIC:
+        return (tenant, host, int(ts), ACCESS, 0)
+    return None
 
 
 class CredentialAttackDetector:
@@ -168,10 +256,75 @@ class CredentialAttackDetector:
             observables=_dedupe_observables([("ip", ip)]))
 
 
+class ExfiltrationDetector:
+    """Detecteur a fenetre glissante par (tenant, hote). `observe(env)` renvoie la liste
+    (0 ou 1) des detections d'exfiltration declenchees par cet evenement.
+
+    T1041 n'est derive que lorsque la fenetre prouve les DEUX conditions sur le meme
+    hote : un marqueur d'ACCES prealable (compte valide / acces initial) ET un volume
+    SORTANT cumule >= seuil. Un gros transfert seul reste silencieux (ce peut etre une
+    sauvegarde legitime) : l'IA propose, le controle deterministe tranche (CLAUDE.md)."""
+
+    def __init__(self, window_seconds=EXFIL_WINDOW_SECONDS, min_bytes=EXFIL_MIN_BYTES):
+        self.window_ms = int(window_seconds) * _MS
+        self.min_bytes = int(min_bytes)
+        self._win = {}       # (tenant, hote) -> deque[(ts_ms, genre, octets)]
+        self._emitted = {}   # (tenant, hote) -> True si deja emis pour cette salve
+
+    def observe(self, env):
+        sig = _exfil_signal(env)
+        if sig is None:
+            return []
+        tenant, host, ts, kind, nbytes = sig
+        key = (tenant, host)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, kind, nbytes))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:
+            self._emitted.pop(key, None)
+            return []
+        if kind != EGRESS:
+            return []                     # un acces seul ne prouve pas l'exfiltration
+        has_access = any(k == ACCESS for _, k, _ in win)
+        total = sum(b for _, k, b in win if k == EGRESS)
+        if not has_access or total < self.min_bytes:
+            return []
+        if self._emitted.get(key):
+            return []                     # une seule detection par salve et par hote
+        self._emitted[key] = True
+        return [self._detection(tenant, host, ts, total)]
+
+    def _detection(self, tenant, host, ts, total):
+        window_s = self.window_ms // _MS
+        subtech, tactic, sev, label = _EXFIL
+        mb = round(total / BYTES_PER_MB, 1)
+        msg = f"Correlation {label} : {host} -> {mb} Mo sortants apres acces, en {window_s}s"
+        return _envelope(
+            NETWORK_FAMILY, severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "host": host, "egress_bytes": total,
+                 "window_seconds": window_s},
+            mitre=subtech, tactic=tactic, rule_id="network_egress",
+            device={"hostname": host, "uid": None, "ip": None},
+            observables=_dedupe_observables([("host", host)]))
+
+
 def correlate(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
     detections derivees, dans l'ordre de declenchement."""
     det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_exfil(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur d'exfiltration neuf et renvoie
+    toutes les detections T1041 derivees, dans l'ordre de declenchement."""
+    det = ExfiltrationDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -203,9 +356,14 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
         if not records:
             continue
         det = CredentialAttackDetector(**kwargs)
+        exfil = ExfiltrationDetector()
         published, last_off = 0, cons.committed()
         for off, rec in records:
-            for d in det.observe(rec.get("v")):
+            v = rec.get("v")
+            for d in det.observe(v):
+                bus.publish(dest, d, tenant=tenant)
+                published += 1
+            for d in exfil.observe(v):
                 bus.publish(dest, d, tenant=tenant)
                 published += 1
             last_off = off + 1
@@ -227,7 +385,7 @@ def _main(argv=None):
     finally:
         if stream is not sys.stdin:
             stream.close()
-    for d in correlate(envs):
+    for d in correlate(envs) + correlate_exfil(envs):
         sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n")
     return 0
 

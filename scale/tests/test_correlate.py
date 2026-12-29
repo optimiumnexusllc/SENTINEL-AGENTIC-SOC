@@ -131,6 +131,97 @@ class TestAccountCompromise(unittest.TestCase):
         self.assertEqual(again, [])
 
 
+def access_success(tenant, host, ts_ms, ip="10.0.0.9"):
+    """Marqueur d'acces : succes d'auth (T1078) sur un hote donne."""
+    env = _envelope(
+        "authentication", severity_id=6, time=None, message="succes",
+        feature="test", tenant=tenant, raw={}, mitre="T1078", tactic="TA0001",
+        rule_id="authentication_success",
+        device={"hostname": host, "uid": None, "ip": ip},
+        observables=[{"type": "host", "value": host}, {"type": "ip", "value": ip}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+def egress(tenant, host, bytes_out, ts_ms, field="bytes_out"):
+    """Evenement reseau portant un volume sortant (champ configurable)."""
+    env = _envelope(
+        "network", severity_id=4, time=None, message="flux", feature="test",
+        tenant=tenant, raw={field: bytes_out}, mitre="T1048", tactic="TA0010",
+        rule_id="network", device={"hostname": host, "uid": None, "ip": None},
+        observables=[{"type": "host", "value": host}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+class TestExfiltrationCorrelation(unittest.TestCase):
+    MB = 1_000_000
+
+    def test_access_then_large_egress_is_exfiltration(self):
+        evs = [
+            access_success("corp", "web01", BASE_MS),
+            egress("corp", "web01", 3 * self.MB, BASE_MS + 2 * SEC),
+            egress("corp", "web01", 4 * self.MB, BASE_MS + 4 * SEC),  # cumul 7 Mo > 5
+        ]
+        out = corr.correlate_exfil(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1041")
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0010")
+        self.assertEqual(out[0]["metadata"]["product"]["feature"], "Correlation")
+        self.assertIn({"type": "host", "value": "web01"}, out[0]["observables"])
+
+    def test_large_egress_without_prior_access_is_silent(self):
+        # Gros volume sortant mais aucun acces prealable : sauvegarde legitime possible.
+        evs = [egress("corp", "web01", 50 * self.MB, BASE_MS)]
+        self.assertEqual(corr.correlate_exfil(evs), [])
+
+    def test_access_with_small_egress_is_silent(self):
+        evs = [access_success("corp", "web01", BASE_MS),
+               egress("corp", "web01", 100_000, BASE_MS + SEC)]  # 0.1 Mo < seuil
+        self.assertEqual(corr.correlate_exfil(evs), [])
+
+    def test_egress_outside_window_does_not_correlate(self):
+        evs = [access_success("corp", "web01", BASE_MS),
+               egress("corp", "web01", 9 * self.MB, BASE_MS + 10_000 * SEC)]  # bien apres
+        self.assertEqual(corr.correlate_exfil(evs, window_seconds=600), [])
+
+    def test_tenant_isolation_access_and_egress_must_share_tenant(self):
+        # Acces cote A, egress cote B : aucun des deux n'a les DEUX signaux.
+        evs = [access_success("tenant_a", "web01", BASE_MS),
+               egress("tenant_b", "web01", 9 * self.MB, BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_exfil(evs), [])
+
+    def test_different_host_does_not_correlate(self):
+        evs = [access_success("corp", "web01", BASE_MS),
+               egress("corp", "db99", 9 * self.MB, BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_exfil(evs), [])
+
+    def test_no_duplicate_within_same_salvo(self):
+        evs = [access_success("corp", "web01", BASE_MS)]
+        evs += [egress("corp", "web01", 2 * self.MB, BASE_MS + i * SEC) for i in range(1, 6)]
+        out = corr.correlate_exfil(evs)
+        self.assertEqual(len([d for d in out if d["finding"]["mitre"] == "T1041"]), 1)
+
+    def test_boolean_bytes_field_is_not_a_volume(self):
+        # `True` ne doit jamais etre compte comme des octets (bool sous-type d'int).
+        evs = [access_success("corp", "web01", BASE_MS),
+               egress("corp", "web01", True, BASE_MS + SEC, field="bytes_out")]
+        self.assertEqual(corr.correlate_exfil(evs), [])
+
+    def test_outbound_direction_bytes_counted(self):
+        env_acc = access_success("corp", "web01", BASE_MS)
+        env_eg = _envelope(
+            "network", severity_id=4, time=None, message="flux", feature="test",
+            tenant="corp", raw={"direction": "outbound", "bytes": 8_000_000},
+            mitre="T1048", tactic="TA0010", rule_id="network",
+            device={"hostname": "web01", "uid": None, "ip": None},
+            observables=[{"type": "host", "value": "web01"}])
+        env_eg["time_ms"] = BASE_MS + SEC
+        out = corr.correlate_exfil([env_acc, env_eg])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1041")
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
@@ -174,6 +265,15 @@ class TestCorrelateBus(unittest.TestCase):
         self.bus.publish("detections", {"x": 1}, tenant="corp")      # topic de sortie
         self.bus.dead_letter("events.corp", {"bad": 1}, "parse")      # DLQ
         self.assertEqual(corr.correlate_bus(self.bus), {})
+
+    def test_exfiltration_detected_on_the_bus(self):
+        # Acces puis gros egress sur le meme hote -> T1041 publie sur detections.corp.
+        self.bus.publish(corr.EVENTS_TOPIC, access_success("corp", "web01", BASE_MS), tenant="corp")
+        self.bus.publish(corr.EVENTS_TOPIC, egress("corp", "web01", 9_000_000, BASE_MS + SEC), tenant="corp")
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1041")
 
 
 if __name__ == "__main__":

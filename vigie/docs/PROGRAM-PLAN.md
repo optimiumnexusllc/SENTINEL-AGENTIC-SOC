@@ -1544,6 +1544,22 @@ contrôle déterministe.
 > succès anonyme, pas de doublon) → Scale **84 tests**. README + SCALE.md, capture
 > `correlation.png` régénérée (4 motifs).
 
+> ✅ **SENTINEL — 3ᵉ corrélation : exfiltration après accès (`T1041`)** : un motif
+> inter-tactique dans `scale/sentinel_correlate.py`. Un gros volume sortant n'est pas,
+> **seul**, une exfiltration (une sauvegarde l'est aussi) ; `ExfiltrationDetector` ne
+> dérive `T1041` (TA0010, *critical*) que lorsque la fenêtre glissante prouve, **sur le
+> même hôte**, les **deux** : un marqueur d'**accès préalable** (compte valide `T1078`
+> ou tactique d'accès initial `TA0001`) **et** un **volume sortant cumulé** ≥ seuil
+> (5 Mo / 600 s par défaut). Lecture honnête du volume : champ d'octets sortants
+> explicite (`bytes_out`/`bytes_sent`/…), `bytes` générique seulement si direction
+> sortante, un booléen n'est jamais un volume. Cloisonné par `(tenant, hôte)` : accès
+> côté A + egress côté B → rien ; hôte différent → rien ; hors fenêtre → rien. Intégré
+> à la **boucle du bus** (`correlate_bus` exécute les deux détecteurs) et au CLI.
+> Détection dérivée = enveloppe OCSF-lite identique, `T1041` au catalogue (`validate()`
+> vert). Tests : `test_correlate.py` **+10** (9 unitaires + 1 boucle du bus) → **Scale
+> 94 tests** ; content 68 inchangé. Capture `exfil.png`, `correlation.png` rafraîchie
+> (compte de tests), README + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

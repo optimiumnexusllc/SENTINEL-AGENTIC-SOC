@@ -75,7 +75,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {t(64, 430, INK, "Honnete par construction", 14, False, "700")}
 {t(64, 456, SUB, "• La pulverisation (many comptes) ou le bourrage ne sont PAS affirmables sur un seul evenement : seul l'agregat les distingue de la devinette.", 11)}
 {t(64, 476, SUB, "• Sans IP source ni horodatage -> aucune correlation (pas d'affirmation hasardeuse). Fenetre expiree -> le motif retombe.", 11)}
-{t(64, 496, SUB, "• La detection derivee est une enveloppe OCSF-lite IDENTIQUE -> meme bus, meme enrichissement ATT&amp;CK, meme playbook. 13 tests de correlation.", 11)}
+{t(64, 496, SUB, "• La detection derivee est une enveloppe OCSF-lite IDENTIQUE -> meme bus, meme enrichissement ATT&amp;CK, meme playbook. 27 tests de correlation.", 11)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "correlation.png")
