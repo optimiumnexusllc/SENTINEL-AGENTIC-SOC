@@ -65,6 +65,24 @@ Ces échéances sont calculées par le service **regtimer**
 (`vigie/apps/regtimer`). S'il est indisponible, l'API renvoie 503 (échéances
 jamais masquées) et la vue plateforme dégrade par tenant.
 
+## 4b. Ingestion des détections SENTINEL (pont bus → Vigie)
+
+Les détections **corrélées** publiées sur le topic `detections.<tenant>` du bus
+SENTINEL (ex. pulvérisation `T1110.003`) remontent dans Vigie via l'endpoint
+machine-à-machine :
+
+```
+POST /v1/ingest/detection        # rôle ingest ; en-tête Idempotency-Key recommandé
+```
+
+Le tenant est résolu depuis le **slug** porté par l'enveloppe OCSF-lite, validé contre
+le registre des tenants (jamais du jeton — même modèle de confiance que
+`ingest/wazuh`). Chaque détection crée un **incident** (sévérité dérivée du
+`severity_id` OCSF) et enrôle un **plan SOAR** (le motif ATT&CK mappe le playbook, ex.
+`pb-brute-force`). Idempotent via `ingest_receipt` : une redélivrance (bus au-moins-une-fois)
+renvoie le même incident sans retraitement. Le pont s'authentifie avec un client machine
+porteur du rôle `ingest` (secret via OpenBao).
+
 ## 5. Purge du registre d'idempotence
 
 La rétention des reçus d'ingestion est automatique

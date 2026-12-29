@@ -173,6 +173,34 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /ingest/detection:
+    post:
+      summary: Ingestion d'une détection SENTINEL (rôle ingest ; idempotente)
+      description: >
+        Machine-à-machine : le pont de corrélation pousse les détections du topic
+        detections.<tenant> du bus. Le tenant est résolu depuis le slug de l'enveloppe,
+        validé contre le registre des tenants (jamais du jeton de l'appelant). Crée un
+        incident et enrôle un plan SOAR (le motif ATT&CK mappe le playbook). Livraison
+        exactement-une-fois via Idempotency-Key ou hachage du payload.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, maxLength: 128 }
+      responses:
+        '201':
+          description: Détection acceptée (ou rejeu reconnu)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: boolean }
+                  kind:     { type: string, enum: [incident] }
+                  id:       { type: string, format: uuid }
+                  replayed: { type: boolean, description: true = redélivrance reconnue, aucun nouveau traitement }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /me:
     get:
       summary: Identité et rôles de la session

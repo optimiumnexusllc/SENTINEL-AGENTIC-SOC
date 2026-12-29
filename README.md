@@ -253,6 +253,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Boucle du bus fermée — events.<tenant> → corréler → detections.<tenant>, offsets commités, cloisonnée de bout en bout](vigie/docs/screenshots/bus_loop.png)
 
+![Pont SENTINEL → Vigie — une détection corrélée du bus devient un incident + plan SOAR dans le portail managé, tenant résolu par slug validé, idempotent](vigie/docs/screenshots/detection_bridge.png)
+
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).
 
 ---

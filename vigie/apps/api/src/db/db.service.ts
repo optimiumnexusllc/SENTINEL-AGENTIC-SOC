@@ -512,6 +512,19 @@ export class DbService implements OnModuleDestroy {
    * sert à déterminer le tenant d'une alerte entrante. Toutes les écritures qui
    * suivent passent par withTenant() et sont donc filtrées par la RLS.
    */
+  /**
+   * Résout un tenant par son slug (identifiant stable porté par les enveloppes
+   * SENTINEL). Rend l'UUID interne et le statut, ou null si inconnu. Table `tenant`
+   * hors RLS : la validation d'appartenance se fait ici, comme pour resolveAgent.
+   */
+  async resolveTenantBySlug(slug: string): Promise<{ id: string; status: string } | null> {
+    const r = await this.writePool.query<{ id: string; status: string }>(
+      'SELECT id, status FROM tenant WHERE slug = $1',
+      [slug],
+    );
+    return r.rows[0] ?? null;
+  }
+
   async resolveAgent(agentId: string): Promise<{ tenant: string; assetId: string | null } | null> {
     const r = await this.writePool.query<{ tenant_id: string; asset_id: string | null }>(
       'SELECT tenant_id, asset_id FROM agent WHERE agent_id = $1',

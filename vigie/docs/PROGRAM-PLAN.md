@@ -1476,6 +1476,21 @@ contrôle déterministe.
 > tests**. Smoke bout-en-bout : `ingest` CloudTrail → `detect` → `detections.corp`
 > porte `T1110.003`. README + SCALE.md, capture `bus_loop.png`.
 
+> ✅ **Pont SENTINEL → Vigie (la détection devient un incident)** : les deux produits
+> s'unissent — une détection corrélée publiée sur `detections.<tenant>` remonte dans
+> le **portail managé**. Endpoint machine-à-machine `POST /ingest/detection` (rôle
+> `ingest`) : le tenant est résolu depuis le **slug** de l'enveloppe OCSF-lite, **validé**
+> contre le registre des tenants (`resolveTenantBySlug`, jamais depuis le jeton — même
+> modèle de confiance que `ingest/wazuh`). Adaptateur pur `detection.adapter.ts`
+> (`severity_id` OCSF → `S1..S4`, clé d'idempotence SHA-256, ref `SENTINEL-<mitre>-<ip>`).
+> Service idempotent (`ingest_receipt`, `withTenant` → RLS) qui crée un **incident**
+> (SLA ack/résolution posés) et enrôle un **plan SOAR** (le motif ATT&CK mappe le
+> playbook, ex. `pb-brute-force`). `DetectionIngestController/Service` enregistrés dans
+> app.module ; `resolveTenantBySlug` ajouté à db.service. Tests : `detection.adapter.spec`
+> **+4** + e2e **+5** (création, idempotence/rejeu → même incident, isolation A/B, 403
+> sans rôle, 404 tenant inconnu) → **API 356**, RLS 16+rétention. OpenAPI `/ingest/detection`
+> + smoke CI, RUNBOOK §4b, capture `detection_bridge.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

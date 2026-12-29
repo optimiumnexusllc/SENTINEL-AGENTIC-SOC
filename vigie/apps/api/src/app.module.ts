@@ -4,6 +4,8 @@ import { MeController } from './me/me.controller';
 import { VulnerabilitiesController } from './vulnerabilities/vulnerabilities.controller';
 import { WazuhController } from './wazuh/wazuh.controller';
 import { WazuhService } from './wazuh/wazuh.service';
+import { DetectionIngestController } from './ingest/detection-ingest.controller';
+import { DetectionIngestService } from './ingest/detection-ingest.service';
 import { IncidentsController } from './incidents/incidents.controller';
 import { IncidentsService } from './incidents/incidents.service';
 import { AdminController } from './admin/admin.controller';
@@ -38,6 +40,7 @@ import { DbService } from './db/db.service';
     AssetsController,
     VulnerabilitiesController,
     WazuhController,
+    DetectionIngestController,
     IncidentsController,
     AdminController,
     HealthController,
@@ -56,6 +59,7 @@ import { DbService } from './db/db.service';
   providers: [
     DbService,
     WazuhService,
+    DetectionIngestService,
     IncidentsService,
     RegTimerClient,
     AdminService,
