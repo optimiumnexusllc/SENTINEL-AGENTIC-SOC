@@ -1660,6 +1660,21 @@ contrôle déterministe.
 > `availability` + consigne), portail `NotificationDossierView.test` **+1** → **API 390,
 > portail 177**. Capture `dossier_nature.png`, README + galerie à jour.
 
+> ✅ **SENTINEL — 4ᵉ corrélation : inhibition de restauration (`T1490`)** : renforce le
+> signal rançongiciel. Avant de chiffrer, l'attaquant supprime les clichés (Volume Shadow
+> Copies) et sauvegardes pour empêcher le retour arrière. `RestorationInhibitionDetector`
+> dérive `T1490` (TA0040, *critical*) par **correspondance de phrase** sur la ligne de
+> commande (lue dans `raw`, y compris `process.command_line` imbriqué) : seules les phrases
+> **destructrices** connues déclenchent (`delete shadows`, `resize shadowstorage`,
+> `shadowcopy delete`, `wbadmin delete catalog`, `recoveryenabled no`, `diskshadow`…) — un
+> inventaire légitime (`vssadmin list shadows`) ne matche jamais. Anti-flood par `(tenant,
+> hôte)` (une seule détection par fenêtre courte), cloisonné par tenant. Publiée avec
+> `rule_id="ransomware"` → côté Vigie le playbook SOAR `pb-ransomware` s'enrôle (isolement +
+> 4-eyes), renforçant la réponse. Intégrée à la **boucle du bus** (`correlate_bus` exécute
+> désormais quatre détecteurs) et au CLI ; `T1490` au catalogue. Tests : `test_correlate.py`
+> **+8** (7 unitaires + 1 boucle du bus) → **Scale 110** ; content 68 inchangé. Capture
+> `restore_inhibit.png`, README + SCALE.md + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

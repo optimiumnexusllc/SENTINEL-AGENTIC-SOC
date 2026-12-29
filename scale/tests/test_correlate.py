@@ -277,6 +277,66 @@ class TestRansomwareCorrelation(unittest.TestCase):
         self.assertEqual(len([d for d in out if d["finding"]["mitre"] == "T1486"]), 1)
 
 
+def process_cmd(tenant, host, command, ts_ms):
+    """Evenement process portant une ligne de commande."""
+    env = _envelope(
+        "process", severity_id=4, time=None, message="proc", feature="test",
+        tenant=tenant, raw={"command": command}, mitre=None, tactic=None, rule_id="exec",
+        device={"hostname": host, "uid": None, "ip": None},
+        observables=[{"type": "host", "value": host}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+class TestRestorationInhibitionCorrelation(unittest.TestCase):
+    def test_vssadmin_delete_shadows_is_t1490(self):
+        evs = [process_cmd("corp", "fs01", "vssadmin.exe Delete Shadows /All /Quiet", BASE_MS)]
+        out = corr.correlate_restoration_inhibition(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1490")
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0040")
+        self.assertIn({"type": "host", "value": "fs01"}, out[0]["observables"])
+
+    def test_wbadmin_and_bcdedit_also_match(self):
+        self.assertEqual(len(corr.correlate_restoration_inhibition(
+            [process_cmd("corp", "h", "wbadmin delete catalog -quiet", BASE_MS)])), 1)
+        self.assertEqual(len(corr.correlate_restoration_inhibition(
+            [process_cmd("corp", "h", "bcdedit /set {default} recoveryenabled No", BASE_MS)])), 1)
+
+    def test_benign_list_command_is_silent(self):
+        # Inventaire legitime, pas une suppression -> aucune detection.
+        evs = [process_cmd("corp", "fs01", "vssadmin list shadows", BASE_MS)]
+        self.assertEqual(corr.correlate_restoration_inhibition(evs), [])
+
+    def test_no_command_is_silent(self):
+        env = _envelope("process", severity_id=4, time=None, message="p", feature="test",
+                        tenant="corp", raw={}, mitre=None, tactic=None, rule_id="exec",
+                        device={"hostname": "fs01", "uid": None, "ip": None},
+                        observables=[{"type": "host", "value": "fs01"}])
+        env["time_ms"] = BASE_MS
+        self.assertEqual(corr.correlate_restoration_inhibition([env]), [])
+
+    def test_antiflood_one_per_window_per_host(self):
+        evs = [process_cmd("corp", "fs01", "vssadmin delete shadows", BASE_MS + i * 1000) for i in range(5)]
+        out = corr.correlate_restoration_inhibition(evs)
+        self.assertEqual(len(out), 1)  # une seule dans la fenetre anti-flood
+
+    def test_tenant_and_host_isolation(self):
+        evs = [process_cmd("tenant_a", "h1", "vssadmin delete shadows", BASE_MS),
+               process_cmd("tenant_b", "h2", "vssadmin delete shadows", BASE_MS)]
+        out = corr.correlate_restoration_inhibition(evs)
+        self.assertEqual(len(out), 2)  # cles distinctes -> deux detections
+
+    def test_nested_process_command_line(self):
+        env = _envelope("process", severity_id=4, time=None, message="p", feature="test",
+                        tenant="corp", raw={"process": {"command_line": "wmic shadowcopy delete"}},
+                        mitre=None, tactic=None, rule_id="exec",
+                        device={"hostname": "fs01", "uid": None, "ip": None},
+                        observables=[{"type": "host", "value": "fs01"}])
+        env["time_ms"] = BASE_MS
+        self.assertEqual(len(corr.correlate_restoration_inhibition([env])), 1)
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
@@ -338,6 +398,14 @@ class TestCorrelateBus(unittest.TestCase):
         self.assertEqual(published, {"corp": 1})
         recs = self.bus.backend.read("detections.corp")
         self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1486")
+
+    def test_restoration_inhibition_detected_on_the_bus(self):
+        # Suppression de cliches -> T1490 publie sur detections.corp.
+        self.bus.publish(corr.EVENTS_TOPIC, process_cmd("corp", "fs01", "vssadmin delete shadows /all", BASE_MS), tenant="corp")
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1490")
 
 
 if __name__ == "__main__":

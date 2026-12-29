@@ -21,6 +21,10 @@ Un troisieme motif derive `T1486` (rancongiciel) : le chiffrement de masse se si
 par de NOMBREUX fichiers DISTINCTS modifies par un meme hote en peu de temps. Un fichier
 seul ne prouve rien ; seul le compte de fichiers distincts au-dela du seuil fait foi.
 
+Un quatrieme motif derive `T1490` (inhibition de la restauration) : la suppression de
+clichés (Volume Shadow Copies) et sauvegardes, precurseur de rancongiciel. Seules les
+commandes DESTRUCTRICES connues declenchent (un `vssadmin list shadows` legitime, non).
+
 Deterministe, stdlib. Cloisonne par tenant (une IP frappant le tenant A ne correle
 jamais avec le tenant B). La detection derivee est une enveloppe OCSF-lite IDENTIQUE
 a celles des connecteurs : meme bus, meme enrichissement ATT&CK, meme playbook
@@ -82,6 +86,24 @@ _FILE_CHANGE_ACTIONS = (
 )
 _FILE_ACTION_KEYS = ("action", "event", "event_type", "operation")
 _FILE_PATH_FIELDS = ("file", "path", "filepath", "filename")
+
+# Inhibition de la restauration (T1490) : precurseur de rancongiciel ou l'accompagnant --
+# l'attaquant supprime les clichés (Volume Shadow Copies) et sauvegardes pour empecher le
+# retour arriere. On ne declenche que sur les phrases DESTRUCTRICES connues (un simple
+# `vssadmin list shadows`, legitime, ne matche pas) : la preuve est la ligne de commande.
+RESTORATION_INHIBITION_WINDOW_SECONDS = 60   # anti-flood par hote
+_RESTORE_INHIBIT = ("T1490", "TA0040", "critical", "inhibition de restauration")
+_INHIBIT_COMMANDS = (
+    # Phrases destructrices : le coeur de l'action, independamment du binaire (vssadmin.exe,
+    # vssadmin, powershell -> wmic...). Un inventaire (`list shadows`) ne contient aucune.
+    "delete shadows", "resize shadowstorage",
+    "shadowcopy delete",
+    "wbadmin delete catalog", "wbadmin delete systemstatebackup", "wbadmin delete backup",
+    "recoveryenabled no", "bootstatuspolicy ignoreallfailures",
+    "delete catalog -quiet", "diskshadow",
+)
+# Cles ou peut se trouver la ligne de commande dans l'evenement d'origine.
+_COMMAND_KEYS = ("command", "commandline", "command_line", "cmdline", "process_command_line")
 
 
 def _obs_value(env, types):
@@ -209,6 +231,40 @@ def _file_change_signal(env):
         return None
     tenant = str(env.get("tenant") or "default")
     return (tenant, host, int(ts), str(path))
+
+
+def _command_text(raw):
+    """Ligne de commande de l'evenement d'origine, en minuscules, '' si aucune. Cherche
+    les cles plates connues puis l'objet `process` imbrique (process.command_line)."""
+    if not isinstance(raw, dict):
+        return ""
+    for k in _COMMAND_KEYS:
+        v = raw.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip().lower()
+    proc = raw.get("process")
+    if isinstance(proc, dict):
+        v = proc.get("command_line") or proc.get("cmdline")
+        if isinstance(v, str) and v.strip():
+            return v.strip().lower()
+    return ""
+
+
+def _inhibition_signal(env):
+    """(tenant, hote, ts_ms) si l'evenement porte une commande DESTRUCTRICE de clichés /
+    sauvegardes (inhibition de restauration). Sinon None. Correspondance par phrase : une
+    commande d'inventaire (`vssadmin list shadows`) ne matche pas."""
+    if not isinstance(env, dict):
+        return None
+    ts = env.get("time_ms")
+    host = _host_value(env)
+    if ts is None or host is None:
+        return None
+    cmd = _command_text(env.get("raw"))
+    if not cmd or not any(phrase in cmd for phrase in _INHIBIT_COMMANDS):
+        return None
+    tenant = str(env.get("tenant") or "default")
+    return (tenant, host, int(ts))
 
 
 class CredentialAttackDetector:
@@ -413,10 +469,54 @@ class RansomwareDetector:
             observables=_dedupe_observables([("host", host)]))
 
 
+class RestorationInhibitionDetector:
+    """Detecteur de suppression de clichés / sauvegardes (T1490). `observe(env)` renvoie
+    la liste (0 ou 1) des detections declenchees par cet evenement. Signature a evenement
+    unique (une commande destructrice suffit), avec anti-flood par (tenant, hote) : une
+    seule detection par fenetre courte, pour ne pas dupliquer sur des logs repetes."""
+
+    def __init__(self, window_seconds=RESTORATION_INHIBITION_WINDOW_SECONDS):
+        self.window_ms = int(window_seconds) * _MS
+        self._last = {}   # (tenant, hote) -> ts_ms de la derniere emission
+
+    def observe(self, env):
+        sig = _inhibition_signal(env)
+        if sig is None:
+            return []
+        tenant, host, ts = sig
+        key = (tenant, host)
+        last = self._last.get(key)
+        if last is not None and ts - last < self.window_ms:
+            return []                     # deja signale recemment pour cet hote
+        self._last[key] = ts
+        return [self._detection(tenant, host, ts)]
+
+    def _detection(self, tenant, host, ts):
+        subtech, tactic, sev, label = _RESTORE_INHIBIT
+        msg = f"Correlation {label} : {host} -> suppression de cliches/sauvegardes"
+        return _envelope(
+            "process", severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "host": host},
+            mitre=subtech, tactic=tactic, rule_id="ransomware",
+            device={"hostname": host, "uid": None, "ip": None},
+            observables=_dedupe_observables([("host", host)]))
+
+
 def correlate(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
     detections derivees, dans l'ordre de declenchement."""
     det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_restoration_inhibition(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur d'inhibition de restauration
+    neuf et renvoie toutes les detections T1490 derivees, dans l'ordre de declenchement."""
+    det = RestorationInhibitionDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -468,20 +568,17 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
         if not records:
             continue
         det = CredentialAttackDetector(**kwargs)
-        exfil = ExfiltrationDetector()
-        ransomware = RansomwareDetector()
+        detectors = (ExfiltrationDetector(), RansomwareDetector(), RestorationInhibitionDetector())
         published, last_off = 0, cons.committed()
         for off, rec in records:
             v = rec.get("v")
             for d in det.observe(v):
                 bus.publish(dest, d, tenant=tenant)
                 published += 1
-            for d in exfil.observe(v):
-                bus.publish(dest, d, tenant=tenant)
-                published += 1
-            for d in ransomware.observe(v):
-                bus.publish(dest, d, tenant=tenant)
-                published += 1
+            for extra in detectors:
+                for d in extra.observe(v):
+                    bus.publish(dest, d, tenant=tenant)
+                    published += 1
             last_off = off + 1
         if commit:
             cons.commit(last_off)
@@ -501,7 +598,9 @@ def _main(argv=None):
     finally:
         if stream is not sys.stdin:
             stream.close()
-    for d in correlate(envs) + correlate_exfil(envs) + correlate_ransomware(envs):
+    derived = (correlate(envs) + correlate_exfil(envs) + correlate_ransomware(envs)
+               + correlate_restoration_inhibition(envs))
+    for d in derived:
         sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n")
     return 0
 
