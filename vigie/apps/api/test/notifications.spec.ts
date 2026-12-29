@@ -48,6 +48,22 @@ describe('deriveNotifications', () => {
     expect(vuln?.body).toContain('P1');
   });
 
+  it('alerte sur un incident grave non acquitté (S2) avant tout dépassement SLA', () => {
+    const sla: IncidentSlaSummary = { at: AT, open: 1, overdue: 0, due_soon: 0, acknowledged: 0, by_severity: { S2: { open: 1, overdue: 0 } } };
+    const out = deriveNotifications(state({ incidentSla: sla }));
+    const n = out.find((x) => x.kind === 'incident_critique_ouvert');
+    expect(n).toBeDefined();
+    expect(n?.severity).toBe('high');
+    // Aucun dépassement : seule l'alerte « grave ouvert » est émise.
+    expect(out.map((x) => x.kind)).not.toContain('incident_ack_overdue');
+  });
+
+  it('élève à critical quand un incident S1 est en attente', () => {
+    const sla: IncidentSlaSummary = { at: AT, open: 1, overdue: 0, due_soon: 0, acknowledged: 0, by_severity: { S1: { open: 1, overdue: 0 } } };
+    const n = deriveNotifications(state({ incidentSla: sla })).find((x) => x.kind === 'incident_critique_ouvert');
+    expect(n?.severity).toBe('critical');
+  });
+
   it('reste déterministe : mêmes entrées -> mêmes intentions', () => {
     const s = state({ incidentSla: incidentSla(1) });
     expect(deriveNotifications(s)).toEqual(deriveNotifications(s));

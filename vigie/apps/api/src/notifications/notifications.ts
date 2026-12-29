@@ -32,6 +32,9 @@ export interface NotificationState {
 }
 
 const PRIORITY_BAND = 'P1';
+const SEV_CRITICAL = 'S1';
+const SEV_HIGH = 'S2';
+const NONE = 0;
 
 /**
  * Dérive les intentions de notification de l'état courant. Une intention par
@@ -40,6 +43,22 @@ const PRIORITY_BAND = 'P1';
  */
 export function deriveNotifications(state: NotificationState): NotificationIntent[] {
   const out: NotificationIntent[] = [];
+
+  // Nouvel incident GRAVE en attente de prise en charge (S1/S2 non acquitté) :
+  // alerte immédiate — une attaque détectée (ex. corrélée par SENTINEL) ne doit
+  // pas attendre un dépassement SLA pour remonter au client. Compté depuis l'état
+  // d'acquittement déjà mesuré (ni nouvelle requête, ni double comptage).
+  const s1Open = state.incidentSla.by_severity[SEV_CRITICAL]?.open ?? NONE;
+  const s2Open = state.incidentSla.by_severity[SEV_HIGH]?.open ?? NONE;
+  const graveOpen = s1Open + s2Open;
+  if (graveOpen > NONE) {
+    out.push({
+      kind: 'incident_critique_ouvert',
+      severity: s1Open > NONE ? 'critical' : 'high',
+      subject: `${graveOpen} incident(s) grave(s) en attente de prise en charge`,
+      body: `Dont ${s1Open} critique(s) (S1) et ${s2Open} élevé(s) (S2). À prendre en charge sans attendre. Voir /v1/incidents/sla.`,
+    });
+  }
 
   if (state.incidentSla.overdue > 0) {
     out.push({

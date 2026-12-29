@@ -217,6 +217,8 @@ sentinel-scale bench --events 50000  # banc d'essai de débit (chiffres mesurés
 sentinel-scale bus replay events.ingest.dlq --to events.<tenant>     # rejeu
 ```
 
+![La boucle inter-produits complète — d'un échec d'authentification brut jusqu'à l'alerte webhook chez le client : SENTINEL détecte et corrèle, Vigie priorise, répond et alerte, cloisonné à chaque saut](vigie/docs/screenshots/closed_loop.png)
+
 ![Connecteurs d'ingestion multi-source — EDR/cloud/identité vers une enveloppe OCSF commune, un seul pipeline détection → playbooks](vigie/docs/screenshots/connectors.png)
 
 ![Banc d'essai de débit d'ingestion — chiffres réels mesurés sur le pipeline de production (normalisation, bus, bout-en-bout)](vigie/docs/screenshots/bench.png)

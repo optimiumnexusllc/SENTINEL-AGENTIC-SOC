@@ -1507,6 +1507,19 @@ contrôle déterministe.
 > 404, isolation inter-topics, DLQ ignorée) → Scale **79 tests**. README + SCALE.md,
 > capture `forwarder.png`.
 
+> ✅ **Vigie — la détection critique remonte jusqu'au webhook (boucle fermée)** :
+> le dernier maillon inter-produits. `deriveNotifications` gagne l'intention
+> **`incident_critique_ouvert`** — un incident **grave non acquitté** (S1/S2 en
+> attente) alerte **immédiatement**, sans attendre un dépassement SLA : une attaque
+> détectée (ex. pulvérisation corrélée par SENTINEL → incident S2 via le forwarder)
+> remonte donc au client par l'outbox → webhook signé. Dérivé de l'état d'acquittement
+> **déjà mesuré** (`incidentSla.by_severity[S1/S2].open`) — pur, déterministe, aucune
+> nouvelle requête, aucun double comptage ; sévérité *critical* si S1 présent, sinon
+> *high*. Tests : `notifications.spec` **+2** (S2 → high avant tout dépassement, S1 →
+> critical) + e2e **+1** de **bout en bout** (détection ingérée S2 → scan →
+> `incident_critique_ouvert` présent) → **API 359**. Schéma (commentaire kinds).
+> Capture capstone `closed_loop.png` (8 étapes : échec d'auth → … → alerte webhook).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

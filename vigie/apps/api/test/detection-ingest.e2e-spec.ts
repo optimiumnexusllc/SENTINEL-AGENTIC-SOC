@@ -55,6 +55,7 @@ describe('Ingestion détection SENTINEL (detections.<tenant> -> incident Vigie)'
 
   const ingestToken = (): Promise<string> => oidc.sign({ sub: 'bridge', tenant: TENANT_A, roles: ['ingest'] });
   const analyst = (tenant: string): Promise<string> => oidc.sign({ sub: `u-${tenant}`, tenant, roles: ['analyst'] });
+  const responder = (tenant: string): Promise<string> => oidc.sign({ sub: `r-${tenant}`, tenant, roles: ['responder'] });
 
   it('crée un incident dans le tenant résolu depuis le slug de l’enveloppe', async () => {
     const res = await request(app.getHttpServer())
@@ -102,6 +103,22 @@ describe('Ingestion détection SENTINEL (detections.<tenant> -> incident Vigie)'
     const refsB = b.body.map((i: { ref: string }) => i.ref);
     expect(refsB).toContain('SENTINEL-T1110.003-198.51.100.9');
     expect(refsB).not.toContain('SENTINEL-T1110.003-203.0.113.5');
+  });
+
+  it('boucle complète : la détection ingérée (S2) remonte en notification à scanner', async () => {
+    // tenant-a a déjà au moins un incident S2 ouvert (ingéré plus haut). Un scan
+    // doit produire l'alerte « incident grave en attente », prête pour le webhook.
+    await request(app.getHttpServer())
+      .post('/v1/notifications/scan')
+      .set('Authorization', `Bearer ${await responder(TENANT_A)}`)
+      .expect(HttpStatus.OK);
+
+    const list = await request(app.getHttpServer())
+      .get('/v1/notifications?open=1')
+      .set('Authorization', `Bearer ${await responder(TENANT_A)}`);
+    expect(list.status).toBe(HttpStatus.OK);
+    const kinds = list.body.map((n: { kind: string }) => n.kind);
+    expect(kinds).toContain('incident_critique_ouvert');
   });
 
   it('refuse l’ingestion sans le rôle ingest (403)', async () => {

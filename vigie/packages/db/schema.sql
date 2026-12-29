@@ -299,7 +299,7 @@ CREATE TABLE ingest_receipt (
 CREATE TABLE notification (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id       uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
-  kind            text NOT NULL,            -- posture_degraded, incident_ack_overdue, …
+  kind            text NOT NULL,            -- incident_critique_ouvert, posture_degraded, incident_ack_overdue, …
   severity        text NOT NULL,            -- info | warning | high | critical
   subject         text NOT NULL,
   body            text NOT NULL DEFAULT '',
