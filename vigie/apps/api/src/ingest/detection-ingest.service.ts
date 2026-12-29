@@ -68,11 +68,22 @@ export class DetectionIngestService {
     tenantId: string,
     finding: ReturnType<typeof normalizeDetection>,
   ): Promise<string> {
+    // personal_data dérivé de la technique/tactique (ex. exfiltration -> probable
+    // violation RGPD) : arme l'obligation de notification art. 33 via le dossier
+    // réglementaire par incident, au lieu d'un `false` systématique qui l'éteignait.
+    const personalData = finding.personalDataBreach;
     const r = await c.query<{ id: string }>(
       `INSERT INTO incident (tenant_id, ref, severity, aware_at, ack_due, resolution_due, personal_data)
-       VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4), now() + make_interval(mins => $5), false)
+       VALUES ($1, $2, $3, now(), now() + make_interval(mins => $4), now() + make_interval(mins => $5), $6)
        RETURNING id`,
-      [tenantId, finding.ref, finding.severity, ackMinutesFor(finding.severity), resolutionMinutesFor(finding.severity)],
+      [
+        tenantId,
+        finding.ref,
+        finding.severity,
+        ackMinutesFor(finding.severity),
+        resolutionMinutesFor(finding.severity),
+        personalData,
+      ],
     );
     const id = r.rows[0].id;
     await this.soar.persistOnClient(c, tenantId, {
@@ -82,7 +93,7 @@ export class DetectionIngestService {
       ctx: {
         kind: 'incident',
         severity: finding.severity,
-        personalData: false,
+        personalData,
         ruleGroups: finding.ruleGroups,
         agentId: null,
       },

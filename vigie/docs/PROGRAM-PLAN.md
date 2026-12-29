@@ -1560,6 +1560,22 @@ contrôle déterministe.
 > 94 tests** ; content 68 inchangé. Capture `exfil.png`, `correlation.png` rafraîchie
 > (compte de tests), README + galerie à jour.
 
+> ✅ **Vigie — exfiltration ⇒ obligation RGPD art. 33 (jonction détection → réglementaire)** :
+> correction honnête d'un faux silence. L'ingestion de détection écrivait `personal_data
+> = false` **en dur** ; le playbook SOAR `pb-data-breach` (trigger `personalData`) ne se
+> déclenchait donc **jamais** et l'horloge de notification RGPD restait éteinte, même pour
+> une exfiltration confirmée. `personal_data` est désormais **dérivé** de la technique/
+> tactique ATT&CK par un helper pur `impliesPersonalDataBreach(mitre, tactic)` : tactique
+> d'exfiltration `TA0010` ou techniques `T1041`/`T1048`/`T1567`/`T1530` (sous-techniques
+> héritées), fondé sur la définition de violation RGPD art. 4(12) — marqué « à évaluer sous
+> art. 33 », **pas** une qualification juridique. L'incident porte alors `personal_data=true`
+> → le SOAR enrôle `pb-data-breach` (notifier le DPO + **armer le minuteur réglementaire**).
+> Déterministe et conservateur (pulvérisation/brute force → toujours `false`, pas de
+> sur-déclenchement). Contrat inchangé (comportement interne). Tests : `detection.adapter.spec`
+> **+2** (exfiltration marquée, dérivation tactique/techniques/sous-techniques) + e2e
+> **+1** (exfiltration ingérée → `pb-data-breach` enrôlé) → **API 384**. Capture
+> `exfil_rgpd.png`, README + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

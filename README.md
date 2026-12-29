@@ -271,6 +271,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Pont d'exécution (forwarder) — lit detections.<tenant> du bus et POST /ingest/detection, offsets exactement-une-fois, déployé en unité systemd](vigie/docs/screenshots/forwarder.png)
 
+![Exfiltration → obligation RGPD art. 33 — l'ingestion dérive `personal_data` de la technique/tactique ATT&CK (exfiltration = violation de données probable) au lieu d'un `false` codé en dur ; le SOAR enrôle alors `pb-data-breach` (notifier le DPO + armer le minuteur de notification 72 h). La jonction détection → obligation réglementaire, déterministe et honnête](vigie/docs/screenshots/exfil_rgpd.png)
+
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).
 
 ---

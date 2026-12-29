@@ -9,6 +9,7 @@ import { setupOidc, type OidcHarness } from './helpers/oidc-test';
 const TENANT_A = '11111111-1111-1111-1111-111111111111';
 const TENANT_B = '22222222-2222-2222-2222-222222222222';
 const SEV_HIGH = 4;
+const SEV_CRITICAL = 5;
 
 function sprayDetection(tenantSlug: string, ip: string): object {
   return {
@@ -17,6 +18,17 @@ function sprayDetection(tenantSlug: string, ip: string): object {
     message: `Correlation pulverisation : ${ip}`,
     finding: { mitre: 'T1110.003', tactic: 'TA0006', rule_id: 'authentication_failed' },
     observables: [{ type: 'ip', value: ip }],
+    metadata: { product: { name: 'sentinel', feature: 'Correlation' } },
+  };
+}
+
+function exfilDetection(tenantSlug: string, host: string): object {
+  return {
+    tenant: tenantSlug,
+    severity_id: SEV_CRITICAL,
+    message: `Correlation exfiltration : ${host}`,
+    finding: { mitre: 'T1041', tactic: 'TA0010', rule_id: 'network_egress' },
+    observables: [{ type: 'host', value: host }],
     metadata: { product: { name: 'sentinel', feature: 'Correlation' } },
   };
 }
@@ -119,6 +131,25 @@ describe('Ingestion détection SENTINEL (detections.<tenant> -> incident Vigie)'
     expect(list.status).toBe(HttpStatus.OK);
     const kinds = list.body.map((n: { kind: string }) => n.kind);
     expect(kinds).toContain('incident_critique_ouvert');
+  });
+
+  it('exfiltration (T1041) : incident marqué violation de données -> SOAR arme la notification réglementaire', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/v1/ingest/detection')
+      .set('Authorization', `Bearer ${await ingestToken()}`)
+      .send(exfilDetection('tenant-a', 'web01'));
+    expect(res.status).toBe(HttpStatus.CREATED);
+
+    // La détection d'exfiltration a enrôlé le playbook « violation de données »
+    // (notifier le DPO + armer le minuteur réglementaire RGPD art. 33), ce qu'un
+    // personal_data=false systématique éteignait.
+    const runs = await request(app.getHttpServer())
+      .get('/v1/playbook-runs')
+      .set('Authorization', `Bearer ${await responder(TENANT_A)}`);
+    expect(runs.status).toBe(HttpStatus.OK);
+    const forExfil = runs.body.filter((r: { finding_ref: string }) => r.finding_ref === 'SENTINEL-T1041-na');
+    const playbookIds = forExfil.map((r: { playbook_id: string }) => r.playbook_id);
+    expect(playbookIds).toContain('pb-data-breach');
   });
 
   it('refuse l’ingestion sans le rôle ingest (403)', async () => {

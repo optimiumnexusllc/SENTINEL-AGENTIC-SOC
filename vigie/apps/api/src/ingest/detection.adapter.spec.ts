@@ -1,4 +1,10 @@
-import { normalizeDetection, severityFromOcsf, detectionIdempotencyKey, type DetectionEnvelope } from './detection.adapter';
+import {
+  normalizeDetection,
+  severityFromOcsf,
+  detectionIdempotencyKey,
+  impliesPersonalDataBreach,
+  type DetectionEnvelope,
+} from './detection.adapter';
 
 const SEV_CRITICAL = 5;
 const SEV_FATAL = 6;
@@ -35,6 +41,33 @@ describe('detection.adapter', () => {
     // Groupes pour le mapping SOAR : rule_id + technique.
     expect(n.ruleGroups).toEqual(['authentication_failed', 'T1110.003']);
     expect(n.feature).toBe('Correlation');
+    expect(n.tactic).toBe('TA0006');
+    expect(n.personalDataBreach).toBe(false); // pulvérisation != violation de données
+  });
+
+  it('marque une exfiltration comme probable violation de données (RGPD)', () => {
+    const exfil: DetectionEnvelope = {
+      tenant: 'corp',
+      severity_id: SEV_CRITICAL,
+      message: 'Correlation exfiltration',
+      finding: { mitre: 'T1041', tactic: 'TA0010', rule_id: 'network_egress' },
+      observables: [{ type: 'host', value: 'web01' }],
+    };
+    const n = normalizeDetection(exfil);
+    expect(n.tactic).toBe('TA0010');
+    expect(n.personalDataBreach).toBe(true);
+  });
+
+  it('dérive la violation de données de la tactique et des techniques d’exfiltration', () => {
+    // Tactique d'exfiltration -> vrai, quelle que soit la technique.
+    expect(impliesPersonalDataBreach('T9999', 'TA0010')).toBe(true);
+    // Techniques d'exfiltration connues, sans tactique.
+    expect(impliesPersonalDataBreach('T1567', null)).toBe(true);
+    // Sous-technique : hérite du verdict de la technique parente.
+    expect(impliesPersonalDataBreach('T1048.003', null)).toBe(true);
+    // Hors exfiltration -> faux (pas de sur-déclenchement).
+    expect(impliesPersonalDataBreach('T1110.003', 'TA0006')).toBe(false);
+    expect(impliesPersonalDataBreach(null, null)).toBe(false);
   });
 
   it('reste robuste sur une enveloppe minimale', () => {
