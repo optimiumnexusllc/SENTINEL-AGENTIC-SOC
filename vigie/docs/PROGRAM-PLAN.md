@@ -1434,6 +1434,22 @@ contrôle déterministe.
 > pièce jointe/lien, BEC, spam, priorité de menace) → Scale **60 tests**. README +
 > SCALE.md (10 sources), capture `connectors.png` régénérée.
 
+> ✅ **SENTINEL — corrélateur multi-événements (sous-technique de force brute,
+> honnête)** : la réponse directe à la limite signalée côté connecteurs — un
+> événement seul ne distingue pas *pulvérisation* de *devinette*. Nouveau module
+> `scale/sentinel_correlate.py` (pur, stdlib) : `CredentialAttackDetector` agrège les
+> échecs d'authentification (`finding.mitre == T1110`) par **(tenant, IP source)** sur
+> une **fenêtre glissante**, et ne dérive la sous-technique que si l'agrégat la
+> **prouve** — `T1110.001` (un compte, ≥ 8 essais), `T1110.003` (≥ 5 comptes distincts,
+> ≤ 3 essais chacun), `T1110.004` (≥ 15 comptes). Fail-safe : sans IP/horodatage,
+> aucune affirmation ; fenêtre expirée → le motif retombe ; pas de doublon par salve.
+> **Cloisonné par tenant** (une IP frappant A ne corrèle jamais avec B — prouvé par
+> test). La détection dérivée est une **enveloppe OCSF-lite identique** → même bus,
+> même enrichissement → **pb-brute-force** (smoke : 6 échecs CloudTrail → `T1110.003`
+> → `pb-brute-force`, couvert). CLI `sentinel-scale connectors correlate`. Tests :
+> `test_correlate.py` **+8** → Scale **68 tests**. README + SCALE.md, capture
+> `correlation.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

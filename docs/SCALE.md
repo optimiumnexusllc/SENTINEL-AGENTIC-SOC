@@ -14,6 +14,7 @@ Cette approche évite le piège du *big-bang* : vous ne troquez pas votre avanta
 | **0** | **Bus sémantique** (DLQ, replay, topics/tenant) | fichier (journaux segmentés) | Kafka / Redpanda | ⭐ 1 | **GA** |
 | **0** | **Normalisation OCSF-lite** | intégré | — | ⭐ 1 | **GA** |
 | **0** | **Connecteurs multi-source** (CloudTrail, Entra ID, Okta, Google Workspace, Microsoft 365, CrowdStrike, Cloudflare, GitHub, Proofpoint) | adaptateurs intégrés | — | ⭐ 1 | **GA** |
+| **0** | **Corrélateur multi-événements** (pulvérisation / devinette / bourrage d'identifiants) | fenêtre glissante par (tenant, IP) | — | ⭐ 1 | **GA** |
 | 1 | Threat intelligence (CTI) | enrichissement local | OpenCTI / MISP | 2 | beta |
 | 1 | Mémoire vectorielle (RAG copilot) | index fichier (cosinus) | Qdrant | 2 | beta |
 | 1 | Ontologie graphe | requêtes sur index | Neo4j | 4 | planned |
@@ -47,6 +48,7 @@ Le seul **vrai manque structurel** de la plateforme était la résilience d'inge
 - **Rétention** : compaction automatique par âge (timer quotidien).
 - **Normalisation OCSF-lite** : chaque alerte Wazuh devient une enveloppe inspirée d'OCSF (famille, sévérité 1–6, observables IP/user/host/hash/CVE), le document original conservé sous `raw`.
 - **Connecteurs multi-source** (10 sources) : au-delà de Wazuh, des adaptateurs mappent **AWS CloudTrail** (cloud/identité), **Microsoft Entra ID** et **Okta** (identité/IdP), **Google Workspace** et **Microsoft 365** (SaaS/email), **CrowdStrike Falcon** (EDR) **Cloudflare** (bordure — WAF/firewall, rate limit, L7 DDoS, Zero Trust Access) **GitHub Enterprise** (VCS/CI-CD, supply-chain) et **Proofpoint TAP** (sécurité email, granularité sous-technique T1566.001/.002) vers la **même enveloppe OCSF-lite** — donc le même bus, la même détection ATT&CK et les mêmes playbooks. Auto-détection de la source par signature ; source inconnue → DLQ.
+- **Corrélateur multi-événements** (`sentinel_correlate.py`) : agrège les échecs d'authentification par (tenant, IP source) sur une fenêtre glissante et **dérive honnêtement la sous-technique** de force brute que l'agrégat prouve — `T1110.001` (devinette), `T1110.003` (pulvérisation), `T1110.004` (bourrage d'identifiants). La détection dérivée est une enveloppe OCSF-lite identique → même bus, même enrichissement, même playbook (`pb-brute-force`). Cloisonné par tenant. CLI : `sentinel-scale connectors correlate <jsonl>`.
 
 ### Architecture
 

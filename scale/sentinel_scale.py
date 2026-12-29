@@ -13,6 +13,10 @@ Commandes :
   bus dlq [<topic>]           inspecte les DLQ (toutes, ou celle d'un topic)
   bus compact <topic> [...]   retention (par age ou nb de segments)
   bridge --once|--run         pont d'ingestion Wazuh -> bus
+  connectors sources          sources d'ingestion prises en charge
+  connectors normalize <f>    normalise un evenement brut -> OCSF-lite
+  connectors ingest <f>       normalise un JSONL et publie sur le bus
+  connectors correlate <f>    correle des echecs d'auth -> sous-technique de force brute
 """
 import argparse
 import json
@@ -26,6 +30,7 @@ sys.path.insert(0, "/opt/sentinel-soc/scale")
 import capabilities  # noqa: E402
 import sentinel_bus  # noqa: E402
 import sentinel_connectors  # noqa: E402
+import sentinel_correlate  # noqa: E402
 import sentinel_bench  # noqa: E402
 
 C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
@@ -164,6 +169,14 @@ INGEST_DLQ_TOPIC = "events.ingest.dlq"
 def cmd_conn_sources(args):
     for s in sentinel_connectors.SOURCES:
         print(f"  {s}")
+
+
+def cmd_conn_correlate(args):
+    """Correle des enveloppes normalisees (JSONL) et imprime les detections derivees
+    (pulverisation / devinette / bourrage d'identifiants)."""
+    docs = _read_json_docs(args.file, True)
+    derived = sentinel_correlate.correlate(docs, window_seconds=args.window)
+    print(json.dumps(derived, indent=2, ensure_ascii=False))
 
 
 def _read_json_docs(path, lines):
@@ -317,6 +330,10 @@ def build_parser():
     ig.add_argument("--tenant", default="default")
     ig.add_argument("--topic", default="events")
     ig.set_defaults(func=cmd_conn_ingest)
+    co = cs.add_parser("correlate", help="correle des echecs d'auth -> sous-technique de force brute")
+    co.add_argument("file", nargs="?", default="-", help="JSONL d'enveloppes normalisees (defaut: stdin)")
+    co.add_argument("--window", type=int, default=sentinel_correlate.WINDOW_SECONDS, help="fenetre glissante (s)")
+    co.set_defaults(func=cmd_conn_correlate)
     return p
 
 

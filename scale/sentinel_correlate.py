@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""sentinel_correlate.py — correlation multi-evenements au niveau du bus.
+
+Un connecteur voit UN evenement : sur un echec d'authentification, il ne peut donc
+honnetement affirmer que `T1110` (force brute generique). Le MOTIF n'est visible
+qu'en AGREGEANT plusieurs echecs. Ce module agrege par (tenant, IP source) sur une
+fenetre glissante et derive la SOUS-TECHNIQUE precise, seulement quand l'agregat la
+prouve :
+
+  - `T1110.001` Devinette de mot de passe : une source, UN compte, >= GUESS_MIN_ATTEMPTS echecs ;
+  - `T1110.003` Pulverisation de mots de passe : une source, >= SPRAY_MIN_USERS comptes
+    distincts, peu d'essais chacun (<= SPRAY_MAX_PER_USER) ;
+  - `T1110.004` Bourrage d'identifiants : une source, >= STUFF_MIN_USERS comptes distincts.
+
+Deterministe, stdlib. Cloisonne par tenant (une IP frappant le tenant A ne correle
+jamais avec le tenant B). La detection derivee est une enveloppe OCSF-lite IDENTIQUE
+a celles des connecteurs : meme bus, meme enrichissement ATT&CK, meme playbook
+(pb-brute-force via le groupe authentication_failed).
+"""
+import json
+import sys
+from collections import deque
+
+from sentinel_connectors import _envelope, _dedupe_observables, _sev
+
+# Technique parente emise par les connecteurs sur un echec d'authentification.
+PARENT_TECHNIQUE = "T1110"
+WINDOW_SECONDS = 300
+GUESS_MIN_ATTEMPTS = 8   # un seul compte, essais repetes -> devinette
+SPRAY_MIN_USERS = 5      # plusieurs comptes, peu d'essais chacun -> pulverisation
+SPRAY_MAX_PER_USER = 3
+STUFF_MIN_USERS = 15     # tres large eventail de comptes -> bourrage d'identifiants
+_MS = 1000
+
+# (sous-technique, tactique, severite, libelle de motif) par type d'attaque derive.
+_GUESS = ("T1110.001", "TA0006", "high", "devinette")
+_SPRAY = ("T1110.003", "TA0006", "high", "pulverisation")
+_STUFF = ("T1110.004", "TA0006", "critical", "bourrage")
+
+
+def _obs_value(env, types):
+    for o in env.get("observables") or []:
+        if isinstance(o, dict) and o.get("type") in types:
+            return o.get("value")
+    return None
+
+
+def _auth_failure_signal(env):
+    """(tenant, ip, user, ts_ms) si l'enveloppe est un echec d'authentification
+    correlable (technique parente T1110, IP et horodatage presents), sinon None."""
+    if not isinstance(env, dict):
+        return None
+    if ((env.get("finding") or {}).get("mitre")) != PARENT_TECHNIQUE:
+        return None
+    ip = _obs_value(env, ("ip",)) or (env.get("device") or {}).get("ip")
+    ts = env.get("time_ms")
+    if ip in (None, "") or ts is None:
+        return None  # sans source ni temps, pas de correlation honnete possible
+    user = _obs_value(env, ("user", "email"))
+    return (str(env.get("tenant") or "default"), str(ip), user, int(ts))
+
+
+class CredentialAttackDetector:
+    """Detecteur a fenetre glissante. `observe(env)` renvoie la liste (0 ou 1) des
+    detections derivees declenchees par cet evenement."""
+
+    def __init__(self, window_seconds=WINDOW_SECONDS, spray_min_users=SPRAY_MIN_USERS,
+                 spray_max_per_user=SPRAY_MAX_PER_USER, guess_min_attempts=GUESS_MIN_ATTEMPTS,
+                 stuff_min_users=STUFF_MIN_USERS):
+        self.window_ms = int(window_seconds) * _MS
+        self.spray_min_users = int(spray_min_users)
+        self.spray_max_per_user = int(spray_max_per_user)
+        self.guess_min_attempts = int(guess_min_attempts)
+        self.stuff_min_users = int(stuff_min_users)
+        self._win = {}       # (tenant, ip) -> deque[(ts_ms, user)]
+        self._emitted = {}   # (tenant, ip) -> sous-technique deja signalee pour cette salve
+
+    def observe(self, env):
+        sig = _auth_failure_signal(env)
+        if sig is None:
+            return []
+        tenant, ip, user, ts = sig
+        key = (tenant, ip)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, user))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:                       # salve retombee : rearme la deduplication
+            self._emitted.pop(key, None)
+            return []
+
+        counts = {}
+        for _, u in win:
+            if u not in (None, ""):
+                counts[u] = counts.get(u, 0) + 1
+        distinct = len(counts)
+        max_per_user = max(counts.values()) if counts else 0
+
+        derived = self._classify(distinct, max_per_user)
+        if derived is None:
+            return []
+        subtech, tactic, sev, label = derived
+        if self._emitted.get(key) == subtech:
+            return []                     # deja signale pour cette salve : pas de doublon
+        self._emitted[key] = subtech
+        return [self._detection(tenant, ip, ts, len(win), distinct, subtech, tactic, sev, label)]
+
+    def _classify(self, distinct, max_per_user):
+        if distinct == 1 and max_per_user >= self.guess_min_attempts:
+            return _GUESS
+        if distinct >= self.stuff_min_users:
+            return _STUFF
+        if distinct >= self.spray_min_users and max_per_user <= self.spray_max_per_user:
+            return _SPRAY
+        return None
+
+    def _detection(self, tenant, ip, ts, attempts, distinct, subtech, tactic, sev, label):
+        window_s = self.window_ms // _MS
+        msg = (f"Correlation {label} : {ip} -> {distinct} compte(s), "
+               f"{attempts} echec(s) d'authentification en {window_s}s")
+        return _envelope(
+            "authentication", severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "source_ip": ip, "distinct_users": distinct,
+                 "attempts": attempts, "window_seconds": window_s},
+            mitre=subtech, tactic=tactic, rule_id="authentication_failed",
+            device={"hostname": None, "uid": None, "ip": ip},
+            observables=_dedupe_observables([("ip", ip)]))
+
+
+def correlate(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
+    detections derivees, dans l'ordre de declenchement."""
+    det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def _main(argv=None):
+    """CLI : lit des enveloppes normalisees (JSONL sur fichier ou '-') et imprime les
+    detections derivees (une par ligne)."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    path = argv[0] if argv else "-"
+    stream = sys.stdin if path == "-" else open(path, encoding="utf-8")
+    try:
+        envs = [json.loads(line) for line in stream if line.strip()]
+    finally:
+        if stream is not sys.stdin:
+            stream.close()
+    for d in correlate(envs):
+        sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())
