@@ -1531,6 +1531,19 @@ contrôle déterministe.
 > portail `DetectionsPanel.test` **+2** → **API 365, portail 151**. OpenAPI
 > `/dashboard/detections` + smoke CI, capture `detections_view.png`.
 
+> ✅ **SENTINEL — 2ᵉ motif de corrélation : compromission probable (T1078)** : le
+> corrélateur ne regarde plus que les échecs. En suivant aussi les **succès**
+> (`T1078`, émis par les connecteurs sur connexion réussie), il détecte le motif
+> **rafale d'échecs pour UN compte depuis une IP, PUIS un succès** pour ce même compte
+> → **compromission probable** (`T1078`, TA0001, *critical*). Honnête : un succès
+> anonyme ou pour un autre compte que la cible des échecs ne déclenche rien ; pas de
+> doublon par compte/salve. `CredentialAttackDetector` refondu (fenêtre de
+> `(ts, user, outcome)`, `_on_failure`/`_on_success`, dédup par signature). Smoke
+> bout-en-bout : 3 échecs CloudTrail + 1 succès → `T1078` → `pb-phishing` (couvert).
+> Tests : `test_correlate.py` **+5** (échecs→succès, succès sans rafale, autre compte,
+> succès anonyme, pas de doublon) → Scale **84 tests**. README + SCALE.md, capture
+> `correlation.png` régénérée (4 motifs).
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

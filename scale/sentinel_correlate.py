@@ -23,19 +23,22 @@ from collections import deque
 
 from sentinel_connectors import _envelope, _dedupe_observables, _sev
 
-# Technique parente emise par les connecteurs sur un echec d'authentification.
+# Techniques emises par les connecteurs : echec (T1110) et succes (T1078) d'auth.
 PARENT_TECHNIQUE = "T1110"
+SUCCESS_TECHNIQUE = "T1078"
 WINDOW_SECONDS = 300
 GUESS_MIN_ATTEMPTS = 8   # un seul compte, essais repetes -> devinette
 SPRAY_MIN_USERS = 5      # plusieurs comptes, peu d'essais chacun -> pulverisation
 SPRAY_MAX_PER_USER = 3
 STUFF_MIN_USERS = 15     # tres large eventail de comptes -> bourrage d'identifiants
+COMPROMISE_MIN_FAILS = 3  # rafale d'echecs pour UN compte PUIS succes -> compromission
 _MS = 1000
 
-# (sous-technique, tactique, severite, libelle de motif) par type d'attaque derive.
+# (technique, tactique, severite, libelle de motif) par type d'attaque derive.
 _GUESS = ("T1110.001", "TA0006", "high", "devinette")
 _SPRAY = ("T1110.003", "TA0006", "high", "pulverisation")
 _STUFF = ("T1110.004", "TA0006", "critical", "bourrage")
+_COMPROMISE = ("T1078", "TA0001", "critical", "compromission probable")
 
 
 def _obs_value(env, types):
@@ -45,66 +48,102 @@ def _obs_value(env, types):
     return None
 
 
-def _auth_failure_signal(env):
-    """(tenant, ip, user, ts_ms) si l'enveloppe est un echec d'authentification
-    correlable (technique parente T1110, IP et horodatage presents), sinon None."""
+# Resultat d'authentification porte par l'enveloppe : echec (T1110) ou succes (T1078).
+FAIL = "fail"
+SUCCESS = "success"
+_OUTCOME = {PARENT_TECHNIQUE: FAIL, SUCCESS_TECHNIQUE: SUCCESS}
+
+
+def _auth_signal(env):
+    """(tenant, ip, user, ts_ms, outcome) si l'enveloppe est un evenement
+    d'authentification correlable (echec T1110 ou succes T1078, IP et horodatage
+    presents), sinon None."""
     if not isinstance(env, dict):
         return None
-    if ((env.get("finding") or {}).get("mitre")) != PARENT_TECHNIQUE:
+    outcome = _OUTCOME.get((env.get("finding") or {}).get("mitre"))
+    if outcome is None:
         return None
     ip = _obs_value(env, ("ip",)) or (env.get("device") or {}).get("ip")
     ts = env.get("time_ms")
     if ip in (None, "") or ts is None:
         return None  # sans source ni temps, pas de correlation honnete possible
     user = _obs_value(env, ("user", "email"))
-    return (str(env.get("tenant") or "default"), str(ip), user, int(ts))
+    return (str(env.get("tenant") or "default"), str(ip), user, int(ts), outcome)
 
 
 class CredentialAttackDetector:
-    """Detecteur a fenetre glissante. `observe(env)` renvoie la liste (0 ou 1) des
-    detections derivees declenchees par cet evenement."""
+    """Detecteur a fenetre glissante par (tenant, IP source). `observe(env)` renvoie
+    la liste (0 ou 1) des detections derivees declenchees par cet evenement :
+      - sur un ECHEC : pulverisation / devinette / bourrage (motif sur les echecs) ;
+      - sur un SUCCES : compromission probable si ce compte avait essuye une rafale
+        d'echecs depuis la meme IP dans la fenetre (echecs PUIS succes -> T1078)."""
 
     def __init__(self, window_seconds=WINDOW_SECONDS, spray_min_users=SPRAY_MIN_USERS,
                  spray_max_per_user=SPRAY_MAX_PER_USER, guess_min_attempts=GUESS_MIN_ATTEMPTS,
-                 stuff_min_users=STUFF_MIN_USERS):
+                 stuff_min_users=STUFF_MIN_USERS, compromise_min_fails=COMPROMISE_MIN_FAILS):
         self.window_ms = int(window_seconds) * _MS
         self.spray_min_users = int(spray_min_users)
         self.spray_max_per_user = int(spray_max_per_user)
         self.guess_min_attempts = int(guess_min_attempts)
         self.stuff_min_users = int(stuff_min_users)
-        self._win = {}       # (tenant, ip) -> deque[(ts_ms, user)]
-        self._emitted = {}   # (tenant, ip) -> sous-technique deja signalee pour cette salve
+        self.compromise_min_fails = int(compromise_min_fails)
+        self._win = {}       # (tenant, ip) -> deque[(ts_ms, user, outcome)]
+        self._emitted = {}   # (tenant, ip) -> set de signatures deja emises pour cette salve
 
     def observe(self, env):
-        sig = _auth_failure_signal(env)
+        sig = _auth_signal(env)
         if sig is None:
             return []
-        tenant, ip, user, ts = sig
+        tenant, ip, user, ts, outcome = sig
         key = (tenant, ip)
         win = self._win.setdefault(key, deque())
-        win.append((ts, user))
+        win.append((ts, user, outcome))
         horizon = ts - self.window_ms
         while win and win[0][0] < horizon:
             win.popleft()
         if not win:                       # salve retombee : rearme la deduplication
             self._emitted.pop(key, None)
             return []
+        if outcome == SUCCESS:
+            return self._on_success(tenant, ip, user, ts, win, key)
+        return self._on_failure(tenant, ip, ts, win, key)
 
+    def _on_failure(self, tenant, ip, ts, win, key):
         counts = {}
-        for _, u in win:
-            if u not in (None, ""):
+        for _, u, o in win:
+            if o == FAIL and u not in (None, ""):
                 counts[u] = counts.get(u, 0) + 1
         distinct = len(counts)
         max_per_user = max(counts.values()) if counts else 0
-
         derived = self._classify(distinct, max_per_user)
         if derived is None:
             return []
         subtech, tactic, sev, label = derived
-        if self._emitted.get(key) == subtech:
-            return []                     # deja signale pour cette salve : pas de doublon
-        self._emitted[key] = subtech
-        return [self._detection(tenant, ip, ts, len(win), distinct, subtech, tactic, sev, label)]
+        if not self._claim(key, subtech):
+            return []
+        detail = f"{distinct} compte(s), {sum(counts.values())} echec(s)"
+        return [self._detection(tenant, ip, ts, subtech, tactic, sev, label, detail, distinct)]
+
+    def _on_success(self, tenant, ip, user, ts, win, key):
+        if user in (None, ""):
+            return []                     # succes anonyme : pas d'attribution honnete
+        fails = sum(1 for _, u, o in win if o == FAIL and u == user)
+        if fails < self.compromise_min_fails:
+            return []
+        if not self._claim(key, (SUCCESS, user)):
+            return []
+        subtech, tactic, sev, label = _COMPROMISE
+        detail = f"compte {user} apres {fails} echec(s) puis succes"
+        return [self._detection(tenant, ip, ts, subtech, tactic, sev, label, detail, 1,
+                                rule_id="authentication_success")]
+
+    def _claim(self, key, signature):
+        """Vrai une seule fois par signature et par salve (pas de doublon)."""
+        seen = self._emitted.setdefault(key, set())
+        if signature in seen:
+            return False
+        seen.add(signature)
+        return True
 
     def _classify(self, distinct, max_per_user):
         if distinct == 1 and max_per_user >= self.guess_min_attempts:
@@ -115,16 +154,16 @@ class CredentialAttackDetector:
             return _SPRAY
         return None
 
-    def _detection(self, tenant, ip, ts, attempts, distinct, subtech, tactic, sev, label):
+    def _detection(self, tenant, ip, ts, subtech, tactic, sev, label, detail, distinct,
+                   rule_id="authentication_failed"):
         window_s = self.window_ms // _MS
-        msg = (f"Correlation {label} : {ip} -> {distinct} compte(s), "
-               f"{attempts} echec(s) d'authentification en {window_s}s")
+        msg = f"Correlation {label} : {ip} -> {detail} en {window_s}s"
         return _envelope(
             "authentication", severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
             raw={"pattern": label, "source_ip": ip, "distinct_users": distinct,
-                 "attempts": attempts, "window_seconds": window_s},
-            mitre=subtech, tactic=tactic, rule_id="authentication_failed",
+                 "window_seconds": window_s},
+            mitre=subtech, tactic=tactic, rule_id=rule_id,
             device={"hostname": None, "uid": None, "ip": ip},
             observables=_dedupe_observables([("ip", ip)]))
 

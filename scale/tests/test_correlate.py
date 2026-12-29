@@ -84,6 +84,53 @@ class TestCredentialAttackCorrelation(unittest.TestCase):
         self.assertEqual(det.observe(no_ip), [])
 
 
+def auth_success(tenant, ip, user, ts_ms):
+    return auth_fail(tenant, ip, user, ts_ms, mitre="T1078")
+
+
+class TestAccountCompromise(unittest.TestCase):
+    def test_fail_burst_then_success_is_compromise(self):
+        det = corr.CredentialAttackDetector()
+        out = []
+        for i in range(3):  # 3 echecs pour bob...
+            out += det.observe(auth_fail("corp", "203.0.113.5", "bob@corp.com", BASE_MS + i * SEC))
+        out += det.observe(auth_success("corp", "203.0.113.5", "bob@corp.com", BASE_MS + 4 * SEC))  # ...puis succes
+        comp = [d for d in out if d["finding"]["mitre"] == "T1078"]
+        self.assertEqual(len(comp), 1)
+        self.assertEqual(comp[0]["finding"]["tactic"], "TA0001")
+        self.assertIn("compromission probable", comp[0]["message"])
+
+    def test_success_without_fail_burst_is_silent(self):
+        det = corr.CredentialAttackDetector()
+        det.observe(auth_fail("corp", "203.0.113.5", "bob@corp.com", BASE_MS))  # 1 seul echec
+        out = det.observe(auth_success("corp", "203.0.113.5", "bob@corp.com", BASE_MS + SEC))
+        self.assertEqual(out, [])
+
+    def test_success_for_other_user_is_not_compromise(self):
+        det = corr.CredentialAttackDetector()
+        for i in range(3):
+            det.observe(auth_fail("corp", "203.0.113.5", "bob@corp.com", BASE_MS + i * SEC))
+        # succes pour alice (pas la cible des echecs) -> rien
+        out = det.observe(auth_success("corp", "203.0.113.5", "alice@corp.com", BASE_MS + 4 * SEC))
+        self.assertEqual(out, [])
+
+    def test_anonymous_success_is_silent(self):
+        det = corr.CredentialAttackDetector()
+        for i in range(3):
+            det.observe(auth_fail("corp", "203.0.113.5", "bob@corp.com", BASE_MS + i * SEC))
+        out = det.observe(auth_success("corp", "203.0.113.5", None, BASE_MS + 4 * SEC))
+        self.assertEqual(out, [])
+
+    def test_no_duplicate_compromise_for_same_account(self):
+        det = corr.CredentialAttackDetector()
+        for i in range(3):
+            det.observe(auth_fail("corp", "203.0.113.5", "bob@corp.com", BASE_MS + i * SEC))
+        first = det.observe(auth_success("corp", "203.0.113.5", "bob@corp.com", BASE_MS + 4 * SEC))
+        again = det.observe(auth_success("corp", "203.0.113.5", "bob@corp.com", BASE_MS + 5 * SEC))
+        self.assertEqual(len(first), 1)
+        self.assertEqual(again, [])
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
