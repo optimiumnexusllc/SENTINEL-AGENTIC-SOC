@@ -381,6 +381,7 @@ paths:
                     period:       { type: string }
                     generated_at: { type: string, format: date-time }
                     grade:        { type: string, nullable: true }
+                    score:        { type: integer, nullable: true, description: note 0-100 figée (sparkline) }
                     digest:       { type: string, description: sceau SHA-256 du rapport canonique }
   /dashboard/report/snapshots/{period}/verify:
     get:

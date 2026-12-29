@@ -58,6 +58,7 @@ export interface ReportSnapshotMeta {
   period: string;
   generated_at: string;
   grade: string | null;
+  score: number | null; // note 0-100 figée (pour la sparkline de tendance)
   digest: string; // sceau SHA-256 du rapport (inviolabilité)
 }
 
@@ -297,14 +298,15 @@ export class DashboardService {
   /** Liste les instantanés mensuels du tenant (métadonnées + sceau, plus récent d'abord). */
   listSnapshots(tenant: string): Promise<ReportSnapshotMeta[]> {
     return this.db.withTenantRead(tenant, async (c: PoolClient) => {
-      const r = await c.query<{ period: string; generated_at: Date; grade: string | null; digest: string }>(
-        `SELECT period, generated_at, report->>'grade' AS grade, digest
+      const r = await c.query<{ period: string; generated_at: Date; grade: string | null; score: string | null; digest: string }>(
+        `SELECT period, generated_at, report->>'grade' AS grade, report->>'score' AS score, digest
            FROM report_snapshot ORDER BY period DESC`,
       );
       return r.rows.map((x) => ({
         period: x.period,
         generated_at: x.generated_at.toISOString(),
         grade: x.grade,
+        score: x.score === null ? null : Number(x.score),
         digest: x.digest,
       }));
     });

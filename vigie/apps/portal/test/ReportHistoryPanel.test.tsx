@@ -4,8 +4,8 @@ import { ReportHistoryPanel } from '@/components/ReportHistoryPanel';
 import type { ReportSnapshotMeta } from '@/lib/types';
 
 const SNAPS: ReportSnapshotMeta[] = [
-  { period: '2026-11', generated_at: '2026-12-01T04:33:00.000Z', grade: 'A', digest: 'sha256:aa11bb22cc' },
-  { period: '2026-10', generated_at: '2026-11-01T04:33:00.000Z', grade: 'B', digest: 'sha256:dd33ee44ff' },
+  { period: '2026-11', generated_at: '2026-12-01T04:33:00.000Z', grade: 'A', score: 91, digest: 'sha256:aa11bb22cc' },
+  { period: '2026-10', generated_at: '2026-11-01T04:33:00.000Z', grade: 'B', score: 84, digest: 'sha256:dd33ee44ff' },
 ];
 
 describe('ReportHistoryPanel', () => {

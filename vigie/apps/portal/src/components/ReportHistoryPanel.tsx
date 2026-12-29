@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { ReportSnapshotMeta } from '@/lib/types';
+import { ScoreSparkline } from './ScoreSparkline';
 
 const DIGEST_SHORT = 18; // 'sha256:' + 10 hex, assez pour un repère visuel du sceau
 
@@ -17,6 +18,7 @@ export function ReportHistoryPanel({ snapshots }: { snapshots: ReportSnapshotMet
   return (
     <section className="report-history" aria-label="Historique des rapports mensuels">
       <h2>Historique mensuel</h2>
+      <ScoreSparkline snapshots={snapshots} />
       {snapshots.length === 0 && <p>Aucun instantané mensuel pour le moment.</p>}
       {snapshots.length > 0 && (
         <table className="report-table">

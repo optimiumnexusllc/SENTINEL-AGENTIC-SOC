@@ -1606,6 +1606,19 @@ contrôle déterministe.
 > portail `TrendBadge.test` **+2** + `dashboard-api` **+1** → **API 381, portail 159**.
 > OpenAPI `/dashboard/trend` + smoke CI, capture `trend_badge.png`.
 
+> ✅ **Vigie — sparkline de la note (mini-courbe de l'historique)** : dans la page
+> d'historique, une mini-courbe résume l'évolution mensuelle de la note. Service :
+> `listSnapshots` expose désormais `score` (lu de `report->>'score'`, **`null`** si
+> absent, jamais un 0 inventé). Module **pur** `lib/sparkline.ts` (`buildSparkline` :
+> scores anciens→récents → points SVG ; série plate → ligne médiane, pas de division
+> par zéro ; point unique centré). Composant `ScoreSparkline` (`<figure>`/`figcaption`,
+> `<svg role="img">` + `aria-label` portant la **série en texte** — WCAG, sens jamais
+> porté par la couleur ; **< 2 points mesurés → rien**, aucune courbe inventée). Tests :
+> `sparkline.test` **+5** (vide, point unique, étalement G→D, ligne plate, points) +
+> `ScoreSparkline.test` **+2** (alternative textuelle, garde < 2 points) → **portail 166**
+> (API 381 inchangée). OpenAPI : `score` ajouté aux items de `/dashboard/report/snapshots`
+> + smoke CI, capture `sparkline.png`.
+
 > **Dette connue** : avis transitifs `npm audit` (multer/body-parser/qs via
 > `@nestjs/platform-express`) corrigeables seulement par montée majeure cassante,
 > sur des fonctions multipart non utilisées par l'API ; suivi, non forcé ici.

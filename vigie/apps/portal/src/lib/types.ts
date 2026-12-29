@@ -64,6 +64,7 @@ export interface ReportSnapshotMeta {
   period: string;
   generated_at: string;
   grade: string | null;
+  score: number | null;
   digest: string;
 }
 
