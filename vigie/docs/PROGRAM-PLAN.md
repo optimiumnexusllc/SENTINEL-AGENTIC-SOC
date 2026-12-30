@@ -1697,6 +1697,17 @@ contrôle déterministe.
 > `IncidentsTable.test` (assertion nature) ; **API 390, portail 177** inchangés (champ
 > additif). Capture `reg_pill.png` enrichie de l'étiquette de nature, README à jour.
 
+> ✅ **Vigie — filtre par nature d'atteinte sur la liste des incidents** : revue ciblée.
+> Nouveau composant **client** `IncidentsExplorer` : une barre de filtres (Toutes /
+> Confidentialité / Disponibilité / Intégrité) avec **compteurs** au-dessus de la table.
+> Helper **pur** `natureCounts(items)` (ignore les natures indéterminées). Filtre **côté
+> client** les lignes déjà chargées — aucune requête supplémentaire — et n'offre que les
+> natures **présentes** (pas de filtre mort). Boutons accessibles (`aria-pressed`, `role="group"`),
+> sens porté par le libellé. Aucun changement de contrat ni d'API. Tests :
+> `IncidentsExplorer.test` **+3** (comptage par nature, filtres présents seulement, filtrage
+> des lignes) → **portail 180**, `tsc` propre. Capture `nature_filter.png`, README + galerie
+> à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

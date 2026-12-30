@@ -3,7 +3,7 @@ import { auth } from '@/auth';
 import { listIncidents, getIncidentSlaSummary, getIncidentMetrics, getOpenDeadlines } from '@/lib/api';
 import type { IncidentSlaSummary, IncidentLifecycleSummary, PendingDeadline } from '@/lib/types';
 import { soonestDeadlineByRef, regulatorySummary } from '@/lib/reg-deadline';
-import { IncidentsTable } from '@/components/IncidentsTable';
+import { IncidentsExplorer } from '@/components/IncidentsExplorer';
 
 export const dynamic = 'force-dynamic';
 
@@ -115,7 +115,7 @@ export default async function IncidentsPage({
           {metrics.unassigned_open} non assigné(s)
         </p>
       )}
-      <IncidentsTable items={items} canAck={canAck} deadlines={deadlines} />
+      <IncidentsExplorer items={items} canAck={canAck} deadlines={deadlines} />
     </section>
   );
 }

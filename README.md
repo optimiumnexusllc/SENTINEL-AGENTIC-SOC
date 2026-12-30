@@ -285,6 +285,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Taxonomie des violations RGPD — une violation (art. 4(12)) n'est pas que de la confidentialité : exfiltration (confidentialité), destruction/rançongiciel/effacement (disponibilité) et manipulation (intégrité) arment toutes `personal_data` (art. 33) ; la perte irréversible arme en plus `high_risk` (art. 34, communication aux personnes). Dérivé de façon déterministe et conservatrice de la technique ATT&CK, sous-techniques héritées](vigie/docs/screenshots/rgpd_breach.png)
 
+![Filtre par nature d'atteinte — barre de filtres en tête de la liste des incidents (Toutes / Confidentialité / Disponibilité / Intégrité) avec compteurs, pour une revue ciblée ; filtre côté client les lignes déjà chargées (aucune requête supplémentaire), n'offre que les natures présentes, boutons accessibles (`aria-pressed`)](vigie/docs/screenshots/nature_filter.png)
+
 ![Échéance réglementaire dans la liste des incidents — bandeau d'alerte en tête (`role="alert"`) dès qu'une notification est dépassée, la nature de l'atteinte (confidentialité/disponibilité/intégrité) affichée dans « Données perso. », puis par incident l'échéance en cours la plus urgente (dépassé > proche > à venir) : pastille « art. 33 — … » reliée au dossier, données réelles de `/incidents/deadlines` (aucune échéance inventée), sens porté par le texte et la lecture d'écran (WCAG), la couleur n'étant qu'un renfort](vigie/docs/screenshots/reg_pill.png)
 
 > Guide complet et licences : [`docs/CONTENT.md`](docs/CONTENT.md).

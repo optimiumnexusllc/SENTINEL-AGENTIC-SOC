@@ -446,3 +446,24 @@ body {
   color: #a78bfa;
   white-space: nowrap;
 }
+
+/* Barre de filtres par nature d'atteinte (liste des incidents). */
+.nature-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+.nature-filter button {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #24324a;
+  background: transparent;
+  color: #9bb3c7;
+  cursor: pointer;
+}
+.nature-filter button.is-active {
+  border-color: #a78bfa;
+  color: #e6edf7;
+}
