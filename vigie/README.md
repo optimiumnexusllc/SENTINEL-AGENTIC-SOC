@@ -128,6 +128,8 @@ reste le SKU **Lite / mono‑tenant / une‑commande**. Les deux partagent les m
 
 ![Carte de score du tenant — note globale A→F unifiant réponse incidents et remédiation vulnérabilités (capstone KPI)](docs/screenshots/scorecard.png)
 
+![Posture réseau dans la tuile de score — la surface d'administration remontée par SENTINEL (`ADMIN_CIDR`) devient un signal de posture dans le portail : `ouverte à tous` (warn) / `restreinte` (ok) / `inconnue` (neutre, non remontée). Le sens passe par le texte, jamais la couleur seule (WCAG). Lib pure `describeNetworkPosture` ; prop optionnelle omise quand la posture n'est pas remontée. Boucle de visibilité SENTINEL → Vigie. Tests `test/network-posture.test.ts` + `PostureTile.test.tsx` (portail : 190 tests)](docs/screenshots/network_posture.png)
+
 ![Rapport exécutif imprimable — document archivable consolidant scorecard, MTTA/MTTR, posture et détail SLA (export PDF)](docs/screenshots/report.png)
 
 ![Outbox de notifications — alertes dérivées de façon déterministe, idempotentes, acquittables, cloisonnées par tenant](docs/screenshots/notifications.png)

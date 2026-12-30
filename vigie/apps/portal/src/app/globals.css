@@ -435,6 +435,24 @@ body {
 .posture-tile .sparkline {
   margin-bottom: 0;
 }
+.network-posture {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border-left: 3px solid #24324a;
+  font-size: 0.9rem;
+  background: #0b1220;
+}
+.network-posture-warn {
+  border-left-color: #F59E0B;
+}
+.network-posture-ok {
+  border-left-color: #22C55E;
+}
+.network-posture-muted {
+  border-left-color: #64748b;
+  color: #9bb3c7;
+}
 
 /* Étiquette de nature d'atteinte dans la liste des incidents. */
 .nature-tag {

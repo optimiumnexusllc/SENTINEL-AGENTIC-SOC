@@ -113,6 +113,16 @@ jobs:
           shellcheck -S warning tests/test_firewall_recap.sh
           bash tests/test_firewall_recap.sh
 
+      - name: Durcissement ADMIN_CIDR — invite interactive, chemin auto preserve (non-regression)
+        run: |
+          shellcheck -S warning tests/test_admin_cidr_prompt.sh
+          bash tests/test_admin_cidr_prompt.sh
+
+      - name: Derive pare-feu — modele conf vs etat reel UFW (non-regression)
+        run: |
+          shellcheck -S warning tests/test_firewall_drift.sh
+          bash tests/test_firewall_drift.sh
+
       - name: Commande 'check' — diagnostic preflight lecture seule
         run: |
           shellcheck -S warning tests/test_check_command.sh

@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.16"
+readonly SENTINEL_VERSION="4.38.17"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -410,6 +410,47 @@ idx_api() { # idx_api METHOD PATH [json]
 }
 dash_url() { if is_done reverse_proxy; then echo "https://127.0.0.1:5601"; else echo "https://127.0.0.1"; fi; }
 
+# Valide une liste de CIDR/IPv4 separee par des virgules (ex. 203.0.113.0/24,10.0.0.5).
+# Controle de FORME (shape), pas une frontiere de securite : UFW rejette aussi l'invalide.
+_is_cidr_list() {
+  local item oct
+  [[ -n "$1" ]] || return 1
+  for item in ${1//,/ }; do
+    [[ "$item" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(/([0-9]|[12][0-9]|3[0-2]))?$ ]] || return 1
+    local a b c d
+    IFS=. read -r a b c d <<<"${item%%/*}"
+    for oct in "$a" "$b" "$c" "$d"; do (( oct >= 0 && oct <= 255 )) || return 1; done
+  done
+  return 0
+}
+
+# Couture testable : vrai seulement en install interactive reelle (TTY, pas --yes, pas dry-run).
+_is_interactive_install() { [[ -t 0 && "$ASSUME_YES" -eq 0 && "$DRY_RUN" -eq 0 && "$CMD" == install ]]; }
+
+# Durcissement du defaut. Si ADMIN_CIDR=any : on WARN toujours (pour la trace), puis en
+# install INTERACTIVE seulement on propose a l'operateur de saisir une plage ou de confirmer
+# l'ouverture. Le chemin non-interactif (pipe, --yes, dry-run) n'est JAMAIS bloque.
+_preflight_admin_cidr_prompt() {
+  [[ "$ADMIN_CIDR" == any ]] || return 0
+  warn "ADMIN_CIDR=any : SSH et API 55000 ouverts a tous — restreignez en production"
+  _is_interactive_install || return 0
+  local tries=0 ans
+  while (( tries < 3 )); do
+    printf '  Plage d administration (SSH 22 + API 55000) — CIDR/IPv4, ex. 203.0.113.0/24,\n' >&2
+    printf '  ou Entree pour LAISSER OUVERT A TOUS : ' >&2
+    IFS= read -r ans || return 0
+    if [[ -z "$ans" ]]; then
+      warn "ADMIN_CIDR laisse a 'any' (ouvert a tous) sur confirmation de l operateur"; return 0
+    fi
+    if _is_cidr_list "$ans"; then
+      ADMIN_CIDR="$ans"; ok "ADMIN_CIDR fixe a '$ADMIN_CIDR' — surface admin restreinte"; return 0
+    fi
+    warn "format invalide : '$ans' (attendu CIDR/IPv4, liste separee par des virgules)"
+    tries=$((tries + 1))
+  done
+  warn "ADMIN_CIDR laisse a 'any' apres 3 saisies invalides"
+}
+
 #===============================================================================
 # PHASE 01 — preflight
 #===============================================================================
@@ -495,7 +536,7 @@ phase_preflight() {
   done
   timedatectl show -p NTPSynchronized --value 2>/dev/null | grep -q yes ||
     warn "horloge non synchronisee NTP — indispensable pour un SIEM (correlation, certificats)"
-  [[ "$ADMIN_CIDR" == any ]] && warn "ADMIN_CIDR=any : SSH et API 55000 ouverts a tous — restreignez en production"
+  _preflight_admin_cidr_prompt
   ok "prerequis valides"
 }
 
@@ -15236,6 +15277,31 @@ _firewall_recap() {
   printf "  %-10s %-20s %s\n" "1515/tcp"  "Agents enrolement" "$(_fw_posture "$agent")"
 }
 
+# Couture testable : etat brut d'UFW (surchargeable dans les tests).
+_ufw_status_raw() { ufw status 2>/dev/null; }
+
+# Detection de derive : compare le modele (ports ouverts par la conf) a l'etat REEL d'UFW.
+# Signale toute regle residuelle (port ouvert hors modele) et tout port du modele absent.
+_firewall_drift() {
+  local model="22 55000 443 80 1514 1515"
+  command -v ufw >/dev/null 2>&1 || { echo "  Derive conf<->UFW : ufw indisponible (ignore)"; return 0; }
+  local raw eff port extra="" missing=""
+  raw=$(_ufw_status_raw)
+  if ! grep -q 'Status: active' <<<"$raw"; then
+    echo "  Derive conf<->UFW : UFW inactif — aucune regle en vigueur"; return 0
+  fi
+  eff=$(awk '/ALLOW/{print $1}' <<<"$raw" | grep -oE '^[0-9]+' | sort -un | tr '\n' ' ')
+  for port in $eff;   do case " $model " in *" $port "*) : ;; *) extra="$extra $port"   ;; esac; done
+  for port in $model; do case " $eff "   in *" $port "*) : ;; *) missing="$missing $port" ;; esac; done
+  if [[ -z "$extra$missing" ]]; then
+    echo "  Derive conf<->UFW : aucune (etat effectif conforme au modele)"
+  else
+    [[ -n "$extra"   ]] && echo "  [!] Derive : ports ouverts HORS modele :$extra (regle residuelle ?)"
+    [[ -n "$missing" ]] && echo "  [!] Derive : ports du modele ABSENTS d'UFW :$missing"
+  fi
+  return 0
+}
+
 phase_firewall() {
   # mot de passe d'enrolement des agents
   if is_true "$AGENT_ENROLL_PASSWORD"; then
@@ -15269,6 +15335,7 @@ phase_firewall() {
   ufw --force enable >/dev/null
   ok "pare-feu actif : $(ufw status | grep -c ALLOW) regles"
   _firewall_recap
+  _firewall_drift
 }
 
 #===============================================================================

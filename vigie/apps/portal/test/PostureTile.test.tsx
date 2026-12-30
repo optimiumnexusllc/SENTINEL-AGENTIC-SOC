@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PostureTile } from '@/components/PostureTile';
-import type { Scorecard, ScoreTrend, ReportSnapshotMeta } from '@/lib/types';
+import type { Scorecard, ScoreTrend, ReportSnapshotMeta, NetworkPosture } from '@/lib/types';
 
 const SCORE = 82;
 const CURRENT = 82;
@@ -52,5 +52,17 @@ describe('PostureTile', () => {
     const none: ScoreTrend = { direction: 'none', current_score: CURRENT, previous_score: null, delta: null, previous_period: null };
     render(<PostureTile scorecard={SCORECARD} trend={none} snapshots={[]} />);
     expect(screen.queryByText('pas de référence')).toBeNull();
+  });
+
+  it('remonte la posture réseau quand la plateforme la fournit (surface ouverte)', () => {
+    const network: NetworkPosture = { admin_surface: 'open', admin_cidr: null };
+    render(<PostureTile scorecard={SCORECARD} trend={null} snapshots={[]} network={network} />);
+    const region = screen.getByRole('region', { name: 'Posture de sécurité' });
+    expect(within(region).getByText('Surface admin ouverte à tous')).toBeInTheDocument();
+  });
+
+  it('omet la posture réseau quand elle n’est pas remontée', () => {
+    render(<PostureTile scorecard={SCORECARD} trend={null} snapshots={[]} />);
+    expect(screen.queryByLabelText('Posture réseau')).toBeNull();
   });
 });

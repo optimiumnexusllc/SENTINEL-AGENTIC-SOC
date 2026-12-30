@@ -96,6 +96,18 @@ export interface Scorecard {
   findings: string[];
 }
 
+/**
+ * Posture réseau remontée par la plateforme SENTINEL : état de la surface
+ * d'administration (SSH 22 + API 55000). `open` = ADMIN_CIDR=any (ouvert à tous),
+ * `restricted` = limité à une plage, `unknown` = non remontée.
+ */
+export type AdminSurface = 'open' | 'restricted' | 'unknown';
+
+export interface NetworkPosture {
+  admin_surface: AdminSurface;
+  admin_cidr: string | null;
+}
+
 export interface VulnRemediationSummary {
   at: string;
   mttr_minutes: number | null;
