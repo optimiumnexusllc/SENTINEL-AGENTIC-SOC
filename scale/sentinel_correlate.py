@@ -25,6 +25,10 @@ Un quatrieme motif derive `T1490` (inhibition de la restauration) : la suppressi
 clichés (Volume Shadow Copies) et sauvegardes, precurseur de rancongiciel. Seules les
 commandes DESTRUCTRICES connues declenchent (un `vssadmin list shadows` legitime, non).
 
+Un cinquieme motif, chaine persistance->escalade, correle une CREATION/manipulation de
+compte (T1136/T1098) PUIS une ELEVATION (T1068/T1548) sur le MEME compte : un compte
+fraichement cree qui obtient aussitot des privileges (schema de porte derobee admin).
+
 Deterministe, stdlib. Cloisonne par tenant (une IP frappant le tenant A ne correle
 jamais avec le tenant B). La detection derivee est une enveloppe OCSF-lite IDENTIQUE
 a celles des connecteurs : meme bus, meme enrichissement ATT&CK, meme playbook
@@ -104,6 +108,19 @@ _INHIBIT_COMMANDS = (
 )
 # Cles ou peut se trouver la ligne de commande dans l'evenement d'origine.
 _COMMAND_KEYS = ("command", "commandline", "command_line", "cmdline", "process_command_line")
+
+# Chaine persistance -> escalade : un compte FRAICHEMENT cree/manipule qui obtient aussitot
+# des privileges est un schema classique de porte derobee (admin fantome). On ne derive la
+# chaine que lorsque la fenetre prouve, sur le MEME compte, une CREATION/manipulation
+# (T1136/T1098) PUIS une ELEVATION (T1068/T1548). Chaque signal seul reste a ses regles.
+PRIV_CHAIN_WINDOW_SECONDS = 1800        # 30 min : creation puis escalade rapide
+ACCOUNT_CREATE_TECHNIQUES = ("T1136", "T1098")   # creation / manipulation de compte
+ESCALATION_TECHNIQUES = ("T1068", "T1548")       # exploitation / abus d'elevation
+ESCALATION_TACTIC = "TA0004"
+CREATE = "create"
+ESCALATE = "escalate"
+_PRIV_CHAIN = ("TA0004", "critical", "compte cree puis elevation")
+_ACCOUNT_FIELDS = ("user", "account", "email", "target_user", "username")
 
 
 def _obs_value(env, types):
@@ -265,6 +282,33 @@ def _inhibition_signal(env):
         return None
     tenant = str(env.get("tenant") or "default")
     return (tenant, host, int(ts))
+
+
+def _account_value(env):
+    """Identite du compte concerne (user/account/email/target), None si absente. C'est la
+    cle de jointure entre la creation de compte et l'elevation du meme compte."""
+    return _obs_value(env, _ACCOUNT_FIELDS)
+
+
+def _chain_signal(env):
+    """(tenant, compte, ts_ms, genre, technique) si l'enveloppe est un maillon de la chaine
+    persistance->escalade : CREATE (creation/manipulation de compte) ou ESCALATE (elevation).
+    Sinon None."""
+    if not isinstance(env, dict):
+        return None
+    ts = env.get("time_ms")
+    account = _account_value(env)
+    if ts is None or account in (None, ""):
+        return None
+    finding = env.get("finding") or {}
+    mitre = finding.get("mitre")
+    tactic = finding.get("tactic")
+    tenant = str(env.get("tenant") or "default")
+    if mitre in ESCALATION_TECHNIQUES or tactic == ESCALATION_TACTIC:
+        return (tenant, str(account), int(ts), ESCALATE, mitre)
+    if mitre in ACCOUNT_CREATE_TECHNIQUES:
+        return (tenant, str(account), int(ts), CREATE, mitre)
+    return None
 
 
 class CredentialAttackDetector:
@@ -503,10 +547,71 @@ class RestorationInhibitionDetector:
             observables=_dedupe_observables([("host", host)]))
 
 
+class PrivilegeChainDetector:
+    """Detecteur a fenetre glissante par (tenant, compte). `observe(env)` renvoie la liste
+    (0 ou 1) des detections de chaine persistance->escalade declenchees par cet evenement.
+
+    On ne derive la chaine que lorsque la fenetre prouve, sur le MEME compte, une CREATION
+    (T1136/T1098) PUIS une ELEVATION (T1068/T1548) : un compte fraichement cree qui obtient
+    aussitot des privileges. Une elevation seule (sans creation recente) reste silencieuse."""
+
+    def __init__(self, window_seconds=PRIV_CHAIN_WINDOW_SECONDS):
+        self.window_ms = int(window_seconds) * _MS
+        self._win = {}       # (tenant, compte) -> deque[(ts_ms, genre, technique)]
+        self._emitted = {}   # (tenant, compte) -> True si deja emis pour cette salve
+
+    def observe(self, env):
+        sig = _chain_signal(env)
+        if sig is None:
+            return []
+        tenant, account, ts, kind, tech = sig
+        key = (tenant, account)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, kind, tech))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:
+            self._emitted.pop(key, None)
+            return []
+        if kind != ESCALATE:
+            return []                     # une creation seule ne prouve pas la chaine
+        has_create = any(k == CREATE for _, k, _ in win)
+        if not has_create:
+            return []
+        if self._emitted.get(key):
+            return []                     # une seule detection par salve et par compte
+        self._emitted[key] = True
+        return [self._detection(tenant, account, ts, tech)]
+
+    def _detection(self, tenant, account, ts, tech):
+        tactic, sev, label = _PRIV_CHAIN
+        # La technique derivee est celle de l'elevation observee (sinon T1068 par defaut).
+        subtech = tech if tech in ESCALATION_TECHNIQUES else ESCALATION_TECHNIQUES[0]
+        msg = f"Correlation {label} : compte {account} cree puis eleve ({subtech})"
+        return _envelope(
+            "authentication", severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "account": account, "escalation": subtech},
+            mitre=subtech, tactic=tactic, rule_id="privilege_escalation",
+            device={"hostname": None, "uid": None, "ip": None},
+            observables=_dedupe_observables([("user", account)]))
+
+
 def correlate(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
     detections derivees, dans l'ordre de declenchement."""
     det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_privilege_chain(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur de chaine persistance->escalade
+    neuf et renvoie toutes les detections derivees, dans l'ordre de declenchement."""
+    det = PrivilegeChainDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -568,7 +673,8 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
         if not records:
             continue
         det = CredentialAttackDetector(**kwargs)
-        detectors = (ExfiltrationDetector(), RansomwareDetector(), RestorationInhibitionDetector())
+        detectors = (ExfiltrationDetector(), RansomwareDetector(),
+                     RestorationInhibitionDetector(), PrivilegeChainDetector())
         published, last_off = 0, cons.committed()
         for off, rec in records:
             v = rec.get("v")
@@ -599,7 +705,7 @@ def _main(argv=None):
         if stream is not sys.stdin:
             stream.close()
     derived = (correlate(envs) + correlate_exfil(envs) + correlate_ransomware(envs)
-               + correlate_restoration_inhibition(envs))
+               + correlate_restoration_inhibition(envs) + correlate_privilege_chain(envs))
     for d in derived:
         sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n")
     return 0

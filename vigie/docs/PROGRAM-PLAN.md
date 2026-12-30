@@ -1675,6 +1675,18 @@ contrôle déterministe.
 > **+8** (7 unitaires + 1 boucle du bus) → **Scale 110** ; content 68 inchangé. Capture
 > `restore_inhibit.png`, README + SCALE.md + galerie à jour.
 
+> ✅ **SENTINEL — 5ᵉ corrélation : chaîne persistance → escalade (compte créé puis élévation)** :
+> nouvelle **chaîne d'attaque** inter-tactique. Un compte fraîchement créé qui obtient aussitôt
+> des privilèges est un schéma classique de porte dérobée (« admin fantôme »). `PrivilegeChainDetector`
+> (fenêtre glissante par `(tenant, compte)`) ne dérive la chaîne (TA0004, *critical*) que lorsque
+> la fenêtre prouve, **sur le même compte**, une **création/manipulation** (`T1136`/`T1098`) **puis
+> une élévation** (`T1068`/`T1548`, ou tactique `TA0004`). La technique dérivée **suit l'élévation
+> observée** (défaut `T1068`). Honnête : élévation seule → silence, création seule → silence,
+> compte différent / hors fenêtre (30 min) / autre tenant → jamais corrélé. Jointure par identité
+> de compte (user/account/email/target). Intégrée à la **boucle du bus** (`correlate_bus` exécute
+> désormais cinq détecteurs annexes) et au CLI ; `T1068`/`T1548` au catalogue. Tests :
+> `test_correlate.py` **+10** (9 unitaires + 1 boucle du bus) → **Scale 120** ; content 68
+> inchangé. Capture `priv_chain.png`, README + SCALE.md + galerie à jour.
 > ✅ **Vigie — nature de l'atteinte dans la liste des incidents** : la nature
 > (`confidentialité`/`disponibilité`/`intégrité`), persistée à la brique précédente, est
 > désormais exposée dans la **liste** (pas seulement la page dossier), pour trier d'un coup

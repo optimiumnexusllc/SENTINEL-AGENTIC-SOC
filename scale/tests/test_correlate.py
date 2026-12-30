@@ -337,6 +337,78 @@ class TestRestorationInhibitionCorrelation(unittest.TestCase):
         self.assertEqual(len(corr.correlate_restoration_inhibition([env])), 1)
 
 
+def account_create(tenant, account, ts_ms, mitre="T1136"):
+    """Evenement de creation/manipulation de compte."""
+    env = _envelope(
+        "authentication", severity_id=4, time=None, message="create", feature="test",
+        tenant=tenant, raw={}, mitre=mitre, tactic="TA0003", rule_id="authentication",
+        device={"hostname": None, "uid": None, "ip": None},
+        observables=[{"type": "user", "value": account}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+def escalation(tenant, account, ts_ms, mitre="T1068"):
+    """Evenement d'elevation de privileges."""
+    env = _envelope(
+        "process", severity_id=5, time=None, message="escalate", feature="test",
+        tenant=tenant, raw={}, mitre=mitre, tactic="TA0004", rule_id="exploit",
+        device={"hostname": "h1", "uid": None, "ip": None},
+        observables=[{"type": "user", "value": account}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+class TestPrivilegeChainCorrelation(unittest.TestCase):
+    def test_create_then_escalate_same_account_is_chain(self):
+        evs = [account_create("corp", "svc_backup", BASE_MS),
+               escalation("corp", "svc_backup", BASE_MS + 60 * SEC)]
+        out = corr.correlate_privilege_chain(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1068")
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0004")
+        self.assertIn({"type": "user", "value": "svc_backup"}, out[0]["observables"])
+
+    def test_derived_technique_follows_the_escalation(self):
+        evs = [account_create("corp", "u1", BASE_MS),
+               escalation("corp", "u1", BASE_MS + SEC, mitre="T1548")]
+        out = corr.correlate_privilege_chain(evs)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1548")
+
+    def test_escalation_without_creation_is_silent(self):
+        self.assertEqual(corr.correlate_privilege_chain([escalation("corp", "u1", BASE_MS)]), [])
+
+    def test_creation_without_escalation_is_silent(self):
+        self.assertEqual(corr.correlate_privilege_chain([account_create("corp", "u1", BASE_MS)]), [])
+
+    def test_different_account_does_not_chain(self):
+        evs = [account_create("corp", "u1", BASE_MS), escalation("corp", "u2", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_privilege_chain(evs), [])
+
+    def test_tenant_isolation(self):
+        evs = [account_create("tenant_a", "u1", BASE_MS), escalation("tenant_b", "u1", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_privilege_chain(evs), [])
+
+    def test_escalation_outside_window_does_not_chain(self):
+        evs = [account_create("corp", "u1", BASE_MS),
+               escalation("corp", "u1", BASE_MS + 10_000 * SEC)]
+        self.assertEqual(corr.correlate_privilege_chain(evs, window_seconds=1800), [])
+
+    def test_no_duplicate_within_same_salvo(self):
+        evs = [account_create("corp", "u1", BASE_MS)]
+        evs += [escalation("corp", "u1", BASE_MS + i * SEC) for i in range(1, 5)]
+        out = corr.correlate_privilege_chain(evs)
+        self.assertEqual(len([d for d in out if d["finding"]["mitre"] == "T1068"]), 1)
+
+    def test_escalation_by_tactic_also_matches(self):
+        # Une elevation identifiee par la tactique TA0004 (technique hors liste) compte.
+        evs = [account_create("corp", "u1", BASE_MS, mitre="T1098"),
+               escalation("corp", "u1", BASE_MS + SEC, mitre="T1134")]
+        out = corr.correlate_privilege_chain(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1068")  # defaut quand hors liste
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
@@ -406,6 +478,15 @@ class TestCorrelateBus(unittest.TestCase):
         self.assertEqual(published, {"corp": 1})
         recs = self.bus.backend.read("detections.corp")
         self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1490")
+
+    def test_privilege_chain_detected_on_the_bus(self):
+        # Compte cree puis eleve sur le meme compte -> T1068 publie.
+        self.bus.publish(corr.EVENTS_TOPIC, account_create("corp", "svc_x", BASE_MS), tenant="corp")
+        self.bus.publish(corr.EVENTS_TOPIC, escalation("corp", "svc_x", BASE_MS + SEC), tenant="corp")
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1068")
 
 
 if __name__ == "__main__":
