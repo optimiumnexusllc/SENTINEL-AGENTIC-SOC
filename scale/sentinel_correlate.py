@@ -137,6 +137,33 @@ LATERAL_WINDOW_SECONDS = 300
 LATERAL_MIN_HOSTS = 3              # hotes distincts atteints dans la fenetre
 _LATERAL = ("T1021", "TA0008", "high", "deplacement lateral")
 
+# Alteration des defenses : un attaquant aveugle le SOC avant l'impact (coupe le pare-feu,
+# arrete l'EDR/l'audit, efface les journaux, passe SELinux en permissif). Une action isolee
+# peut relever d'une operation legitime ; on ne derive T1562 que lorsque le MEME hote cumule
+# plusieurs actions DISTINCTES d'alteration dans la fenetre. Les phrases matchent le coeur de
+# l'action, independamment du binaire ; deux variantes d'une meme action ne comptent qu'une
+# (comptage par ETIQUETTE, pas par chaine de commande).
+DEFENSE_EVASION_WINDOW_SECONDS = 300
+DEFENSE_EVASION_MIN_ACTIONS = 2
+_DEFENSE_EVASION = ("T1562", "TA0005", "high", "alteration des defenses")
+_EVASION_ACTIONS = (
+    ("ufw disable", "pare-feu ufw desactive"),
+    ("netsh advfirewall set allprofiles state off", "pare-feu windows desactive"),
+    ("iptables -f", "regles iptables purgees"),
+    ("setenforce 0", "selinux permissif"),
+    ("setenforce permissive", "selinux permissif"),
+    ("systemctl stop auditd", "audit desactive"),
+    ("service auditd stop", "audit desactive"),
+    ("auditctl -d", "audit desactive"),
+    ("systemctl stop wazuh-agent", "agent de securite arrete"),
+    ("systemctl stop falcon-sensor", "agent de securite arrete"),
+    ("set-mppreference -disablerealtimemonitoring", "antivirus temps-reel desactive"),
+    ("wevtutil cl", "journaux windows effaces"),
+    ("clear-eventlog", "journaux windows effaces"),
+    ("rm -rf /var/log", "journaux systeme supprimes"),
+    ("truncate -s 0 /var/log", "journaux systeme tronques"),
+)
+
 
 def _obs_value(env, types):
     for o in env.get("observables") or []:
@@ -297,6 +324,26 @@ def _inhibition_signal(env):
         return None
     tenant = str(env.get("tenant") or "default")
     return (tenant, host, int(ts))
+
+
+def _evasion_signal(env):
+    """(tenant, hote, ts_ms, action) si l'evenement porte une commande d'ALTERATION des
+    defenses, en renvoyant l'ETIQUETTE d'action distincte (deux variantes d'une meme action
+    ne comptent qu'une). Sinon None."""
+    if not isinstance(env, dict):
+        return None
+    ts = env.get("time_ms")
+    host = _host_value(env)
+    if ts is None or host is None:
+        return None
+    cmd = _command_text(env.get("raw"))
+    if not cmd:
+        return None
+    action = next((label for phrase, label in _EVASION_ACTIONS if phrase in cmd), None)
+    if action is None:
+        return None
+    tenant = str(env.get("tenant") or "default")
+    return (tenant, host, int(ts), action)
 
 
 def _account_value(env):
@@ -682,10 +729,74 @@ class LateralMovementDetector:
             observables=_dedupe_observables([("user", account)]))
 
 
+class DefenseEvasionDetector:
+    """Detecteur a fenetre glissante par (tenant, hote). `observe(env)` renvoie la liste
+    (0 ou 1) des detections T1562 declenchees par cet evenement.
+
+    On ne derive l'alteration des defenses que lorsqu'un MEME hote cumule un nombre d'actions
+    DISTINCTES (pare-feu, EDR, audit, journaux...) superieur au seuil dans la fenetre. Une
+    seule action, ou la meme action repetee, ne declenche pas : c'est l'accumulation d'actions
+    distinctes qui signe l'aveuglement du SOC avant l'impact."""
+
+    def __init__(self, window_seconds=DEFENSE_EVASION_WINDOW_SECONDS,
+                 min_actions=DEFENSE_EVASION_MIN_ACTIONS):
+        self.window_ms = int(window_seconds) * _MS
+        self.min_actions = int(min_actions)
+        self._win = {}       # (tenant, hote) -> deque[(ts_ms, action)]
+        self._emitted = {}   # (tenant, hote) -> True si deja emis pour cette salve
+
+    def observe(self, env):
+        sig = _evasion_signal(env)
+        if sig is None:
+            return []
+        tenant, host, ts, action = sig
+        key = (tenant, host)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, action))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:
+            self._emitted.pop(key, None)
+            return []
+        distinct = {a for _, a in win}
+        if len(distinct) < self.min_actions:
+            return []
+        if self._emitted.get(key):
+            return []                     # une seule detection par salve et par hote
+        self._emitted[key] = True
+        return [self._detection(tenant, host, ts, sorted(distinct))]
+
+    def _detection(self, tenant, host, ts, actions):
+        window_s = self.window_ms // _MS
+        technique, tactic, sev, label = _DEFENSE_EVASION
+        joined = ", ".join(actions)
+        msg = (f"Correlation {label} : {host} -> {len(actions)} actions distinctes "
+               f"en {window_s}s ({joined})")
+        return _envelope(
+            "process", severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "host": host, "actions": actions,
+                 "window_seconds": window_s},
+            mitre=technique, tactic=tactic, rule_id="defense_evasion",
+            device={"hostname": host, "uid": None, "ip": None},
+            observables=_dedupe_observables([("host", host)]))
+
+
 def correlate(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
     detections derivees, dans l'ordre de declenchement."""
     det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_defense_evasion(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur d'alteration des defenses neuf et
+    renvoie toutes les detections T1562 derivees, dans l'ordre de declenchement."""
+    det = DefenseEvasionDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -769,7 +880,7 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
         det = CredentialAttackDetector(**kwargs)
         detectors = (ExfiltrationDetector(), RansomwareDetector(),
                      RestorationInhibitionDetector(), PrivilegeChainDetector(),
-                     LateralMovementDetector())
+                     LateralMovementDetector(), DefenseEvasionDetector())
         published, last_off = 0, cons.committed()
         for off, rec in records:
             v = rec.get("v")

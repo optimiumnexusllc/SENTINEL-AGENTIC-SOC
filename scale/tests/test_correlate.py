@@ -466,6 +466,64 @@ class TestLateralMovementCorrelation(unittest.TestCase):
         self.assertEqual(len([d for d in out if d["finding"]["mitre"] == "T1021"]), 1)
 
 
+class TestDefenseEvasionCorrelation(unittest.TestCase):
+    def test_two_distinct_actions_is_t1562(self):
+        # Pare-feu coupe PUIS audit arrete sur le meme hote -> aveuglement du SOC.
+        evs = [process_cmd("corp", "web01", "ufw disable", BASE_MS),
+               process_cmd("corp", "web01", "systemctl stop auditd", BASE_MS + SEC)]
+        out = corr.correlate_defense_evasion(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1562")
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0005")
+        self.assertIn({"type": "host", "value": "web01"}, out[0]["observables"])
+
+    def test_single_action_is_silent(self):
+        # Une coupure isolee peut relever d'une operation legitime.
+        evs = [process_cmd("corp", "web01", "ufw disable", BASE_MS)]
+        self.assertEqual(corr.correlate_defense_evasion(evs), [])
+
+    def test_same_action_repeated_is_not_enough(self):
+        # Deux variantes de la MEME action (audit) ne comptent qu'une.
+        evs = [process_cmd("corp", "web01", "systemctl stop auditd", BASE_MS),
+               process_cmd("corp", "web01", "service auditd stop", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_defense_evasion(evs), [])
+
+    def test_benign_command_is_silent(self):
+        evs = [process_cmd("corp", "web01", "ufw status verbose", BASE_MS),
+               process_cmd("corp", "web01", "systemctl status auditd", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_defense_evasion(evs), [])
+
+    def test_distinct_hosts_do_not_merge(self):
+        # Une action distincte par hote : aucun hote n'atteint le seuil.
+        evs = [process_cmd("corp", "h1", "ufw disable", BASE_MS),
+               process_cmd("corp", "h2", "setenforce 0", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_defense_evasion(evs), [])
+
+    def test_tenant_isolation(self):
+        evs = [process_cmd("tenant_a", "h", "ufw disable", BASE_MS),
+               process_cmd("tenant_b", "h", "setenforce 0", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_defense_evasion(evs), [])
+
+    def test_spread_outside_window_does_not_trigger(self):
+        evs = [process_cmd("corp", "web01", "ufw disable", BASE_MS),
+               process_cmd("corp", "web01", "setenforce 0", BASE_MS + 1000 * SEC)]
+        self.assertEqual(corr.correlate_defense_evasion(evs, window_seconds=300), [])
+
+    def test_no_duplicate_within_same_salvo(self):
+        evs = [process_cmd("corp", "web01", "ufw disable", BASE_MS),
+               process_cmd("corp", "web01", "setenforce 0", BASE_MS + SEC),
+               process_cmd("corp", "web01", "wevtutil cl Security", BASE_MS + 2 * SEC)]
+        out = corr.correlate_defense_evasion(evs)
+        self.assertEqual(len([d for d in out if d["finding"]["mitre"] == "T1562"]), 1)
+
+    def test_log_wipe_and_edr_stop_counts(self):
+        evs = [process_cmd("corp", "ep5", "rm -rf /var/log/audit", BASE_MS),
+               process_cmd("corp", "ep5", "systemctl stop falcon-sensor", BASE_MS + SEC)]
+        out = corr.correlate_defense_evasion(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1562")
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
@@ -553,6 +611,15 @@ class TestCorrelateBus(unittest.TestCase):
         self.assertEqual(published, {"corp": 1})
         recs = self.bus.backend.read("detections.corp")
         self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1021")
+
+    def test_defense_evasion_detected_on_the_bus(self):
+        # Deux actions distinctes d'alteration des defenses sur le meme hote -> T1562 publie.
+        self.bus.publish(corr.EVENTS_TOPIC, process_cmd("corp", "web01", "ufw disable", BASE_MS), tenant="corp")
+        self.bus.publish(corr.EVENTS_TOPIC, process_cmd("corp", "web01", "systemctl stop auditd", BASE_MS + SEC), tenant="corp")
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1562")
 
 
 if __name__ == "__main__":
