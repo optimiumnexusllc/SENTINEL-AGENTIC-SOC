@@ -79,6 +79,17 @@ const CATALOG: PlaybookSpec[] = [
     ],
   },
   {
+    id: 'pb-defense-evasion',
+    title: 'Altération des défenses (aveuglement du SOC)',
+    trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('defense_evasion'),
+    actions: [
+      { kind: 'isolate_host', description: 'Isoler l’hôte (défenses altérées)', risk: 'high', guard: requireAgent },
+      { kind: 'rearm_defenses', description: 'Ré-armer EDR/audit/pare-feu sur l’hôte', risk: 'high', guard: requireAgent },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
     id: 'pb-data-breach',
     title: 'Violation de données personnelles',
     trigger: (c) => c.kind === 'incident' && c.personalData,

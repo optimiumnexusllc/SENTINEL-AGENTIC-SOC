@@ -36,6 +36,25 @@ describe('moteur SOAR', () => {
     expect(action(pbs, 'pb-critical-vuln', 'schedule_patch')?.decision).toBe('auto');
   });
 
+  it('déclenche le playbook altération des défenses sur le groupe defense_evasion', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['defense_evasion', 'T1562'], agentId: 'ag-9' }));
+    expect(pbs.map((p) => p.id)).toContain('pb-defense-evasion');
+    expect(action(pbs, 'pb-defense-evasion', 'rearm_defenses')?.decision).toBe('needs_approval'); // effet -> 4-eyes
+    expect(action(pbs, 'pb-defense-evasion', 'notify_csirt')?.decision).toBe('auto'); // sans effet
+  });
+
+  it('bloque le ré-armement/confinement des défenses si aucun agent (le code vérifie)', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['defense_evasion'], agentId: null }));
+    const rearm = action(pbs, 'pb-defense-evasion', 'rearm_defenses');
+    expect(rearm?.decision).toBe('blocked');
+    expect(rearm?.guardReason).toContain('agent');
+  });
+
+  it('n’attache pas le playbook défenses sans le groupe defense_evasion', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S1', ruleGroups: ['ransomware'], agentId: 'ag-1' }));
+    expect(pbs.map((p) => p.id)).not.toContain('pb-defense-evasion');
+  });
+
   it('ne déclenche rien sur un constat anodin', () => {
     expect(evaluate(ctx({ kind: 'incident', severity: 'S4' }))).toHaveLength(0);
   });
