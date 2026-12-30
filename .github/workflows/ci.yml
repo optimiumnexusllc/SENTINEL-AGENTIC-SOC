@@ -93,6 +93,11 @@ jobs:
           shellcheck -S warning tests/test_lock_coverage.sh
           bash tests/test_lock_coverage.sh
 
+      - name: lock-status — interpolation + consigne de deverrouillage (non-regression)
+        run: |
+          shellcheck -S warning tests/test_lock_status.sh
+          bash tests/test_lock_status.sh
+
       - name: Commande 'check' — diagnostic preflight lecture seule
         run: |
           shellcheck -S warning tests/test_check_command.sh

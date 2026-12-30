@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.12"
+readonly SENTINEL_VERSION="4.38.13"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15812,15 +15812,26 @@ cmd_poc_status() {
   printf '  %-26s %s\n' "Verrou OS (sessions)" "$(is_true "${POC_LOCK_OS:-}" && echo oui || echo non)"
 }
 cmd_lock_status() {
-  local enabled="non" timer="inactif" state="deverrouillee"
+  local enabled="non" timer="inactif" state="deverrouillee" locked=0 poc=0
   is_true "${AUTOLOCK_ENABLED:-}" && enabled="oui"
   systemctl is-active -q sentinel-autolock.timer 2>/dev/null && timer="actif"
-  [[ -e "$LOCK_FLAG" ]] && state="VERROUILLEE"
-  [[ -e "$AUTOLOCK_DIR/poc-locked" ]] && state="VERROUILLEE (PoC — code requis)"
+  [[ -e "$LOCK_FLAG" ]] && { state="VERROUILLEE"; locked=1; }
+  [[ -e "$AUTOLOCK_DIR/poc-locked" ]] && { state="VERROUILLEE (PoC — code requis)"; locked=1; poc=1; }
   printf '  %-26s %s\n' "Etat plateforme" "$state"
-  printf '  %-26s %s (seuil ${AUTOLOCK_IDLE_MINUTES} min)\n' "Verrouillage auto" "$enabled"
+  # NB : format en guillemets doubles pour que le seuil s'interpole (bug historique :
+  # les guillemets simples affichaient le litteral ${AUTOLOCK_IDLE_MINUTES}).
+  printf "  %-26s %s (seuil %s min)\n" "Verrouillage auto" "$enabled" "${AUTOLOCK_IDLE_MINUTES}"
   printf '  %-26s %s\n' "Timer d'inactivite/PoC" "$timer"
   printf '  %-26s %s s\n' "Deconnexion shell inactif" "$(is_true "${AUTOLOCK_SHELL:-}" && echo "${AUTOLOCK_SHELL_TMOUT}" || echo "desactivee")"
+  # Consigne actionnable quand verrouillee : la bonne voie est la commande unlock (elle
+  # reinitialise l'inactivite), pas la suppression du drapeau a la main (re-verrouillage).
+  if [[ "$locked" -eq 1 ]]; then
+    if [[ "$poc" -eq 1 ]]; then
+      printf '  %-26s %s\n' "Deverrouillage" "sudo sentinel-soc unlock  (code super-administrateur requis)"
+    else
+      printf '  %-26s %s\n' "Deverrouillage" "sudo sentinel-soc unlock"
+    fi
+  fi
   is_true "${POC_MODE:-}" && { echo "  --- PoC ---"; cmd_poc_status; }
 }
 # active/desactive le verrouillage auto a chaud (persiste dans la conf + (dé)marre le timer)

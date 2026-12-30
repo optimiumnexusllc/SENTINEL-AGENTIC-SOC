@@ -1764,6 +1764,21 @@ contrôle déterministe.
 > Câblé en CI. Version 4.38.11 → **4.38.12** (installateur + `VERSION` + badge, cohérence CI).
 > `bash -n` + ShellCheck verts. Capture `lock_coverage.png`, README à jour.
 
+> ✅ **SENTINEL — correctif : `lock-status` lisible et actionnable (v4.38.13)** : remonté par
+> un usage réel où l'utilisateur a tenté de déverrouiller en éditant le drapeau
+> `/var/lib/sentinel-soc/autolock/locked` avec `nano` (sans effet — le verrou est la **présence**
+> du fichier, pas son contenu). Deux défauts corrigés dans `cmd_lock_status` : (1) **bug
+> d'interpolation** — le seuil d'inactivité était dans un format `printf` en **guillemets
+> simples**, donc le littéral `${AUTOLOCK_IDLE_MINUTES}` s'affichait au lieu de `30` ; passé en
+> guillemets doubles avec argument `%s`. (2) **consigne manquante** — verrouillée, la sortie
+> donne désormais la commande de déverrouillage actionnable (`sudo sentinel-soc unlock`, avec la
+> mention « code super-administrateur requis » en verrou PoC), la bonne voie (elle supprime le
+> drapeau **et** réinitialise l'inactivité) plutôt que l'édition/suppression manuelle qui
+> re-verrouille. Test `tests/test_lock_status.sh` (**4 cas** : interpolation, pas de consigne si
+> déverrouillée, unlock en autolock, unlock + code en PoC) câblé en CI. Rappel documenté :
+> `sudo sentinel-soc unlock` est la commande de déverrouillage. Version 4.38.12 → **4.38.13**
+> (cohérence CI). `bash -n` + ShellCheck verts. Capture `unlock_guide.png`, README à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route
