@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.10-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.11-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -137,6 +137,8 @@ curl -fsSL https://raw.githubusercontent.com/optimiumnexusllc/SENTINEL-AGENTIC-S
 L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où elle s'est arrêtée. Durée typique : 15–30 min (selon le réseau et le tirage du modèle IA).
 
 ![Installation de bout en bout — healthcheck tout vert](docs/screenshots/install-success.png)
+
+![Healthcheck conscient du verrouillage — plateforme verrouillée, le frontal nginx sert volontairement un 503 (page de verrouillage) sur les routes applicatives ; le contrôle « console via frontal TLS » accepte désormais ce 503 attendu (fin d'un faux échec), tout en exigeant 200/302 en état déverrouillé. Fonction nommée `_console_tls_ok` + 7 cas de non-régression](docs/screenshots/healthcheck_lock.png)
 
 > Procédure détaillée, phases et déploiement ciblé (`--only`, `--dry-run`) : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 

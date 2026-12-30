@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.10"
+readonly SENTINEL_VERSION="4.38.11"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15582,6 +15582,23 @@ _tenant_isolation_test() {
   fi
 }
 
+# Code HTTP de la mire de connexion via le frontal TLS. Isole pour pouvoir le simuler
+# en test (source unique partagee avec le healthcheck).
+_console_tls_code() { curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1/app/login; }
+
+# Sonde du frontal TLS, CONSCIENTE DU VERROUILLAGE. Plateforme verrouillee, le frontal sert
+# VOLONTAIREMENT 503 (page de verrouillage) sur les routes applicatives : c'est le bon
+# comportement, donc un succes. Sinon la mire doit repondre 200 ou 302. Exiger 200/302 en
+# etat verrouille serait un faux echec (cf. log d'installation : 'console via frontal TLS').
+_console_tls_ok() {
+  local code; code=$(_console_tls_code)
+  if [[ -e "$LOCK_FLAG" ]]; then
+    [[ "$code" == "503" ]]
+  else
+    [[ "$code" =~ ^(200|302)$ ]]
+  fi
+}
+
 phase_healthcheck() {
   HC_FAIL=0
   echo "  ---- services"
@@ -15602,7 +15619,13 @@ phase_healthcheck() {
   echo "  ---- fonctionnel"
   chk "cluster indexer green/yellow" bash -c "idx_api GET /_cluster/health | jq -e '.status|test(\"green|yellow\")'"
   chk "API manager (authentification)" bash -c "curl -sk -u 'wazuh:$(secret_get wazuh)' -X POST 'https://127.0.0.1:55000/security/user/authenticate?raw=true' | grep -q '^ey'"
-  chk "console via frontal TLS" bash -c "curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1/app/login | grep -Eq '^(200|302)$'"
+  # Sonde consciente du verrouillage (cf. _console_tls_ok). Le libelle dit l'etat pour que
+  # le 503 attendu en mode verrouille ne soit pas lu comme une panne du frontal.
+  if [[ -e "$LOCK_FLAG" ]]; then
+    chk "console via frontal TLS (verrouillee : page de verrouillage servie)" _console_tls_ok
+  else
+    chk "console via frontal TLS" _console_tls_ok
+  fi
   chk "logo de marque servi" curl -skf -o /dev/null https://127.0.0.1/sentinel-assets/logo.svg
   chk "branding OSD configure" grep -q 'applicationTitle: "'"$BRAND_NAME"'"' "$OSD_CONF"
   chk "regles IA chargees" bash -c "'$OSSEC/bin/wazuh-analysisd' -t"

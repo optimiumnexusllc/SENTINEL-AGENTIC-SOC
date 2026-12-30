@@ -1736,6 +1736,20 @@ contrôle déterministe.
 > techniques distinctes, héritage sous-technique, techniques inconnues ignorées) → **portail
 > 184**, `tsc` propre. Capture `attack_coverage.png`, README + galerie à jour.
 
+> ✅ **SENTINEL — correctif : healthcheck du frontal TLS conscient du verrouillage (v4.38.11)** :
+> remonté par un log d'installation réel (`btl2-lnx-victim`) où le healthcheck affichait
+> `✘ console via frontal TLS` alors que **tout fonctionnait** — la plateforme était simplement
+> **verrouillée** (autolock). Cause racine : verrouillée, nginx renvoie **volontairement 503**
+> (page de verrouillage, `if (-f $LOCK_FLAG) return 503`) sur les routes applicatives, mais le
+> contrôle exigeait 200/302 → **faux échec**, alarme injustifiée à l'installation. Correctif :
+> sonde nommée `_console_tls_ok` (source unique) **consciente du verrouillage** — verrouillée,
+> le 503 (page de verrouillage servie) est un **succès** et un 200 serait un **échec** (le
+> verrouillage ne serait pas appliqué) ; déverrouillée, 200/302 restent exigés, un 503/timeout
+> étant un échec honnête (console réellement injoignable). Test de non-régression
+> `tests/test_healthcheck_lock.sh` (**7 cas**, `curl` simulé) câblé en CI. Version bumpée
+> 4.38.10 → **4.38.11** (installateur + `VERSION` + badge README, cohérence CI). `bash -n` +
+> ShellCheck verts. Capture `healthcheck_lock.png`, README à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route
