@@ -1779,6 +1779,21 @@ contrôle déterministe.
 > `sudo sentinel-soc unlock` est la commande de déverrouillage. Version 4.38.12 → **4.38.13**
 > (cohérence CI). `bash -n` + ShellCheck verts. Capture `unlock_guide.png`, README à jour.
 
+> ✅ **SENTINEL — combler les angles morts BAS : cycle de vie des comptes (v4.38.14)** :
+> remonté par la console Pentest/BAS de l'utilisateur (capture : **7/10 sondes détectées**,
+> 3 angles morts `T1098`/`T1136`/`T1531` avec les règles recommandées par la console elle-même).
+> La validation BAS ne retient une sonde que si une alerte de **niveau ≥ 8** porte son marqueur ;
+> faute de règle, les événements `useradd`/`groupadd`/`userdel` restaient muets. Correctif :
+> trois règles SENTINEL (`100910`/`100911`/`100912`, **niveau 8**, `program_name` +
+> `<match>` + tags ATT&CK `T1136`/`T1531`) dans un groupe `sentinel_account` du fichier de
+> règles **déjà chargé** (`sentinel_ai_rules.xml`) — program_name fiable, prouvé par les sondes
+> sshd/sudo déjà détectées. Passe la couverture à **10/10**. Test `tests/test_account_rules.sh`
+> (**7 cas**) : XML bien formé, règles présentes à niveau ≥ 8 avec le bon program_name/motif,
+> et **correspondance règle ↔ sonde** (le motif de la règle doit apparaître dans la ligne
+> injectée par la sonde — invariant qui casse si l'un dérive). Câblé en CI. Version 4.38.13 →
+> **4.38.14** (cohérence CI). `bash -n` + ShellCheck verts, XML validé. Capture
+> `bas_coverage.png`, README à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

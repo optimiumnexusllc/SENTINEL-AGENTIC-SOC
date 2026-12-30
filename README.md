@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.13-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.14-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -143,6 +143,8 @@ L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où ell
 ![Couverture du verrou du frontal — plateforme verrouillée, chaque route proxy vers un backend (`/`, `/console/`, `/copilot/`, et le repli favicons `@osd`) renvoie 503. Correctif : la named location `@osd` proxifiait le backend OSD sans la garde de verrouillage (contournement étroit via `/ui/favicons/<non-fichier>`), désormais gardée. Invariant vérifié par `tests/test_lock_coverage.sh` : tout bloc `location` qui proxifie un backend doit porter la garde `LOCK_FLAG`](docs/screenshots/lock_coverage.png)
 
 ![Déverrouiller la plateforme — `sudo sentinel-soc unlock` supprime le drapeau `/var/lib/sentinel-soc/autolock/locked` **et** réinitialise le compteur d'inactivité (en mode PoC, demande le code super-administrateur). Éditer ou supprimer le drapeau à la main ne convient pas (le verrou = présence du fichier ; le minuteur le recrée). Correctif `lock-status` v4.38.13 : seuil d'inactivité désormais interpolé et commande de déverrouillage affichée quand verrouillée](docs/screenshots/unlock_guide.png)
+
+![Angles morts BAS comblés — la validation BAS signalait 3 angles morts (useradd/groupadd/userdel non détectés : persistance + impact). Trois règles SENTINEL niveau 8 (`100910`/`100911`/`100912`) sur les événements de cycle de vie des comptes locaux font passer la couverture à 10/10. Test `tests/test_account_rules.sh` : chaque règle est liée à la ligne injectée par sa sonde](docs/screenshots/bas_coverage.png)
 
 > Procédure détaillée, phases et déploiement ciblé (`--only`, `--dry-run`) : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 

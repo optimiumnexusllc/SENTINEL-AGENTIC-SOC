@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.13"
+readonly SENTINEL_VERSION="4.38.14"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -5579,6 +5579,33 @@ phase_ai_pipeline() {
     <field name="sentinel_ai.false_positive_likelihood">^high\$</field>
     <description>${BRAND_NAME} IA: faux positif probable — \$(sentinel_ai.summary)</description>
     <options>no_full_log</options>
+  </rule>
+</group>
+<!-- ${BRAND_NAME} — cycle de vie des comptes locaux. Comble les angles morts BAS
+     T1098/T1136/T1531 : les evenements useradd/groupadd/userdel sont remontes a
+     niveau 8 (>= seuil des sondes), meme si le socle de regles par defaut ne les
+     signale pas. program_name fiable (predecodeur syslog, cf. sshd/sudo detectes). -->
+<group name="sentinel_account,syslog,">
+  <rule id="100910" level="8">
+    <program_name>useradd</program_name>
+    <match>new user:</match>
+    <description>${BRAND_NAME}: nouveau compte local cree (useradd)</description>
+    <mitre><id>T1136</id></mitre>
+    <group>account_changed,adduser,</group>
+  </rule>
+  <rule id="100911" level="8">
+    <program_name>groupadd</program_name>
+    <match>new group:</match>
+    <description>${BRAND_NAME}: nouveau groupe local cree (groupadd)</description>
+    <mitre><id>T1136</id></mitre>
+    <group>account_changed,group_changed,adduser,</group>
+  </rule>
+  <rule id="100912" level="8">
+    <program_name>userdel</program_name>
+    <match>delete user</match>
+    <description>${BRAND_NAME}: compte local supprime (userdel)</description>
+    <mitre><id>T1531</id></mitre>
+    <group>account_changed,</group>
   </rule>
 </group>
 EOF

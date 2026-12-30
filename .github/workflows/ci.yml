@@ -98,6 +98,11 @@ jobs:
           shellcheck -S warning tests/test_lock_status.sh
           bash tests/test_lock_status.sh
 
+      - name: Angles morts BAS — regles cycle de vie des comptes (non-regression)
+        run: |
+          shellcheck -S warning tests/test_account_rules.sh
+          bash tests/test_account_rules.sh
+
       - name: Commande 'check' — diagnostic preflight lecture seule
         run: |
           shellcheck -S warning tests/test_check_command.sh
