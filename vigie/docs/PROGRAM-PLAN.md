@@ -1721,6 +1721,21 @@ contrôle déterministe.
 > des lignes) → **portail 180**, `tsc` propre. Capture `nature_filter.png`, README + galerie
 > à jour.
 
+> ✅ **Vigie — couverture ATT&CK (progression kill-chain)** : une vue « d'un coup d'œil » de
+> l'étendue de l'attaque. Les détections corrélées du tenant sont projetées sur les **tactiques**
+> ATT&CK (dans l'ordre kill-chain), les actives mises en avant avec le nombre de détections.
+> **Source unique** : la carte technique→tactique est **générée** depuis le catalogue Python
+> (`content/export_attack_map.py` → `attack-map.json`), avec une **garde CI anti-dérive**
+> (régénère + `git diff --exit-code`). Module **pur** `lib/attack-coverage.ts` : `buildAttackCoverage`
+> projette, dans l'ordre fourni par la carte ; les sous-techniques héritent de la technique
+> parente ; une technique inconnue ou absente n'est comptée **nulle part** (aucune invention).
+> Composant `AttackCoveragePanel` (`<ol>` de tactiques, actives via `is-active` + titre listant
+> les techniques — sens porté par le texte, pas la couleur seule, WCAG ; rien tant qu'aucune
+> tactique active). Monté sur l'accueil au-dessus de `DetectionsPanel`. Aucun changement de
+> contrat. Tests : `attack-coverage.test` **+4** (projection + ordre kill-chain, agrégation +
+> techniques distinctes, héritage sous-technique, techniques inconnues ignorées) → **portail
+> 184**, `tsc` propre. Capture `attack_coverage.png`, README + galerie à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

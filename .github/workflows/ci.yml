@@ -114,6 +114,12 @@ jobs:
           python3 -m py_compile content/*.py
           python3 -m unittest discover -s content/tests -v
 
+      - name: ATT&CK map — synchronisee avec le catalogue (anti-derive)
+        run: |
+          python3 -I content/export_attack_map.py
+          git diff --exit-code -- vigie/apps/portal/src/lib/attack-map.json \
+            || { echo "attack-map.json desynchronise du catalogue : regenerer avec python3 -I content/export_attack_map.py"; exit 1; }
+
       - name: Version consistency
         run: |
           v_inst=$(grep -m1 'readonly SENTINEL_VERSION=' install/sentinel-agentic-soc-install.sh | sed -E 's/.*"([0-9.]+)".*/\1/')

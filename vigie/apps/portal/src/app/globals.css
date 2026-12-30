@@ -467,3 +467,40 @@ body {
   border-color: #a78bfa;
   color: #e6edf7;
 }
+
+/* Panneau de couverture ATT&CK (chaîne d'attaque par tactique). */
+.attack-coverage h2 {
+  font-size: 0.95rem;
+  margin: 0.4rem 0;
+}
+.attack-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+.attack-chain .tactic {
+  display: flex;
+  flex-direction: column;
+  min-width: 92px;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid #24324a;
+  background: #0e1626;
+  color: #6b7a8f;
+}
+.attack-chain .tactic.is-active {
+  border-color: #f87171;
+  color: #e6edf7;
+}
+.attack-chain .tactic-label {
+  font-size: 0.72rem;
+  line-height: 1.1;
+}
+.attack-chain .tactic-count {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-family: var(--mono, monospace);
+}
