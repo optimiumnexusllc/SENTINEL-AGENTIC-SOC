@@ -1750,6 +1750,20 @@ contrôle déterministe.
 > 4.38.10 → **4.38.11** (installateur + `VERSION` + badge README, cohérence CI). `bash -n` +
 > ShellCheck verts. Capture `healthcheck_lock.png`, README à jour.
 
+> ✅ **SENTINEL — correctif sécurité : couverture complète du verrou du frontal (v4.38.12)** :
+> en vérifiant le verrouillage (exercé par l'utilisateur, capture de la page de verrouillage à
+> l'appui), découverte d'un **contournement étroit mais réel**. Les trois proxys applicatifs
+> (`/`, `/console/`, `/copilot/`) portaient la garde `if (-f $LOCK_FLAG) return 503`, mais la
+> **named location `@osd`** — repli `try_files` des favicons (`/ui/favicons/`) vers le backend
+> OSD (`127.0.0.1:5601`) — proxifiait **sans garde**. Plateforme verrouillée, une requête
+> `/ui/favicons/<non-fichier>` atteignait donc le backend (exposition cosmétique, mais le verrou
+> doit être hermétique). Correctif : même garde ajoutée à `@osd`. **Garde par invariant, pas
+> par cas** : nouveau test `tests/test_lock_coverage.sh` qui extrait la vraie conf nginx de
+> l'installateur et vérifie que **tout** bloc `location` proxifiant un backend porte la garde
+> `LOCK_FLAG` (4 proxys = 4 gardes) — il attrape bien le bug d'origine (proxied=4 guarded=3).
+> Câblé en CI. Version 4.38.11 → **4.38.12** (installateur + `VERSION` + badge, cohérence CI).
+> `bash -n` + ShellCheck verts. Capture `lock_coverage.png`, README à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

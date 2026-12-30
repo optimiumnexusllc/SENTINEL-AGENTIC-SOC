@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.11"
+readonly SENTINEL_VERSION="4.38.12"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -1523,7 +1523,10 @@ Policy: https://github.com/optimiumnexusllc/SENTINEL-AGENTIC-SOC/blob/main/SECUR
         sub_filter '</head>' '${head_inject}';
         sub_filter '</body>' '${fab}';
     }
-    location @osd { include snippets/sentinel-osd-proxy.conf; }
+    # Repli favicons -> backend OSD : MEME garde de verrouillage que les autres proxys,
+    # sinon /ui/favicons/<non-fichier> atteindrait le backend plateforme verrouillee
+    # (contournement du verrou). Verrouillee -> 503 (favicon cosmetique, sans effet).
+    location @osd { if (-f ${LOCK_FLAG}) { return 503; } include snippets/sentinel-osd-proxy.conf; }
 }
 EOF
   rm -f /etc/nginx/sites-enabled/default

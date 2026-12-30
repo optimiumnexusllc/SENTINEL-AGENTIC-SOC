@@ -88,6 +88,11 @@ jobs:
           shellcheck -S warning tests/test_healthcheck_lock.sh
           bash tests/test_healthcheck_lock.sh
 
+      - name: Verrouillage frontal — aucune route backend non gardee (non-regression)
+        run: |
+          shellcheck -S warning tests/test_lock_coverage.sh
+          bash tests/test_lock_coverage.sh
+
       - name: Commande 'check' — diagnostic preflight lecture seule
         run: |
           shellcheck -S warning tests/test_check_command.sh
