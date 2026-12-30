@@ -108,6 +108,11 @@ jobs:
           shellcheck -S warning tests/test_admin_posture.sh
           bash tests/test_admin_posture.sh
 
+      - name: Recap pare-feu — surface effective port par port (non-regression)
+        run: |
+          shellcheck -S warning tests/test_firewall_recap.sh
+          bash tests/test_firewall_recap.sh
+
       - name: Commande 'check' — diagnostic preflight lecture seule
         run: |
           shellcheck -S warning tests/test_check_command.sh

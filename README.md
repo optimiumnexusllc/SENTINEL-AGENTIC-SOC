@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.15-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.16-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -147,6 +147,8 @@ L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où ell
 ![Angles morts BAS comblés — la validation BAS signalait 3 angles morts (useradd/groupadd/userdel non détectés : persistance + impact). Trois règles SENTINEL niveau 8 (`100910`/`100911`/`100912`) sur les événements de cycle de vie des comptes locaux font passer la couverture à 10/10. Test `tests/test_account_rules.sh` : chaque règle est liée à la ligne injectée par sa sonde](docs/screenshots/bas_coverage.png)
 
 ![Posture admin au résumé post-install — la surface d'administration (SSH 22 + API 55000) est désormais remontée au résumé que l'opérateur conserve, pas seulement au preflight. `ADMIN_CIDR=any` (défaut) affiche `[!] OUVERTE A TOUS` avec la marche à suivre pour durcir ; une plage affiche `restreinte a <cidr>`. Nouvelle sous-commande `sentinel-soc firewall` pour réappliquer le pare-feu UFW après avoir restreint `ADMIN_CIDR`. Non-régression `tests/test_admin_posture.sh` : l'expression réelle du résumé est évaluée pour les deux états](docs/screenshots/admin_posture.png)
+
+![Récapitulatif du pare-feu — après application, `sentinel-soc firewall` ne dit plus seulement « N règles » : il liste chaque port ouvert (22, 55000, 443, 80, 1514, 1515), sa source (`ADMIN_CIDR`/`USER_CIDR`/`AGENT_CIDR`) et sa posture (`[!] ouvert a tous` vs `restreint (<cidr>)`). Récapitulatif piloté par la configuration, donc vérifiable hors UFW par `tests/test_firewall_recap.sh`](docs/screenshots/firewall_recap.png)
 
 > Procédure détaillée, phases et déploiement ciblé (`--only`, `--dry-run`) : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 

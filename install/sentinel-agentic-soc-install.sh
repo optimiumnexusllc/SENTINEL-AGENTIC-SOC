@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.15"
+readonly SENTINEL_VERSION="4.38.16"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15216,6 +15216,26 @@ _ufw_allow() { # _ufw_allow <cidr-list|any> <port> <comment>
   fi
 }
 
+_fw_posture() { # _fw_posture <cidr-list|any> -> libelle de posture pour une source
+  case "$1" in
+    any|0.0.0.0/0) echo "[!] ouvert a tous" ;;
+    *)             echo "restreint ($1)" ;;
+  esac
+}
+
+# Recapitulatif honnete de la surface effective configuree (ce qui a ete applique),
+# port par port avec sa source et sa posture. Pilote par la conf, donc verifiable.
+_firewall_recap() {
+  local admin="${ADMIN_CIDR:-any}" user="${USER_CIDR:-any}" agent="${AGENT_CIDR:-any}"
+  echo "Surface pare-feu effective (port -> source) :"
+  printf "  %-10s %-20s %s\n" "22/tcp"    "SSH admin"         "$(_fw_posture "$admin")"
+  printf "  %-10s %-20s %s\n" "55000/tcp" "API manager"       "$(_fw_posture "$admin")"
+  printf "  %-10s %-20s %s\n" "443/tcp"   "Console web"       "$(_fw_posture "$user")"
+  printf "  %-10s %-20s %s\n" "80/tcp"    "Redirection HTTPS" "$(_fw_posture "$user")"
+  printf "  %-10s %-20s %s\n" "1514/tcp"  "Agents evenements" "$(_fw_posture "$agent")"
+  printf "  %-10s %-20s %s\n" "1515/tcp"  "Agents enrolement" "$(_fw_posture "$agent")"
+}
+
 phase_firewall() {
   # mot de passe d'enrolement des agents
   if is_true "$AGENT_ENROLL_PASSWORD"; then
@@ -15248,6 +15268,7 @@ phase_firewall() {
   _ufw_allow "$AGENT_CIDR" 1515 "Agents - enrolement"
   ufw --force enable >/dev/null
   ok "pare-feu actif : $(ufw status | grep -c ALLOW) regles"
+  _firewall_recap
 }
 
 #===============================================================================
