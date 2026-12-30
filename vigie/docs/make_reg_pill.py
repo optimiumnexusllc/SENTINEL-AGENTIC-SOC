@@ -31,20 +31,24 @@ def pill(x, y, col, label):
 cols = [("Reference", 60), ("Severite", 230), ("Statut", 350), ("Donnees perso.", 470), ("Notification", 650)]
 head = "".join(t(x, 150, SUB, name, 11, False, "700") for name, x in cols)
 
-# Lignes.
+# Lignes (avec nature de l'atteinte).
 rows = [
-    ("INC-2041", "S1", "open", "Oui", RED, "art. 33 - Notification en retard"),
-    ("INC-2037", "S2", "triage", "Oui", AMBER, "art. 33 - Echeance proche"),
-    ("INC-2033", "S2", "open", "Oui", SUB, "art. 33 - A notifier"),
-    ("INC-2025", "S3", "contained", "Non", None, None),
+    ("INC-2041", "S1", "open", "Oui", "disponibilite", RED, "art. 33 - Notification en retard"),
+    ("INC-2037", "S2", "triage", "Oui", "confidentialite", AMBER, "art. 33 - Echeance proche"),
+    ("INC-2033", "S2", "open", "Oui", "integrite", SUB, "art. 33 - A notifier"),
+    ("INC-2025", "S3", "contained", "Non", None, None, None),
 ]
 body = ""
 y = 186
-for ref, sev, st, pd, col, label in rows:
+for ref, sev, st, pd, nature, col, label in rows:
     body += t(60, y, INK, ref, 11, True)
     body += t(230, y, INK, sev, 11, True)
     body += t(350, y, INK, st, 11, True)
     body += t(470, y, GREEN if pd == "Oui" else SUB, pd, 11, True)
+    if nature:
+        nx = 504
+        body += f'<rect x="{nx}" y="{y - 12}" width="{10 + len(nature) * 6.2:.0f}" height="18" rx="9" fill="none" stroke="{VIOLET}"/>'
+        body += t(nx + 6, y, VIOLET, nature, 9.5, True)
     body += t(650, y, CYAN, "Dossier reglementaire", 10.5)
     if label:
         p, _ = pill(810, y, col, label)
@@ -65,7 +69,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {box(40, 330, 1100, 86, VIOLET)}
 {t(64, 358, INK, "Honnete &amp; accessible", 13.5, False, "700")}
 {t(64, 382, SUB, "• Donnees reelles de l'API (/incidents/deadlines) : aucune echeance inventee ; serie vide -&gt; aucune pastille.", 11)}
-{t(64, 402, SUB, "• Le sens est dans le TEXTE (libelle + phrase lecteur d'ecran avec heures restantes) ; la couleur n'est qu'un renfort (WCAG). Portail 174.", 11)}
+{t(64, 402, SUB, "• Le sens est dans le TEXTE (libelle + phrase lecteur d'ecran avec heures restantes) ; la couleur n'est qu'un renfort (WCAG). Portail 177.", 11)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "reg_pill.png")

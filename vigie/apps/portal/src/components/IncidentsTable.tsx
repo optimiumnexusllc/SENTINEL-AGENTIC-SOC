@@ -1,11 +1,22 @@
 import type { ReactElement } from 'react';
 import { formatDate } from '@/lib/format';
-import type { Incident, PendingDeadline } from '@/lib/types';
+import type { BreachNature, Incident, PendingDeadline } from '@/lib/types';
 import { deadlineBadge } from '@/lib/reg-deadline';
 import { ackIncidentAction } from '@/app/incidents/actions';
 
 // États où un incident attend encore une prise en charge (acquittable).
 const OPEN_STATES: readonly string[] = ['open', 'triage'];
+
+// Libellé court de la nature de l'atteinte (le sens passe par le texte).
+const NATURE_SHORT: Record<'confidentiality' | 'availability' | 'integrity', string> = {
+  confidentiality: 'confidentialité',
+  availability: 'disponibilité',
+  integrity: 'intégrité',
+};
+
+function natureShort(nature: BreachNature): string | null {
+  return nature === null ? null : NATURE_SHORT[nature];
+}
 
 function AckButton({ id }: { id: string }): ReactElement {
   return (
@@ -66,7 +77,15 @@ export function IncidentsTable({
             <td>{i.severity}</td>
             <td>{i.status}</td>
             <td>{formatDate(i.aware_at)}</td>
-            <td>{i.personal_data ? 'Oui' : 'Non'}</td>
+            <td>
+              {i.personal_data ? 'Oui' : 'Non'}
+              {natureShort(i.breach_nature) !== null && (
+                <>
+                  {' '}
+                  <span className="nature-tag">{natureShort(i.breach_nature)}</span>
+                </>
+              )}
+            </td>
             <td>
               <a href={`/incidents/${i.id}/notification`}>Dossier réglementaire</a>
               {deadlines?.get(i.ref) !== undefined && (

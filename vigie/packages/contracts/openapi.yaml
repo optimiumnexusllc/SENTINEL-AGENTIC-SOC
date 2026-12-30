@@ -81,6 +81,7 @@ components:
         ack_due:  { type: string, format: date-time }
         personal_data: { type: boolean }
         high_risk:     { type: boolean, description: RGPD art. 34 (risque élevé, déclaré) }
+        breach_nature: { type: string, nullable: true, enum: [confidentiality, availability, integrity], description: nature de l'atteinte RGPD art. 4(12) (null si indeterminee) }
     RegulatoryStep:
       type: object
       description: Étape datée d'un régime (alerte précoce 24 h, notification 72 h, rapport final).

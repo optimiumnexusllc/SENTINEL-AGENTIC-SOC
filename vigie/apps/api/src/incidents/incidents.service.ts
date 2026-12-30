@@ -118,7 +118,7 @@ export class IncidentsService {
     return this.db.withTenantRead(tenant, async (c) =>
       (
         await c.query<IncidentRow>(
-          'SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk FROM incident ORDER BY created_at DESC',
+          'SELECT id, ref, severity, status, aware_at, created_at, personal_data, high_risk, breach_nature FROM incident ORDER BY created_at DESC',
         )
       ).rows,
     );

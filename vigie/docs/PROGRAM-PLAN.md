@@ -1675,6 +1675,16 @@ contrôle déterministe.
 > **+8** (7 unitaires + 1 boucle du bus) → **Scale 110** ; content 68 inchangé. Capture
 > `restore_inhibit.png`, README + SCALE.md + galerie à jour.
 
+> ✅ **Vigie — nature de l'atteinte dans la liste des incidents** : la nature
+> (`confidentialité`/`disponibilité`/`intégrité`), persistée à la brique précédente, est
+> désormais exposée dans la **liste** (pas seulement la page dossier), pour trier d'un coup
+> d'œil. `breach_nature` ajouté à la requête de liste `GET /incidents` (+ item OpenAPI, +
+> type portail `Incident`). `IncidentsTable` affiche une étiquette `.nature-tag` à côté de
+> « Données perso. » (sens porté par le texte, pas la couleur seule — WCAG), absente quand
+> la nature est indéterminée. Contrat mis à jour dans le même changement. Tests :
+> `IncidentsTable.test` (assertion nature) ; **API 390, portail 177** inchangés (champ
+> additif). Capture `reg_pill.png` enrichie de l'étiquette de nature, README à jour.
+
 > ✅ **Vigie — `DetectionsPanel` assemblé dans la page tableau de bord** : la vue
 > des détections SENTINEL cesse d'être un endpoint orphelin et apparaît dans le
 > portail. `getDetections` ajouté au client API (`lib/api`, route

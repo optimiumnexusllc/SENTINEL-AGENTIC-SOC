@@ -157,6 +157,7 @@ export interface Incident {
   created_at: string;
   personal_data: boolean;
   high_risk: boolean;
+  breach_nature: BreachNature;
 }
 
 export type DeadlineState = 'upcoming' | 'due_soon' | 'overdue' | 'conditional';

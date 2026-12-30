@@ -12,8 +12,8 @@ const COLUMN_COUNT = 6;
 const COLUMN_COUNT_WITH_ACK = 7;
 
 const ROWS: Incident[] = [
-  { id: 'i1', ref: 'WZ-1', severity: 'S1', status: 'open', aware_at: '2026-12-16T03:40:00Z', created_at: '2026-12-16T03:40:00Z', personal_data: true, high_risk: false },
-  { id: 'i2', ref: 'WZ-2', severity: 'S3', status: 'contained', aware_at: '2026-12-16T02:00:00Z', created_at: '2026-12-16T02:00:00Z', personal_data: false, high_risk: false },
+  { id: 'i1', ref: 'WZ-1', severity: 'S1', status: 'open', aware_at: '2026-12-16T03:40:00Z', created_at: '2026-12-16T03:40:00Z', personal_data: true, high_risk: false, breach_nature: 'confidentiality' },
+  { id: 'i2', ref: 'WZ-2', severity: 'S3', status: 'contained', aware_at: '2026-12-16T02:00:00Z', created_at: '2026-12-16T02:00:00Z', personal_data: false, high_risk: false, breach_nature: null },
 ];
 
 describe('IncidentsTable', () => {
@@ -24,6 +24,8 @@ describe('IncidentsTable', () => {
     const links = within(table).getAllByRole('link', { name: 'Dossier réglementaire' });
     expect(links.some((l) => l.getAttribute('href') === '/incidents/i1/notification')).toBe(true);
     expect(within(table).getByText('Oui')).toBeInTheDocument(); // données personnelles
+    // La nature de l'atteinte est affichée pour l'incident qui la porte.
+    expect(within(table).getByText('confidentialité')).toBeInTheDocument();
   });
 
   it('affiche la pastille d’échéance réglementaire (art. 33) sur l’incident concerné', () => {

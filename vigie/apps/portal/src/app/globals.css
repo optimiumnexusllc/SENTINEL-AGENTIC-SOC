@@ -435,3 +435,14 @@ body {
 .posture-tile .sparkline {
   margin-bottom: 0;
 }
+
+/* Étiquette de nature d'atteinte dans la liste des incidents. */
+.nature-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid #a78bfa;
+  color: #a78bfa;
+  white-space: nowrap;
+}
