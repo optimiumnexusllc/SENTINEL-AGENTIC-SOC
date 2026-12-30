@@ -524,6 +524,75 @@ class TestDefenseEvasionCorrelation(unittest.TestCase):
         self.assertEqual(out[0]["finding"]["mitre"], "T1562")
 
 
+def exec_event(tenant, host, ts_ms, mitre="T1059", command=None):
+    """Evenement d'execution (interpreteur / execution de code)."""
+    env = _envelope(
+        "process", severity_id=4, time=None, message="exec", feature="test",
+        tenant=tenant, raw={"command": command} if command else {}, mitre=mitre,
+        tactic="TA0002", rule_id="execution",
+        device={"hostname": host, "uid": None, "ip": None},
+        observables=[{"type": "host", "value": host}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+def persist_event(tenant, host, ts_ms, mitre="T1053", command=None):
+    """Evenement de persistance (tache planifiee / service / cle Run / cron)."""
+    env = _envelope(
+        "process", severity_id=4, time=None, message="persist", feature="test",
+        tenant=tenant, raw={"command": command} if command else {}, mitre=mitre,
+        tactic="TA0003", rule_id="persistence",
+        device={"hostname": host, "uid": None, "ip": None},
+        observables=[{"type": "host", "value": host}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+class TestFootholdCorrelation(unittest.TestCase):
+    def test_execution_then_persistence_is_foothold(self):
+        evs = [exec_event("corp", "web01", BASE_MS),
+               persist_event("corp", "web01", BASE_MS + SEC)]
+        out = corr.correlate_foothold(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0003")
+        self.assertEqual(out[0]["finding"]["mitre"], "T1053")
+        self.assertIn({"type": "host", "value": "web01"}, out[0]["observables"])
+
+    def test_persistence_without_prior_execution_is_silent(self):
+        evs = [persist_event("corp", "web01", BASE_MS)]
+        self.assertEqual(corr.correlate_foothold(evs), [])
+
+    def test_execution_without_persistence_is_silent(self):
+        evs = [exec_event("corp", "web01", BASE_MS), exec_event("corp", "web01", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_foothold(evs), [])
+
+    def test_recognised_by_command_when_no_mitre(self):
+        # Interpreteur puis tache planifiee, reconnus par la commande seule.
+        evs = [exec_event("corp", "ep5", BASE_MS, mitre=None, command="powershell -enc ZQBj"),
+               persist_event("corp", "ep5", BASE_MS + SEC, mitre=None, command="schtasks /create /tn x /tr c:/m.exe")]
+        self.assertEqual(len(corr.correlate_foothold(evs)), 1)
+
+    def test_distinct_hosts_do_not_chain(self):
+        evs = [exec_event("corp", "h1", BASE_MS), persist_event("corp", "h2", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_foothold(evs), [])
+
+    def test_tenant_isolation(self):
+        evs = [exec_event("tenant_a", "h", BASE_MS), persist_event("tenant_b", "h", BASE_MS + SEC)]
+        self.assertEqual(corr.correlate_foothold(evs), [])
+
+    def test_persistence_outside_window_does_not_chain(self):
+        evs = [exec_event("corp", "web01", BASE_MS),
+               persist_event("corp", "web01", BASE_MS + 100000 * SEC)]
+        self.assertEqual(corr.correlate_foothold(evs, window_seconds=1800), [])
+
+    def test_no_duplicate_within_same_salvo(self):
+        evs = [exec_event("corp", "web01", BASE_MS),
+               persist_event("corp", "web01", BASE_MS + SEC),
+               persist_event("corp", "web01", BASE_MS + 2 * SEC)]
+        out = corr.correlate_foothold(evs)
+        self.assertEqual(len(out), 1)
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
@@ -620,6 +689,15 @@ class TestCorrelateBus(unittest.TestCase):
         self.assertEqual(published, {"corp": 1})
         recs = self.bus.backend.read("detections.corp")
         self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1562")
+
+    def test_foothold_detected_on_the_bus(self):
+        # Execution puis persistance sur le meme hote -> chaine TA0003 publiee.
+        self.bus.publish(corr.EVENTS_TOPIC, process_cmd("corp", "web01", "powershell -enc AAAA", BASE_MS), tenant="corp")
+        self.bus.publish(corr.EVENTS_TOPIC, process_cmd("corp", "web01", "schtasks /create /tn x /tr c:/m.exe", BASE_MS + SEC), tenant="corp")
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(recs[0][1]["v"]["finding"]["tactic"], "TA0003")
 
 
 if __name__ == "__main__":

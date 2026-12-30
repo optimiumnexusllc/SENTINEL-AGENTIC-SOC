@@ -164,6 +164,29 @@ _EVASION_ACTIONS = (
     ("truncate -s 0 /var/log", "journaux systeme tronques"),
 )
 
+# Prise de pied : une EXECUTION suspecte (interpreteur de script, execution distante) suivie,
+# sur le MEME hote, de l'etablissement d'une PERSISTANCE (tache planifiee, cle Run, service,
+# cron) est la signature d'un foothold durable. On ne derive la chaine que lorsque la fenetre
+# prouve, sur le meme hote, une EXECUTION (TA0002) PUIS une PERSISTANCE (TA0003). Une
+# persistance seule, sans execution recente, reste silencieuse (peut etre de l'administration
+# legitime). Les maillons sont reconnus par technique MITRE (robuste) ou, a defaut, commande.
+FOOTHOLD_WINDOW_SECONDS = 1800
+EXECUTION_TECHNIQUES = ("T1059", "T1203", "T1204")
+EXECUTION_TACTIC = "TA0002"
+PERSISTENCE_TECHNIQUES = ("T1547", "T1053", "T1543")   # T1547 en defaut : mappe TA0003 sans ambiguite
+PERSISTENCE_TACTIC = "TA0003"
+EXEC = "exec"
+PERSIST = "persist"
+_FOOTHOLD = ("TA0003", "high", "prise de pied (execution puis persistance)")
+_EXEC_COMMANDS = (
+    "powershell", "cmd /c", "cmd.exe /c", "bash -c", "sh -c", "python -c",
+    "wscript", "cscript", "/dev/tcp/", "| sh", "| bash",
+)
+_PERSIST_COMMANDS = (
+    "schtasks /create", "crontab", "systemctl enable", "reg add",
+    "new-service", "sc create", "sc.exe create",
+)
+
 
 def _obs_value(env, types):
     for o in env.get("observables") or []:
@@ -344,6 +367,32 @@ def _evasion_signal(env):
         return None
     tenant = str(env.get("tenant") or "default")
     return (tenant, host, int(ts), action)
+
+
+def _foothold_signal(env):
+    """(tenant, hote, ts_ms, genre, technique) si l'enveloppe est un maillon de la chaine
+    execution->persistance : PERSIST (tache/service/cle Run/cron) ou EXEC (interpreteur /
+    execution distante). Reconnu par technique MITRE (robuste) ou, a defaut, par la commande.
+    Sinon None. On teste PERSIST avant EXEC (un evenement de persistance prime)."""
+    if not isinstance(env, dict):
+        return None
+    ts = env.get("time_ms")
+    host = _host_value(env)
+    if ts is None or host is None:
+        return None
+    finding = env.get("finding") or {}
+    mitre = finding.get("mitre")
+    tactic = finding.get("tactic")
+    parent = mitre.split(".")[0] if isinstance(mitre, str) else None
+    cmd = _command_text(env.get("raw"))
+    tenant = str(env.get("tenant") or "default")
+    if parent in PERSISTENCE_TECHNIQUES or tactic == PERSISTENCE_TACTIC \
+            or any(p in cmd for p in _PERSIST_COMMANDS):
+        return (tenant, host, int(ts), PERSIST, parent or PERSISTENCE_TECHNIQUES[0])
+    if parent in EXECUTION_TECHNIQUES or tactic == EXECUTION_TACTIC \
+            or any(p in cmd for p in _EXEC_COMMANDS):
+        return (tenant, host, int(ts), EXEC, parent or EXECUTION_TECHNIQUES[0])
+    return None
 
 
 def _account_value(env):
@@ -783,10 +832,70 @@ class DefenseEvasionDetector:
             observables=_dedupe_observables([("host", host)]))
 
 
+class FootholdDetector:
+    """Detecteur a fenetre glissante par (tenant, hote). `observe(env)` renvoie la liste
+    (0 ou 1) des detections de chaine execution->persistance declenchees par cet evenement.
+
+    On ne derive la chaine que lorsque la fenetre prouve, sur le MEME hote, une EXECUTION
+    (TA0002) PUIS une PERSISTANCE (TA0003) : un foothold durable etabli apres une execution.
+    Une persistance seule (sans execution recente) reste silencieuse : elle peut relever
+    d'une operation d'administration legitime."""
+
+    def __init__(self, window_seconds=FOOTHOLD_WINDOW_SECONDS):
+        self.window_ms = int(window_seconds) * _MS
+        self._win = {}       # (tenant, hote) -> deque[(ts_ms, genre, technique)]
+        self._emitted = {}   # (tenant, hote) -> True si deja emis pour cette salve
+
+    def observe(self, env):
+        sig = _foothold_signal(env)
+        if sig is None:
+            return []
+        tenant, host, ts, kind, tech = sig
+        key = (tenant, host)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, kind, tech))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:
+            self._emitted.pop(key, None)
+            return []
+        if kind != PERSIST:
+            return []                     # une execution seule ne prouve pas le foothold
+        if not any(k == EXEC for _, k, _ in win):
+            return []                     # persistance sans execution recente : silencieux
+        if self._emitted.get(key):
+            return []                     # une seule detection par salve et par hote
+        self._emitted[key] = True
+        return [self._detection(tenant, host, ts, tech)]
+
+    def _detection(self, tenant, host, ts, tech):
+        tactic, sev, label = _FOOTHOLD
+        subtech = tech if tech in PERSISTENCE_TECHNIQUES else PERSISTENCE_TECHNIQUES[0]
+        msg = f"Correlation {label} : {host} -> execution puis persistance ({subtech})"
+        return _envelope(
+            "process", severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "host": host, "persistence": subtech},
+            mitre=subtech, tactic=tactic, rule_id="persistence",
+            device={"hostname": host, "uid": None, "ip": None},
+            observables=_dedupe_observables([("host", host)]))
+
+
 def correlate(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
     detections derivees, dans l'ordre de declenchement."""
     det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_foothold(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur de prise de pied neuf et renvoie
+    toutes les detections execution->persistance derivees, dans l'ordre de declenchement."""
+    det = FootholdDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -880,7 +989,8 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
         det = CredentialAttackDetector(**kwargs)
         detectors = (ExfiltrationDetector(), RansomwareDetector(),
                      RestorationInhibitionDetector(), PrivilegeChainDetector(),
-                     LateralMovementDetector(), DefenseEvasionDetector())
+                     LateralMovementDetector(), DefenseEvasionDetector(),
+                     FootholdDetector())
         published, last_off = 0, cons.committed()
         for off, rec in records:
             v = rec.get("v")
