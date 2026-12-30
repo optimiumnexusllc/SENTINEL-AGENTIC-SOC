@@ -409,6 +409,63 @@ class TestPrivilegeChainCorrelation(unittest.TestCase):
         self.assertEqual(out[0]["finding"]["mitre"], "T1068")  # defaut quand hors liste
 
 
+def remote_login(tenant, account, host, ts_ms, mitre="T1021"):
+    """Connexion a distance (service distant) d'un compte vers un hote cible."""
+    env = _envelope(
+        "authentication", severity_id=4, time=None, message="login", feature="test",
+        tenant=tenant, raw={}, mitre=mitre, tactic="TA0008", rule_id="authentication_success",
+        device={"hostname": host, "uid": None, "ip": None},
+        observables=[{"type": "user", "value": account}])
+    env["time_ms"] = ts_ms
+    return env
+
+
+class TestLateralMovementCorrelation(unittest.TestCase):
+    MIN = 3
+
+    def test_fanout_to_distinct_hosts_is_lateral(self):
+        evs = [remote_login("corp", "jdoe", f"srv{i}", BASE_MS + i * SEC) for i in range(self.MIN)]
+        out = corr.correlate_lateral(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1021")
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0008")
+        self.assertIn({"type": "user", "value": "jdoe"}, out[0]["observables"])
+
+    def test_below_threshold_is_silent(self):
+        evs = [remote_login("corp", "jdoe", f"srv{i}", BASE_MS + i * SEC) for i in range(self.MIN - 1)]
+        self.assertEqual(corr.correlate_lateral(evs), [])
+
+    def test_same_host_repeated_is_not_lateral(self):
+        evs = [remote_login("corp", "jdoe", "srv1", BASE_MS + i * SEC) for i in range(6)]
+        self.assertEqual(corr.correlate_lateral(evs), [])
+
+    def test_subtechnique_rdp_counts(self):
+        evs = [remote_login("corp", "jdoe", f"srv{i}", BASE_MS + i * SEC, mitre="T1021.001")
+               for i in range(self.MIN)]
+        self.assertEqual(len(corr.correlate_lateral(evs)), 1)
+
+    def test_distinct_accounts_do_not_merge(self):
+        # Chaque compte atteint moins d'hotes que le seuil : rien.
+        evs = [remote_login("corp", "a", "s1", BASE_MS), remote_login("corp", "b", "s2", BASE_MS + SEC),
+               remote_login("corp", "c", "s3", BASE_MS + 2 * SEC)]
+        self.assertEqual(corr.correlate_lateral(evs), [])
+
+    def test_tenant_isolation(self):
+        evs = [remote_login("tenant_a", "jdoe", "s1", BASE_MS),
+               remote_login("tenant_b", "jdoe", "s2", BASE_MS + SEC),
+               remote_login("tenant_a", "jdoe", "s3", BASE_MS + 2 * SEC)]
+        self.assertEqual(corr.correlate_lateral(evs), [])  # A atteint 2 hotes, B 1
+
+    def test_spread_outside_window_does_not_trigger(self):
+        evs = [remote_login("corp", "jdoe", f"srv{i}", BASE_MS + i * 1000 * SEC) for i in range(self.MIN)]
+        self.assertEqual(corr.correlate_lateral(evs, window_seconds=300), [])
+
+    def test_no_duplicate_within_same_salvo(self):
+        evs = [remote_login("corp", "jdoe", f"srv{i}", BASE_MS + i * SEC) for i in range(self.MIN + 3)]
+        out = corr.correlate_lateral(evs)
+        self.assertEqual(len([d for d in out if d["finding"]["mitre"] == "T1021"]), 1)
+
+
 class TestCorrelateBus(unittest.TestCase):
     """Boucle du bus : events.<tenant> -> correle -> detections.<tenant>."""
 
@@ -487,6 +544,15 @@ class TestCorrelateBus(unittest.TestCase):
         self.assertEqual(published, {"corp": 1})
         recs = self.bus.backend.read("detections.corp")
         self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1068")
+
+    def test_lateral_movement_detected_on_the_bus(self):
+        # Un compte -> 3 hotes distincts -> T1021 publie.
+        for i in range(3):
+            self.bus.publish(corr.EVENTS_TOPIC, remote_login("corp", "jdoe", f"srv{i}", BASE_MS + i * SEC), tenant="corp")
+        published = corr.correlate_bus(self.bus)
+        self.assertEqual(published, {"corp": 1})
+        recs = self.bus.backend.read("detections.corp")
+        self.assertEqual(recs[0][1]["v"]["finding"]["mitre"], "T1021")
 
 
 if __name__ == "__main__":

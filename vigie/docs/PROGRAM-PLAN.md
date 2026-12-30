@@ -1687,6 +1687,19 @@ contrôle déterministe.
 > désormais cinq détecteurs annexes) et au CLI ; `T1068`/`T1548` au catalogue. Tests :
 > `test_correlate.py` **+10** (9 unitaires + 1 boucle du bus) → **Scale 120** ; content 68
 > inchangé. Capture `priv_chain.png`, README + SCALE.md + galerie à jour.
+
+> ✅ **SENTINEL — 6ᵉ corrélation : déplacement latéral (`T1021`)** : nouvelle chaîne
+> d'attaque. Une connexion à distance isolée est normale ; un **même compte** qui ouvre des
+> sessions distantes (RDP/SSH/SMB) vers de **nombreux hôtes distincts** en peu de temps est
+> la signature d'un mouvement latéral. `LateralMovementDetector` (fenêtre glissante par
+> `(tenant, compte)`) ne dérive `T1021` (TA0008, *high*) que lorsque le nombre d'**hôtes
+> distincts** atteints dépasse le seuil (3 hôtes / 300 s par défaut). Reconnaît les
+> sous-techniques (RDP `T1021.001`, SMB `.002`, SSH `.004`) via la technique parente ou la
+> tactique TA0008. Honnête : un seul hôte ou le même hôte répété → silence ; comptes distincts
+> n'additionnent pas ; hors fenêtre / autre tenant → jamais corrélé. Intégré à la **boucle du
+> bus** (`correlate_bus` exécute désormais six détecteurs annexes) et au CLI ; `T1021` au
+> catalogue. Tests : `test_correlate.py` **+9** (8 unitaires + 1 boucle du bus) → **Scale
+> 129** ; content 68 inchangé. Capture `lateral.png`, README + SCALE.md + galerie à jour.
 > ✅ **Vigie — nature de l'atteinte dans la liste des incidents** : la nature
 > (`confidentialité`/`disponibilité`/`intégrité`), persistée à la brique précédente, est
 > désormais exposée dans la **liste** (pas seulement la page dossier), pour trier d'un coup

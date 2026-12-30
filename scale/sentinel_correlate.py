@@ -29,6 +29,10 @@ Un cinquieme motif, chaine persistance->escalade, correle une CREATION/manipulat
 compte (T1136/T1098) PUIS une ELEVATION (T1068/T1548) sur le MEME compte : un compte
 fraichement cree qui obtient aussitot des privileges (schema de porte derobee admin).
 
+Un sixieme motif derive `T1021` (deplacement lateral) : un meme compte qui ouvre des
+sessions distantes (RDP/SSH/SMB) vers de NOMBREUX hotes DISTINCTS en peu de temps. Une
+connexion isolee est normale ; seul l'eventail d'hotes distincts au-dela du seuil fait foi.
+
 Deterministe, stdlib. Cloisonne par tenant (une IP frappant le tenant A ne correle
 jamais avec le tenant B). La detection derivee est une enveloppe OCSF-lite IDENTIQUE
 a celles des connecteurs : meme bus, meme enrichissement ATT&CK, meme playbook
@@ -121,6 +125,17 @@ CREATE = "create"
 ESCALATE = "escalate"
 _PRIV_CHAIN = ("TA0004", "critical", "compte cree puis elevation")
 _ACCOUNT_FIELDS = ("user", "account", "email", "target_user", "username")
+
+# Deplacement lateral : une connexion a distance isolee est normale ; un meme compte qui
+# ouvre des sessions distantes (RDP/SSH/SMB) vers de NOMBREUX hotes DISTINCTS en peu de
+# temps est la signature d'un mouvement lateral. On ne derive T1021 que lorsque le nombre
+# d'hotes distincts atteints depasse le seuil dans la fenetre. Un seul hote, ou le meme
+# hote repete, ne declenche pas.
+LATERAL_TECHNIQUE = "T1021"
+LATERAL_TACTIC = "TA0008"
+LATERAL_WINDOW_SECONDS = 300
+LATERAL_MIN_HOSTS = 3              # hotes distincts atteints dans la fenetre
+_LATERAL = ("T1021", "TA0008", "high", "deplacement lateral")
 
 
 def _obs_value(env, types):
@@ -308,6 +323,25 @@ def _chain_signal(env):
         return (tenant, str(account), int(ts), ESCALATE, mitre)
     if mitre in ACCOUNT_CREATE_TECHNIQUES:
         return (tenant, str(account), int(ts), CREATE, mitre)
+    return None
+
+
+def _lateral_signal(env):
+    """(tenant, compte, ts_ms, hote_cible) si l'enveloppe est une connexion a distance
+    (service distant T1021/sous-tech. ou tactique TA0008) portant un compte et un hote
+    cible. Sinon None. L'hote cible est celui vers lequel la session s'ouvre."""
+    if not isinstance(env, dict):
+        return None
+    ts = env.get("time_ms")
+    account = _account_value(env)
+    host = _host_value(env)
+    if ts is None or account in (None, "") or host is None:
+        return None
+    finding = env.get("finding") or {}
+    mitre = finding.get("mitre")
+    parent = mitre.split(".")[0] if isinstance(mitre, str) else None
+    if parent == LATERAL_TECHNIQUE or finding.get("tactic") == LATERAL_TACTIC:
+        return (str(env.get("tenant") or "default"), str(account), int(ts), host)
     return None
 
 
@@ -598,10 +632,70 @@ class PrivilegeChainDetector:
             observables=_dedupe_observables([("user", account)]))
 
 
+class LateralMovementDetector:
+    """Detecteur a fenetre glissante par (tenant, compte). `observe(env)` renvoie la liste
+    (0 ou 1) des detections de deplacement lateral declenchees par cet evenement.
+
+    T1021 n'est derive que lorsqu'un meme compte ouvre des sessions distantes vers un nombre
+    d'hotes DISTINCTS superieur au seuil dans la fenetre. Un seul hote, ou le meme hote
+    repete, ne prouve rien : seul l'eventail d'hotes distincts fait foi."""
+
+    def __init__(self, window_seconds=LATERAL_WINDOW_SECONDS, min_hosts=LATERAL_MIN_HOSTS):
+        self.window_ms = int(window_seconds) * _MS
+        self.min_hosts = int(min_hosts)
+        self._win = {}       # (tenant, compte) -> deque[(ts_ms, hote)]
+        self._emitted = {}   # (tenant, compte) -> True si deja emis pour cette salve
+
+    def observe(self, env):
+        sig = _lateral_signal(env)
+        if sig is None:
+            return []
+        tenant, account, ts, host = sig
+        key = (tenant, account)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, host))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:
+            self._emitted.pop(key, None)
+            return []
+        distinct = {h for _, h in win}
+        if len(distinct) < self.min_hosts:
+            return []
+        if self._emitted.get(key):
+            return []                     # une seule detection par salve et par compte
+        self._emitted[key] = True
+        return [self._detection(tenant, account, ts, len(distinct))]
+
+    def _detection(self, tenant, account, ts, count):
+        window_s = self.window_ms // _MS
+        subtech, tactic, sev, label = _LATERAL
+        msg = f"Correlation {label} : compte {account} -> {count} hotes distincts en {window_s}s"
+        return _envelope(
+            "authentication", severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "account": account, "distinct_hosts": count,
+                 "window_seconds": window_s},
+            mitre=subtech, tactic=tactic, rule_id="authentication_success",
+            device={"hostname": None, "uid": None, "ip": None},
+            observables=_dedupe_observables([("user", account)]))
+
+
 def correlate(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur neuf et renvoie toutes les
     detections derivees, dans l'ordre de declenchement."""
     det = CredentialAttackDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_lateral(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur de deplacement lateral neuf et
+    renvoie toutes les detections T1021 derivees, dans l'ordre de declenchement."""
+    det = LateralMovementDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -674,7 +768,8 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
             continue
         det = CredentialAttackDetector(**kwargs)
         detectors = (ExfiltrationDetector(), RansomwareDetector(),
-                     RestorationInhibitionDetector(), PrivilegeChainDetector())
+                     RestorationInhibitionDetector(), PrivilegeChainDetector(),
+                     LateralMovementDetector())
         published, last_off = 0, cons.committed()
         for off, rec in records:
             v = rec.get("v")
@@ -705,7 +800,8 @@ def _main(argv=None):
         if stream is not sys.stdin:
             stream.close()
     derived = (correlate(envs) + correlate_exfil(envs) + correlate_ransomware(envs)
-               + correlate_restoration_inhibition(envs) + correlate_privilege_chain(envs))
+               + correlate_restoration_inhibition(envs) + correlate_privilege_chain(envs)
+               + correlate_lateral(envs))
     for d in derived:
         sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n")
     return 0
