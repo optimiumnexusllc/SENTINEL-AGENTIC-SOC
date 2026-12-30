@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.14"
+readonly SENTINEL_VERSION="4.38.15"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15701,6 +15701,7 @@ phase_summary() {
  Compte admin      : admin  (mot de passe : sudo sentinel-soc show-password admin)
  Secrets           : ${SECRETS}/  (wazuh-install-files.tar, wazuh-passwords.txt)
  CA interne        : ${SENTINEL_ETC}/tls/sentinel-ca.pem  (a distribuer aux postes analystes)
+ Posture admin     : $([[ "${ADMIN_CIDR:-any}" == any ]] && echo "[!] OUVERTE A TOUS (ADMIN_CIDR=any) — SSH(22)+API(55000) exposes ; durcir : ADMIN_CIDR=<plage> puis sudo sentinel-soc firewall" || echo "restreinte a ${ADMIN_CIDR} (SSH(22)+API(55000))")
  IA                : ${AI_PROVIDER} / ${AI_MODEL} — seuil niveau ≥ ${AI_MIN_LEVEL}
  Vuln (natif)      : $(is_true "$VULN_NATIVE" && echo "actif (CVE → triage IA)" || echo "desactive")
  Vuln (Trivy)      : $(is_true "$VULN_TRIVY" && echo "scan ${TRIVY_SCAN_TIME} — cibles: ${TRIVY_TARGETS:-<aucune>}" || echo "desactive")
@@ -17754,6 +17755,7 @@ Commandes :
   resync-api-password  realigne les comptes API Wazuh (wazuh/wazuh-wui) + dashboard sur les secrets stockes
   scan-now           lance un scan Trivy immediat
   soar               (re)installe le moteur SOAR agentic (reponse orchestree)
+  firewall           reapplique le pare-feu (UFW) selon ADMIN_CIDR (SSH 22 + API 55000)
   soar-list          actions de reponse en attente d'approbation
   soar-approve ID    approuve et execute une action de reponse
   soar-deny ID       refuse une action de reponse
@@ -17874,6 +17876,7 @@ main() {
     ai) FORCE=1; run_phases ai_engine tenant_rbac ai_pipeline ai_copilot ai_reports healthcheck ;;
     vuln) FORCE=1; run_phases vuln_detector trivy_scanner healthcheck ;;
     soar) FORCE=1; run_phases soar healthcheck ;;
+    firewall) FORCE=1; run_phases firewall ;;
     pentest) FORCE=1; run_phases pentest ;;
     console) FORCE=1; run_phases console healthcheck ;;
     modules|soc-modules) FORCE=1; run_phases soc_modules console healthcheck ;;

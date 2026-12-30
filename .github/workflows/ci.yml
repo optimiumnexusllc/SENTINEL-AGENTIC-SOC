@@ -103,6 +103,11 @@ jobs:
           shellcheck -S warning tests/test_account_rules.sh
           bash tests/test_account_rules.sh
 
+      - name: Posture admin — ADMIN_CIDR expose au resume + CLI firewall (non-regression)
+        run: |
+          shellcheck -S warning tests/test_admin_posture.sh
+          bash tests/test_admin_posture.sh
+
       - name: Commande 'check' — diagnostic preflight lecture seule
         run: |
           shellcheck -S warning tests/test_check_command.sh
