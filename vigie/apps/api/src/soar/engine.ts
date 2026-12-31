@@ -102,6 +102,41 @@ const CATALOG: PlaybookSpec[] = [
     ],
   },
   {
+    id: 'pb-exfiltration',
+    title: 'Exfiltration de données',
+    trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('T1041'),
+    actions: [
+      { kind: 'block_egress', description: 'Bloquer le flux sortant suspect', risk: 'high', guard: requireAgent },
+      { kind: 'isolate_host', description: 'Isoler l’hôte source', risk: 'high', guard: requireAgent },
+      { kind: 'preserve_evidence', description: 'Préserver les preuves (captures, journaux)', risk: 'low' },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
+    id: 'pb-lateral-movement',
+    title: 'Déplacement latéral',
+    trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('T1021'),
+    actions: [
+      { kind: 'disable_account', description: 'Désactiver le compte utilisé', risk: 'high', guard: requireSevere },
+      { kind: 'isolate_host', description: 'Isoler les hôtes atteints', risk: 'high', guard: requireAgent },
+      { kind: 'force_reauth', description: 'Forcer la ré-authentification (révocation de session)', risk: 'high', guard: requireSevere },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
+    id: 'pb-privilege-escalation',
+    title: 'Élévation de privilèges',
+    trigger: (c) => c.kind === 'incident' && (c.ruleGroups.includes('T1068') || c.ruleGroups.includes('T1548')),
+    actions: [
+      { kind: 'disable_account', description: 'Désactiver le compte élevé', risk: 'high', guard: requireSevere },
+      { kind: 'revoke_privileges', description: 'Révoquer les privilèges indûment obtenus', risk: 'high', guard: requireAgent },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
     id: 'pb-data-breach',
     title: 'Violation de données personnelles',
     trigger: (c) => c.kind === 'incident' && c.personalData,

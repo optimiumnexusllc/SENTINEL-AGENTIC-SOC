@@ -74,6 +74,36 @@ describe('moteur SOAR', () => {
     expect(pbs.map((p) => p.id)).not.toContain('pb-foothold');
   });
 
+  it('déclenche le playbook exfiltration sur T1041', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['network_egress', 'T1041'], agentId: 'ag-3' }));
+    expect(pbs.map((p) => p.id)).toContain('pb-exfiltration');
+    expect(action(pbs, 'pb-exfiltration', 'block_egress')?.decision).toBe('needs_approval');
+    expect(action(pbs, 'pb-exfiltration', 'preserve_evidence')?.decision).toBe('auto');
+  });
+
+  it('bloque le blocage d’egress sans agent (le code vérifie)', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['T1041'], agentId: null }));
+    expect(action(pbs, 'pb-exfiltration', 'block_egress')?.decision).toBe('blocked');
+  });
+
+  it('déclenche le playbook déplacement latéral sur T1021', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['authentication_success', 'T1021'], agentId: 'ag-4' }));
+    expect(pbs.map((p) => p.id)).toContain('pb-lateral-movement');
+    expect(action(pbs, 'pb-lateral-movement', 'disable_account')?.decision).toBe('needs_approval');
+  });
+
+  it('bloque la désactivation de compte sur constat non grave (déplacement latéral)', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S3', ruleGroups: ['T1021'], agentId: 'ag-4' }));
+    const disable = action(pbs, 'pb-lateral-movement', 'disable_account');
+    expect(disable?.decision).toBe('blocked');
+    expect(disable?.guardReason).toContain('grave');
+  });
+
+  it('déclenche le playbook élévation de privilèges sur T1068 ou T1548', () => {
+    expect(evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['T1068'], agentId: 'ag-5' })).map((p) => p.id)).toContain('pb-privilege-escalation');
+    expect(evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['T1548'], agentId: 'ag-5' })).map((p) => p.id)).toContain('pb-privilege-escalation');
+  });
+
   it('ne déclenche rien sur un constat anodin', () => {
     expect(evaluate(ctx({ kind: 'incident', severity: 'S4' }))).toHaveLength(0);
   });
