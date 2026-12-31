@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.30"
+readonly SENTINEL_VERSION="4.38.31"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -227,6 +227,7 @@ load_config() {
   : "${RULE_SYNC_ENABLED:=false}"      # absorption auto de regles Sigma/YARA depuis des sources tierces (opt-in)
   : "${RULE_SYNC_TIME:=Mon *-*-* 04:00:00}"  # planification OnCalendar de la synchro (hebdo par defaut)
   : "${RULE_SYNC_MAX:=200}"            # plafond de regles absorbees par source et par execution
+  : "${POSTURE_REPORT_TIME:=hourly}"   # planification OnCalendar de la remontee de posture reseau a Vigie
   : "${RULE_SOURCES_FILE:=${SENTINEL_ETC}/rule-sources.tsv}"  # sources externes (TSV : actif type url sous-chemin)
   : "${EPSS_ENABLED:=true}"            # scoring EPSS (probabilite d'exploitation, FIRST.org)
   : "${EPSS_API:=https://api.first.org/data/v1/epss}"  # API EPSS (offline-first, cache 24 h)
@@ -15336,6 +15337,8 @@ phase_firewall() {
   ok "pare-feu actif : $(ufw status | grep -c ALLOW) regles"
   _firewall_recap
   _firewall_drift
+  cmd_report_posture || true   # transmet la posture a Vigie (best-effort, ne bloque pas)
+  _install_posture_timer       # (re)installe le timer periodique de remontee de posture
 }
 
 #===============================================================================
@@ -15984,6 +15987,40 @@ cmd_report_posture() {
     warn "echec de transmission de la posture a Vigie (HTTP $code)"
     return 1
   fi
+}
+
+# (Re)installe le timer systemd qui transmet periodiquement la posture reseau a Vigie, pour
+# que la note du rapport reste a jour sans action manuelle. Le service degrade honnetement
+# quand VIGIE_API_URL/TOKEN ne sont pas configures. SYSTEMD_UNIT_DIR est parametrable (tests).
+_install_posture_timer() {
+  command -v systemctl >/dev/null 2>&1 || return 0
+  local unitdir="${SYSTEMD_UNIT_DIR:-/etc/systemd/system}"
+  cat >"$unitdir/sentinel-posture.service" <<EOF
+[Unit]
+Description=${BRAND_NAME:-SENTINEL-AGENTIC-SOC} - transmission de la posture reseau a Vigie
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-${SENTINEL_ETC}/sentinel-soc.conf
+ExecStart=/usr/local/sbin/sentinel-soc report-posture
+NoNewPrivileges=yes
+EOF
+  cat >"$unitdir/sentinel-posture.timer" <<EOF
+[Unit]
+Description=${BRAND_NAME:-SENTINEL-AGENTIC-SOC} - planification de la remontee de posture reseau
+
+[Timer]
+OnCalendar=${POSTURE_REPORT_TIME:-hourly}
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload 2>/dev/null || true
+  systemctl enable -q --now sentinel-posture.timer 2>/dev/null || true
 }
 # active/desactive le verrouillage auto a chaud (persiste dans la conf + (dé)marre le timer)
 cmd_autolock() {

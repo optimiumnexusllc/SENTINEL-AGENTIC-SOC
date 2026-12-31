@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.30-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.31-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -149,6 +149,8 @@ L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où ell
 ![Posture admin au résumé post-install — la surface d'administration (SSH 22 + API 55000) est désormais remontée au résumé que l'opérateur conserve, pas seulement au preflight. `ADMIN_CIDR=any` (défaut) affiche `[!] OUVERTE A TOUS` avec la marche à suivre pour durcir ; une plage affiche `restreinte a <cidr>`. Nouvelle sous-commande `sentinel-soc firewall` pour réappliquer le pare-feu UFW après avoir restreint `ADMIN_CIDR`. Non-régression `tests/test_admin_posture.sh` : l'expression réelle du résumé est évaluée pour les deux états](docs/screenshots/admin_posture.png)
 
 ![Récapitulatif du pare-feu — après application, `sentinel-soc firewall` ne dit plus seulement « N règles » : il liste chaque port ouvert (22, 55000, 443, 80, 1514, 1515), sa source (`ADMIN_CIDR`/`USER_CIDR`/`AGENT_CIDR`) et sa posture (`[!] ouvert a tous` vs `restreint (<cidr>)`). Récapitulatif piloté par la configuration, donc vérifiable hors UFW par `tests/test_firewall_recap.sh`](docs/screenshots/firewall_recap.png)
+
+![Remontée de posture automatique — la posture réseau est transmise à Vigie **sans action manuelle** : `phase_firewall` (installation ou `sudo sentinel-soc firewall`) appelle `cmd_report_posture` (best-effort) puis (ré)installe un **timer systemd** `sentinel-posture.timer` (`OnCalendar=hourly`, `Persistent`, service oneshot durci `NoNewPrivileges`, `EnvironmentFile` optionnel). La posture — et donc la **note du rapport** — reste à jour en continu. Planification `POSTURE_REPORT_TIME` paramétrable ; dégradation honnête sans `VIGIE_API_*`. Non-régression `tests/test_posture_timer.sh` (12/12)](docs/screenshots/posture_timer.png)
 
 ![`sentinel-soc report-posture` — fermeture **opérationnelle** de la boucle : l'installateur SENTINEL calcule la posture réseau depuis `ADMIN_CIDR` (`any` → `open`/`admin_cidr=null` ; une plage → `restricted` avec la plage) et la transmet au portail Vigie via `PUT /v1/admin/network-posture` (jeton `Bearer`, upsert tenant-scopé RLS, `tenant_id` depuis l'identité). **Dégradation honnête** : sans `VIGIE_API_URL`/`VIGIE_API_TOKEN`, la commande affiche le corps et n'échoue pas — l'installation ne dépend jamais de la disponibilité de Vigie. Non-régression `tests/test_report_posture.sh` (10/10)](docs/screenshots/report_posture.png)
 
