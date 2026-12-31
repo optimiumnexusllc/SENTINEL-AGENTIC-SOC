@@ -5,6 +5,7 @@
  * → même texte). Pur : aucune E/S. Le portail le rend en page imprimable (PDF).
  */
 import type { Scorecard } from './scorecard';
+import type { AdminSurface } from '../network-posture/network-posture.service';
 import type { TenantPosture } from './tenant-posture';
 import type { IncidentSlaSummary } from '../incidents/incident-sla';
 import type { SlaSummary } from '../vulnerabilities/sla';
@@ -38,6 +39,8 @@ export interface ReportInput {
   readonly vulnSla: SlaSummary;
   readonly lifecycle: LifecycleSummary;
   readonly remediation: RemediationSummary;
+  // Surface d'administration remontée par SENTINEL ; null si non remontée.
+  readonly networkAdminSurface?: AdminSurface | null;
 }
 
 export interface ExecutiveReport {
@@ -71,6 +74,8 @@ export interface ExecutiveReport {
 }
 
 const PRIORITY_BAND = 'P1';
+const OPEN_SURFACE: AdminSurface = 'open';
+const RESTRICTED_SURFACE: AdminSurface = 'restricted';
 
 function fmtMinutes(m: number | null): string {
   return m === null ? 'non mesuré' : `${m} min`;
@@ -92,6 +97,17 @@ function buildSummary(input: ReportInput): string[] {
   const p1Overdue = input.vulnSla.by_band[PRIORITY_BAND]?.overdue ?? 0;
   if (p1Overdue > 0) {
     lines.push(`Priorité : ${p1Overdue} vulnérabilité(s) P1 hors délai de remédiation — à traiter sans attendre.`);
+  }
+  // Posture réseau : remonter la surface d'administration dans la narrative (lecture
+  // direction immédiate), pas seulement dans la liste de constats.
+  const surface = input.networkAdminSurface ?? null;
+  if (surface === OPEN_SURFACE) {
+    lines.push(
+      'Exposition : surface d’administration ouverte à tous (SSH 22 + API 55000) — ' +
+        'exposition structurelle à restreindre, elle pèse sur la note.',
+    );
+  } else if (surface === RESTRICTED_SURFACE) {
+    lines.push('Exposition : surface d’administration restreinte à une plage — conforme.');
   }
   const totalDefaults =
     input.incidentSla.overdue + input.lifecycle.resolution_overdue + input.vulnSla.overdue;

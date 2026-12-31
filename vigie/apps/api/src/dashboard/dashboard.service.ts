@@ -266,6 +266,7 @@ export class DashboardService {
         vulnSla: input.vulnSla,
         lifecycle: input.incidentLifecycle,
         remediation: input.remediation,
+        networkAdminSurface: input.networkAdminSurface,
       },
       nowMs,
     );
