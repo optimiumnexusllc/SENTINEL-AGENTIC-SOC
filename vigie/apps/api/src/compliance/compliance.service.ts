@@ -7,14 +7,31 @@ import { buildPdf, type PdfBlock } from './pdf';
 import { buildSeal, contentDigest, canonicalContent, type Seal } from './seal';
 import { timestampQuery } from './tsa';
 import { archiveConfigFromEnv, archivePut } from './archive';
-import { nis2MeasuresCoverage, type MeasureStatus } from './nis2-measures';
+import { nis2MeasuresCoverage } from './nis2-measures';
+import { doraMeasuresCoverage } from './dora-measures';
+import type { FrameworkCoverage, MeasureStatus } from './measures-coverage';
 
 // Libellés FR des statuts de couverture, pour le relevé PDF (ASCII, pas d'accent exotique).
-const NIS2_STATUS_FR: Record<MeasureStatus, string> = {
+const STATUS_FR: Record<MeasureStatus, string> = {
   covered: 'couvert',
   partial: 'partiel',
   out_of_scope: 'hors perimetre',
 };
+
+// Blocs PDF d'une couverture de cadre (titre récapitulatif + une ligne par mesure + source).
+function coverageBlocks(cov: FrameworkCoverage): PdfBlock[] {
+  return [
+    { kind: 'spacer' },
+    {
+      kind: 'h2',
+      text: `Couverture ${cov.framework} (${cov.article}) : ${cov.summary.covered} couverts, ${cov.summary.partial} partiels, ${cov.summary.out_of_scope} hors perimetre, sur ${cov.summary.total}`,
+    },
+    ...cov.measures.map(
+      (m): PdfBlock => ({ kind: 'p', text: `- ${m.ref} ${m.title} : ${STATUS_FR[m.status]}` }),
+    ),
+    { kind: 'p', text: `  Source : ${cov.url}` },
+  ];
+}
 
 const SIGNING_KEY_ENV = 'COMPLIANCE_SIGNING_KEY'; // clé de sceau (OpenBao en prod)
 const TSA_URL_ENV = 'COMPLIANCE_TSA_URL'; // URL de l'Autorité d'Horodatage (OpenBao)
@@ -236,19 +253,11 @@ export class ComplianceService {
       { kind: 'p', text: `  Echeances : ${r.deadlines.map((d) => `${d.label} (${d.within})`).join(' ; ')}` },
       { kind: 'p', text: `  Source : ${r.url}` },
     ]);
-    // Couverture des mesures NIS2 art. 21.2 (capacité produit, scellée avec le relevé via
-    // canonicalContent) : preuve d'audit opposable de ce que la plateforme délivre réellement.
-    const cov = nis2MeasuresCoverage();
-    const nis2Blocks: PdfBlock[] = [
-      { kind: 'spacer' },
-      {
-        kind: 'h2',
-        text: `Mesures de gestion des risques NIS2 (art. 21.2) : ${cov.summary.covered} couverts, ${cov.summary.partial} partiels, ${cov.summary.out_of_scope} hors perimetre, sur ${cov.summary.total}`,
-      },
-      ...cov.measures.map(
-        (m): PdfBlock => ({ kind: 'p', text: `- 21(2)(${m.point}) ${m.title} : ${NIS2_STATUS_FR[m.status]}` }),
-      ),
-      { kind: 'p', text: `  Source : ${cov.url}` },
+    // Couvertures NIS2 (art. 21.2) et DORA (chap. II) — capacité produit, scellées avec le
+    // relevé via canonicalContent : preuve d'audit opposable de ce que la plateforme délivre.
+    const coverageSections: PdfBlock[] = [
+      ...coverageBlocks(nis2MeasuresCoverage()),
+      ...coverageBlocks(doraMeasuresCoverage()),
     ];
     const footer: PdfBlock[] = [
       { kind: 'spacer' },
@@ -262,7 +271,7 @@ export class ComplianceService {
       },
       { kind: 'p', text: 'OPTIMIUM NEXUS LLC - Vigie, edition enterprise.' },
     ];
-    return { pdf: buildPdf({ blocks: [...header, ...regimeBlocks, ...nis2Blocks, ...footer] }), seal };
+    return { pdf: buildPdf({ blocks: [...header, ...regimeBlocks, ...coverageSections, ...footer] }), seal };
   }
 }
 

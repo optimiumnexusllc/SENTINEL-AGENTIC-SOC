@@ -10,8 +10,11 @@ describe('couverture des mesures NIS2 (art. 21.2)', () => {
     expect(cov.article).toBe('art. 21(2)');
     expect(cov.url).toContain('eli/dir/2022/2555');
     expect(cov.measures).toHaveLength(EXPECTED_MEASURES);
-    const points = cov.measures.map((m) => m.point);
-    expect(points).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']);
+    const refs = cov.measures.map((m) => m.ref);
+    expect(refs).toEqual([
+      '21(2)(a)', '21(2)(b)', '21(2)(c)', '21(2)(d)', '21(2)(e)',
+      '21(2)(f)', '21(2)(g)', '21(2)(h)', '21(2)(i)', '21(2)(j)',
+    ]);
     cov.measures.forEach((m) => {
       expect(STATUSES).toContain(m.status);
       expect(m.title.length).toBeGreaterThan(0);
@@ -41,10 +44,10 @@ describe('couverture des mesures NIS2 (art. 21.2)', () => {
 
   it('mappe la gestion des incidents (b) sur le cycle de vie + SOAR, et la formation (g) hors périmètre', () => {
     const cov = nis2MeasuresCoverage();
-    const b = cov.measures.find((m) => m.point === 'b');
+    const b = cov.measures.find((m) => m.ref === '21(2)(b)');
     expect(b?.status).toBe('covered');
     expect(b?.controls.some((c) => c.includes('SLA'))).toBe(true);
-    const g = cov.measures.find((m) => m.point === 'g');
+    const g = cov.measures.find((m) => m.ref === '21(2)(g)');
     expect(g?.status).toBe('out_of_scope');
   });
 });

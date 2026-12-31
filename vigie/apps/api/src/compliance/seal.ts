@@ -11,21 +11,13 @@
 import { createHash, createHmac } from 'node:crypto';
 import type { ComplianceMatrix } from './compliance.service';
 import { nis2MeasuresCoverage } from './nis2-measures';
+import { doraMeasuresCoverage } from './dora-measures';
+import { canonicalCoverage } from './measures-coverage';
 
-/** Bloc canonique de la couverture NIS2 art. 21.2 (statique, ordre a..j). Scellé avec le
- * relevé : l'empreinte, le sceau HMAC et le jeton RFC 3161 couvrent aussi cette couverture,
- * donc un auditeur la vérifie hors-ligne et toute altération casse le sceau. */
-function canonicalNis2(): string {
-  const cov = nis2MeasuresCoverage();
-  const measures = cov.measures.map((m) => `${m.point}=${m.status}`).join(';');
-  const s = cov.summary;
-  return [
-    `nis2_art21:${measures}`,
-    `nis2_summary=covered:${s.covered}|partial:${s.partial}|out_of_scope:${s.out_of_scope}|total:${s.total}`,
-  ].join('\n');
-}
-
-/** Représentation canonique, stable et sans horodatage, du contenu scellé. */
+/** Représentation canonique, stable et sans horodatage, du contenu scellé. Les couvertures
+ * NIS2 (art. 21.2) et DORA (chap. II) y sont incluses : l'empreinte, le sceau HMAC et le jeton
+ * RFC 3161 les couvrent, donc un auditeur les vérifie hors-ligne et toute altération casse le
+ * sceau. */
 export function canonicalContent(matrix: ComplianceMatrix, tenant: string): string {
   const regimes = matrix.regimes
     .filter((r) => r.applicable)
@@ -38,7 +30,8 @@ export function canonicalContent(matrix: ComplianceMatrix, tenant: string): stri
     `essential=${matrix.profile.is_essential_entity}`,
     `financial=${matrix.profile.is_financial_entity}`,
     `regimes:\n${regimes}`,
-    canonicalNis2(),
+    canonicalCoverage(nis2MeasuresCoverage()),
+    canonicalCoverage(doraMeasuresCoverage()),
   ].join('\n');
 }
 

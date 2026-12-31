@@ -4,7 +4,7 @@ import type {
   Agent,
   BillingPlan,
   ComplianceMatrix,
-  Nis2MeasuresCoverage,
+  FrameworkCoverage,
   CreatedTenant,
   DashboardSummary,
   Worklist,
@@ -294,10 +294,16 @@ export async function getComplianceMatrix(token: string): Promise<ComplianceMatr
   return (await res.json()) as ComplianceMatrix;
 }
 
-export async function getNis2Measures(token: string): Promise<Nis2MeasuresCoverage> {
+export async function getNis2Measures(token: string): Promise<FrameworkCoverage> {
   const res = await fetch(`${apiBase()}/v1/compliance/nis2-measures`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API couverture NIS2 a répondu ${res.status}`);
-  return (await res.json()) as Nis2MeasuresCoverage;
+  return (await res.json()) as FrameworkCoverage;
+}
+
+export async function getDoraMeasures(token: string): Promise<FrameworkCoverage> {
+  const res = await fetch(`${apiBase()}/v1/compliance/dora-measures`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API couverture DORA a répondu ${res.status}`);
+  return (await res.json()) as FrameworkCoverage;
 }
 
 export async function getOpenDeadlines(token: string): Promise<OpenDeadlines> {

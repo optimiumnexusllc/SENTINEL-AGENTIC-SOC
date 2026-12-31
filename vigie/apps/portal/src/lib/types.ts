@@ -279,19 +279,19 @@ export interface ComplianceMatrix {
 
 export type MeasureStatus = 'covered' | 'partial' | 'out_of_scope';
 
-export interface Nis2Measure {
-  point: string;
+export interface Measure {
+  ref: string;
   title: string;
   status: MeasureStatus;
   controls: string[];
   note?: string;
 }
 
-export interface Nis2MeasuresCoverage {
+export interface FrameworkCoverage {
   framework: string;
   article: string;
   url: string;
-  measures: Nis2Measure[];
+  measures: Measure[];
   summary: { covered: number; partial: number; out_of_scope: number; total: number };
 }
 

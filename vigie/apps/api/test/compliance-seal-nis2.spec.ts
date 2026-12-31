@@ -1,5 +1,6 @@
 import { canonicalContent, contentDigest, buildSeal } from '../src/compliance/seal';
 import { nis2MeasuresCoverage } from '../src/compliance/nis2-measures';
+import { doraMeasuresCoverage } from '../src/compliance/dora-measures';
 import type { ComplianceMatrix } from '../src/compliance/compliance.service';
 
 const TENANT = 'tenant-x';
@@ -13,23 +14,26 @@ function matrix(): ComplianceMatrix {
   };
 }
 
-describe('scellement du relevé — couverture NIS2 incluse', () => {
-  it('le contenu canonique scellé embarque le bloc NIS2 art. 21.2 (points a..j + résumé)', () => {
+describe('scellement du relevé — couvertures NIS2 + DORA incluses', () => {
+  it('le contenu canonique scellé embarque les blocs NIS2 (art. 21.2) et DORA (chap. II)', () => {
     const canon = canonicalContent(matrix(), TENANT);
-    expect(canon).toContain('nis2_art21:');
-    expect(canon).toContain('b=covered');
-    expect(canon).toContain('g=out_of_scope');
-    const s = nis2MeasuresCoverage().summary;
-    expect(canon).toContain(`nis2_summary=covered:${s.covered}|partial:${s.partial}|out_of_scope:${s.out_of_scope}|total:${s.total}`);
+    expect(canon).toContain('NIS2 art. 21(2):');
+    expect(canon).toContain('21(2)(b)=covered');
+    expect(canon).toContain('21(2)(g)=out_of_scope');
+    expect(canon).toContain('DORA chap. II (art. 8-24):');
+    expect(canon).toContain('art. 10=covered');
+    const n = nis2MeasuresCoverage().summary;
+    expect(canon).toContain(`summary=covered:${n.covered}|partial:${n.partial}|out_of_scope:${n.out_of_scope}|total:${n.total}`);
+    const d = doraMeasuresCoverage().summary;
+    expect(canon).toContain(`summary=covered:${d.covered}|partial:${d.partial}|out_of_scope:${d.out_of_scope}|total:${d.total}`);
   });
 
-  it('l’empreinte et le sceau dépendent de la couverture NIS2 (toute altération casse le sceau)', () => {
+  it('l’empreinte et le sceau dépendent des couvertures (toute altération casse le sceau)', () => {
     const canon = canonicalContent(matrix(), TENANT);
     const digest = contentDigest(canon);
-    // Si l'on retire le bloc NIS2 du contenu, l'empreinte change : la couverture est bien scellée.
-    const withoutNis2 = canon.split('\nnis2_art21:')[0];
-    expect(contentDigest(withoutNis2)).not.toBe(digest);
-    // Le sceau HMAC est posé sur cette empreinte (qui couvre la NIS2).
+    // Retirer les blocs de couverture change l'empreinte : elles sont bien scellées.
+    const withoutCoverage = canon.split('\nNIS2 art. 21(2):')[0];
+    expect(contentDigest(withoutCoverage)).not.toBe(digest);
     const seal = buildSeal(matrix(), TENANT, KEY);
     expect(seal.digest).toBe(digest);
     expect(seal.signed).toBe(true);

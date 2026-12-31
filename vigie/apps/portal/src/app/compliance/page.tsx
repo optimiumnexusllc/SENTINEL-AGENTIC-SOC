@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react';
-import { getComplianceMatrix, getOpenDeadlines, getNis2Measures } from '@/lib/api';
+import { getComplianceMatrix, getOpenDeadlines, getNis2Measures, getDoraMeasures } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
-import type { ComplianceMatrix, OpenDeadlines, Nis2MeasuresCoverage } from '@/lib/types';
+import type { ComplianceMatrix, OpenDeadlines, FrameworkCoverage } from '@/lib/types';
 import { ComplianceMatrixView } from '@/components/ComplianceMatrixView';
-import { Nis2MeasuresPanel } from '@/components/Nis2MeasuresPanel';
+import { MeasuresCoveragePanel } from '@/components/MeasuresCoveragePanel';
 import { LiveDeadlines } from '@/components/LiveDeadlines';
 
 export const dynamic = 'force-dynamic';
@@ -30,12 +30,18 @@ export default async function CompliancePage(): Promise<ReactElement> {
     loadError = true; // typiquement 403 (rôle insuffisant) — signalé, jamais masqué
   }
 
-  // Couverture des mesures NIS2 art. 21.2 (capacité produit, statique) ; 403 si rôle insuffisant.
-  let nis2: Nis2MeasuresCoverage | null = null;
+  // Couvertures NIS2 (art. 21.2) et DORA (chap. II), capacité produit statique ; 403 masque le volet.
+  let nis2: FrameworkCoverage | null = null;
+  let dora: FrameworkCoverage | null = null;
   try {
     nis2 = await getNis2Measures(token);
   } catch {
-    nis2 = null; // rôle insuffisant ou service indisponible : volet simplement masqué
+    nis2 = null;
+  }
+  try {
+    dora = await getDoraMeasures(token);
+  } catch {
+    dora = null;
   }
 
   // Les échéances dépendent de regtimer : un 503 est signalé sans casser la page.
@@ -73,7 +79,8 @@ export default async function CompliancePage(): Promise<ReactElement> {
 
       {matrix && <ComplianceMatrixView matrix={matrix} />}
 
-      {nis2 && <Nis2MeasuresPanel coverage={nis2} />}
+      {nis2 && <MeasuresCoveragePanel coverage={nis2} />}
+      {dora && <MeasuresCoveragePanel coverage={dora} />}
 
       <h2>Échéances en cours</h2>
       {deadlinesError ? (

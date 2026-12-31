@@ -3,7 +3,9 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { ComplianceService, type ComplianceMatrix, type IssuanceReceipt } from './compliance.service';
 import type { Seal } from './seal';
-import { nis2MeasuresCoverage, type Nis2MeasuresCoverage } from './nis2-measures';
+import { nis2MeasuresCoverage } from './nis2-measures';
+import { doraMeasuresCoverage } from './dora-measures';
+import type { FrameworkCoverage } from './measures-coverage';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -31,9 +33,17 @@ export class ComplianceController {
   // Couverture des mesures de gestion des risques NIS2 (art. 21.2) par les contrôles de la
   // plateforme — capacité produit (statique), réservée à l'administrateur / la plateforme.
   @Get('nis2-measures')
-  nis2Measures(@Req() req: AuthedRequest): Nis2MeasuresCoverage {
+  nis2Measures(@Req() req: AuthedRequest): FrameworkCoverage {
     requireComplianceRead(req);
     return nis2MeasuresCoverage();
+  }
+
+  // Couverture des exigences DORA (chap. II, gestion du risque TIC) — capacité produit
+  // (statique), pertinente pour les entités financières. Réservée admin/plateforme.
+  @Get('dora-measures')
+  doraMeasures(@Req() req: AuthedRequest): FrameworkCoverage {
+    requireComplianceRead(req);
+    return doraMeasuresCoverage();
   }
 
   // Relevé PDF scellé ; l'empreinte et le sceau sont aussi en en-têtes.

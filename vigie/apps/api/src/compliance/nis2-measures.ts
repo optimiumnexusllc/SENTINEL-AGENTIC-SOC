@@ -1,50 +1,23 @@
 // COUVERTURE DES MESURES DE GESTION DES RISQUES NIS2 (art. 21.2) — DONNÉES CITÉES (EUR-Lex).
 // Distinct de la matrice des OBLIGATIONS DE SIGNALEMENT (regimes.ts, art. 23) : ici, on relie
 // chacune des 10 mesures de sécurité exigées par l'art. 21(2)(a-j) aux CONTRÔLES TECHNIQUES
-// DÉTERMINISTES réellement livrés par la plateforme, avec un statut HONNÊTE. Une mesure
-// purement organisationnelle (formation, politique écrite) est marquée hors périmètre plutôt
-// que revendiquée — pas de sur-déclaration de conformité (CLAUDE.md §3/§4). Pur, sans E/S.
-//
-// Texte vérifié via Ansvar/EUR-Lex (NIS2, CELEX 32022L2555, art_21) le 2026-12-31.
+// DÉTERMINISTES réellement livrés par la plateforme, avec un statut HONNÊTE (schéma partagé
+// measures-coverage.ts). Texte vérifié via Ansvar/EUR-Lex (NIS2, CELEX 32022L2555, art_21).
 
-export type MeasureStatus = 'covered' | 'partial' | 'out_of_scope';
-
-const COVERED: MeasureStatus = 'covered';
-const PARTIAL: MeasureStatus = 'partial';
-const OUT_OF_SCOPE: MeasureStatus = 'out_of_scope';
-
-export interface Nis2Measure {
-  // Point de l'art. 21(2) : 'a'..'j'.
-  readonly point: string;
-  // Intitulé de la mesure (repris du texte de la directive).
-  readonly title: string;
-  readonly status: MeasureStatus;
-  // Contrôles concrets de la plateforme qui adressent la mesure (vide si hors périmètre).
-  readonly controls: readonly string[];
-  // Note d'honnêteté : ce qui est couvert, ce qui reste organisationnel / au déploiement.
-  readonly note?: string;
-}
-
-export interface Nis2Summary {
-  readonly covered: number;
-  readonly partial: number;
-  readonly out_of_scope: number;
-  readonly total: number;
-}
-
-export interface Nis2MeasuresCoverage {
-  readonly framework: string;
-  readonly article: string;
-  readonly url: string;
-  readonly measures: readonly Nis2Measure[];
-  readonly summary: Nis2Summary;
-}
+import {
+  buildCoverage,
+  COVERED,
+  PARTIAL,
+  OUT_OF_SCOPE,
+  type FrameworkCoverage,
+  type Measure,
+} from './measures-coverage';
 
 const NIS2_ART21_URL = 'https://eur-lex.europa.eu/eli/dir/2022/2555/oj#art_21';
 
-const MEASURES: readonly Nis2Measure[] = [
+const MEASURES: readonly Measure[] = [
   {
-    point: 'a',
+    ref: '21(2)(a)',
     title: 'Politiques d’analyse des risques et de sécurité des systèmes d’information',
     status: PARTIAL,
     controls: [
@@ -55,7 +28,7 @@ const MEASURES: readonly Nis2Measure[] = [
     note: 'Mesure et pilotage techniques du risque en place ; la politique écrite reste organisationnelle.',
   },
   {
-    point: 'b',
+    ref: '21(2)(b)',
     title: 'Gestion des incidents',
     status: COVERED,
     controls: [
@@ -65,7 +38,7 @@ const MEASURES: readonly Nis2Measure[] = [
     ],
   },
   {
-    point: 'c',
+    ref: '21(2)(c)',
     title: 'Continuité d’activité (sauvegarde, reprise) et gestion de crise',
     status: PARTIAL,
     controls: [
@@ -75,7 +48,7 @@ const MEASURES: readonly Nis2Measure[] = [
     note: 'Détection des atteintes aux sauvegardes assurée ; la sauvegarde/reprise et le plan de crise relèvent de l’exploitation.',
   },
   {
-    point: 'd',
+    ref: '21(2)(d)',
     title: 'Sécurité de la chaîne d’approvisionnement',
     status: PARTIAL,
     controls: [
@@ -85,7 +58,7 @@ const MEASURES: readonly Nis2Measure[] = [
     note: 'Renseignement et triage des vulnérabilités fournisseurs ; la gouvernance contractuelle reste organisationnelle.',
   },
   {
-    point: 'e',
+    ref: '21(2)(e)',
     title: 'Sécurité de l’acquisition, du développement et de la maintenance, y compris le traitement des vulnérabilités',
     status: COVERED,
     controls: [
@@ -94,7 +67,7 @@ const MEASURES: readonly Nis2Measure[] = [
     ],
   },
   {
-    point: 'f',
+    ref: '21(2)(f)',
     title: 'Politiques et procédures d’évaluation de l’efficacité des mesures',
     status: COVERED,
     controls: [
@@ -104,14 +77,14 @@ const MEASURES: readonly Nis2Measure[] = [
     ],
   },
   {
-    point: 'g',
+    ref: '21(2)(g)',
     title: 'Pratiques d’hygiène informatique de base et formation à la cybersécurité',
     status: OUT_OF_SCOPE,
     controls: [],
     note: 'Mesure organisationnelle (sensibilisation et formation) — hors périmètre de la plateforme technique.',
   },
   {
-    point: 'h',
+    ref: '21(2)(h)',
     title: 'Politiques et procédures relatives à la cryptographie et, le cas échéant, au chiffrement',
     status: PARTIAL,
     controls: [
@@ -122,7 +95,7 @@ const MEASURES: readonly Nis2Measure[] = [
     note: 'Intégrité et gestion des secrets en place ; le chiffrement des données au repos relève du déploiement.',
   },
   {
-    point: 'i',
+    ref: '21(2)(i)',
     title: 'Sécurité des ressources humaines, politiques de contrôle d’accès et gestion des actifs',
     status: COVERED,
     controls: [
@@ -133,7 +106,7 @@ const MEASURES: readonly Nis2Measure[] = [
     note: 'Contrôle d’accès et gestion des actifs assurés ; la sécurité RH reste organisationnelle.',
   },
   {
-    point: 'j',
+    ref: '21(2)(j)',
     title: 'Authentification multifacteur ou continue, communications sécurisées',
     status: PARTIAL,
     controls: [
@@ -144,26 +117,7 @@ const MEASURES: readonly Nis2Measure[] = [
   },
 ];
 
-function countStatus(measures: readonly Nis2Measure[], status: MeasureStatus): number {
-  return measures.filter((m) => m.status === status).length;
-}
-
-/**
- * Couverture déclarative des mesures NIS2 art. 21(2) par les contrôles de la plateforme.
- * Statique (capacité produit, non des données tenant) et déterministe. Le résumé est dérivé
- * des mesures (aucun compte en dur), donc toujours cohérent avec la liste.
- */
-export function nis2MeasuresCoverage(): Nis2MeasuresCoverage {
-  return {
-    framework: 'NIS2',
-    article: 'art. 21(2)',
-    url: NIS2_ART21_URL,
-    measures: MEASURES,
-    summary: {
-      covered: countStatus(MEASURES, COVERED),
-      partial: countStatus(MEASURES, PARTIAL),
-      out_of_scope: countStatus(MEASURES, OUT_OF_SCOPE),
-      total: MEASURES.length,
-    },
-  };
+/** Couverture déclarative des mesures NIS2 art. 21(2) par les contrôles de la plateforme. */
+export function nis2MeasuresCoverage(): FrameworkCoverage {
+  return buildCoverage('NIS2', 'art. 21(2)', NIS2_ART21_URL, MEASURES);
 }

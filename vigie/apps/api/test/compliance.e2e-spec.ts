@@ -102,6 +102,22 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
 
+  it('expose la couverture DORA (chap. II) avec la détection (art. 10) couverte, citée EUR-Lex', async () => {
+    const res = await srv().get('/v1/compliance/dora-measures').set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.framework).toBe('DORA');
+    expect(res.body.url).toContain('eli/reg/2022/2554');
+    const total = res.body.summary.covered + res.body.summary.partial + res.body.summary.out_of_scope;
+    expect(total).toBe(res.body.summary.total);
+    const detection = res.body.measures.find((m: { ref: string }) => m.ref === 'art. 10');
+    expect(detection.status).toBe('covered');
+  });
+
+  it('réserve la couverture DORA au rôle admin ou plateforme (403 sinon)', async () => {
+    const res = await srv().get('/v1/compliance/dora-measures').set('Authorization', `Bearer ${await token(TENANT_DECL, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
   it('exporte un relevé PDF valide du tenant', async () => {
     const res = await srv()
       .get('/v1/compliance/report.pdf')

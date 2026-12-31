@@ -1882,7 +1882,46 @@ paths:
                     items:
                       type: object
                       properties:
-                        point:   { type: string, description: "point de l'art. 21(2) : a..j" }
+                        ref:     { type: string, description: "reference formatee de la mesure (ex. 21(2)(a))" }
+                        title:   { type: string }
+                        status:  { type: string, enum: [covered, partial, out_of_scope] }
+                        controls: { type: array, items: { type: string } }
+                        note:    { type: string }
+                  summary:
+                    type: object
+                    properties:
+                      covered:      { type: integer }
+                      partial:      { type: integer }
+                      out_of_scope: { type: integer }
+                      total:        { type: integer }
+        '403': { $ref: '#/components/responses/Problem' }
+  /compliance/dora-measures:
+    get:
+      summary: Couverture des exigences DORA de gestion du risque TIC (chap. II) par la plateforme
+      description: >
+        Relie les exigences DORA de gestion du risque TIC pertinentes pour un SOC (chap. II,
+        art. 8-24 : identification, protection, detection, reponse/reprise, sauvegarde,
+        apprentissage, gestion des incidents, tests) aux controles techniques deterministes
+        livres par la plateforme, avec un statut honnete. Capacite produit (statique).
+        Pertinent pour les entites financieres. Texte verifie via EUR-Lex (CELEX 32022R2554).
+        Role admin ou plateforme.
+      responses:
+        '200':
+          description: Couverture des exigences DORA
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  framework: { type: string }
+                  article:   { type: string }
+                  url:       { type: string, format: uri }
+                  measures:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        ref:     { type: string, description: "reference de l'article (ex. art. 10)" }
                         title:   { type: string }
                         status:  { type: string, enum: [covered, partial, out_of_scope] }
                         controls: { type: array, items: { type: string } }
