@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "count": 8,
+  "chains": [
+    {
+      "id": "foothold",
+      "label": "prise de pied (execution puis persistance)",
+      "technique": "T1547",
+      "tactic": "TA0003",
+      "tactic_label": "Persistance",
+      "severity": "high"
+    },
+    {
+      "id": "privilege_chain",
+      "label": "compte cree puis elevation",
+      "technique": "T1068",
+      "tactic": "TA0004",
+      "tactic_label": "Elevation de privileges",
+      "severity": "critical"
+    },
+    {
+      "id": "defense_evasion",
+      "label": "alteration des defenses",
+      "technique": "T1562",
+      "tactic": "TA0005",
+      "tactic_label": "Evasion defensive",
+      "severity": "high"
+    },
+    {
+      "id": "credential",
+      "label": "attaque sur identifiants",
+      "technique": "T1110",
+      "tactic": "TA0006",
+      "tactic_label": "Acces aux identifiants",
+      "severity": "high"
+    },
+    {
+      "id": "lateral_movement",
+      "label": "deplacement lateral",
+      "technique": "T1021",
+      "tactic": "TA0008",
+      "tactic_label": "Deplacement lateral",
+      "severity": "high"
+    },
+    {
+      "id": "exfiltration",
+      "label": "exfiltration",
+      "technique": "T1041",
+      "tactic": "TA0010",
+      "tactic_label": "Exfiltration",
+      "severity": "critical"
+    },
+    {
+      "id": "ransomware",
+      "label": "chiffrement de masse",
+      "technique": "T1486",
+      "tactic": "TA0040",
+      "tactic_label": "Impact",
+      "severity": "critical"
+    },
+    {
+      "id": "restoration_inhibition",
+      "label": "inhibition de restauration",
+      "technique": "T1490",
+      "tactic": "TA0040",
+      "tactic_label": "Impact",
+      "severity": "critical"
+    }
+  ]
+}

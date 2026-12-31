@@ -188,6 +188,33 @@ _PERSIST_COMMANDS = (
 )
 
 
+def _chain4(const):
+    """Entree de catalogue depuis une constante (technique, tactic, severity, label)."""
+    return {"technique": const[0], "tactic": const[1], "severity": const[2], "label": const[3]}
+
+
+def _chain3(const, technique):
+    """Entree depuis une constante (tactic, severity, label) + technique representative
+    (les detecteurs a technique dynamique emettent une sous-technique variable)."""
+    return {"technique": technique, "tactic": const[0], "severity": const[1], "label": const[2]}
+
+
+# Inventaire PUBLIC des chaines de correlation, derive des constantes ci-dessus (source de
+# verite unique, zero duplication). Exporte en JSON pour le portail ; un test verifie qu'il
+# reste synchrone avec les constantes et avec le cablage de correlate_bus.
+CORRELATION_CHAINS = (
+    {"id": "credential", "technique": PARENT_TECHNIQUE, "tactic": "TA0006",
+     "severity": "high", "label": "attaque sur identifiants"},
+    {"id": "foothold", **_chain3(_FOOTHOLD, PERSISTENCE_TECHNIQUES[0])},
+    {"id": "privilege_chain", **_chain3(_PRIV_CHAIN, "T1068")},
+    {"id": "defense_evasion", **_chain4(_DEFENSE_EVASION)},
+    {"id": "lateral_movement", **_chain4(_LATERAL)},
+    {"id": "exfiltration", **_chain4(_EXFIL)},
+    {"id": "ransomware", **_chain4(_RANSOMWARE)},
+    {"id": "restoration_inhibition", **_chain4(_RESTORE_INHIBIT)},
+)
+
+
 def _obs_value(env, types):
     for o in env.get("observables") or []:
         if isinstance(o, dict) and o.get("type") in types:

@@ -522,3 +522,14 @@ body {
   font-weight: 700;
   font-family: var(--mono, monospace);
 }
+.chains-panel { margin-top: 1rem; }
+.chains-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.chains-list .chain {
+  display: grid; grid-template-columns: 11rem 1fr 5rem 5rem; align-items: center;
+  gap: 0.5rem; padding: 0.4rem 0.6rem; border-radius: 8px; background: #0b1220;
+  border-left: 3px solid #24324a; font-size: 0.9rem;
+}
+.chains-list .chain.is-critical { border-left-color: #F87171; }
+.chains-list .chain-stage { color: #9bb3c7; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+.chains-list .chain-technique { font-family: var(--font-mono, monospace); color: #22D3EE; }
+.chains-list .chain-severity { text-align: right; color: #9bb3c7; font-size: 0.8rem; }
