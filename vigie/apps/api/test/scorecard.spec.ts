@@ -32,6 +32,8 @@ function input(over: Partial<ScorecardInput> = {}): ScorecardInput {
   return { incidentLifecycle: lifecycle(), incidentSla: incidentSla(), remediation: remediation(), vulnSla: vulnSla(), ...over };
 }
 
+const SCORE_OPEN_SURFACE = 92;
+
 describe('buildScorecard', () => {
   it('note A et score 100 quand tout est en ordre, sans constat', () => {
     const s = buildScorecard(input(), NOW);
@@ -40,6 +42,19 @@ describe('buildScorecard', () => {
     expect(s.findings).toHaveLength(0);
     expect(s.incidents.mttr_minutes).toBe(MTTR);
     expect(s.vulnerabilities.mttr_minutes).toBe(VULN_MTTR);
+  });
+
+  it('pénalise une surface d’administration ouverte (−8) et le signale', () => {
+    const s = buildScorecard(input({ networkAdminSurface: 'open' }), NOW);
+    expect(s.score).toBe(SCORE_OPEN_SURFACE);
+    expect(s.findings).toContain('surface d’administration ouverte à tous (SSH 22 + API 55000)');
+  });
+
+  it('ne pénalise pas une surface restreinte, inconnue ou non remontée', () => {
+    expect(buildScorecard(input({ networkAdminSurface: 'restricted' }), NOW).score).toBe(PERFECT);
+    expect(buildScorecard(input({ networkAdminSurface: 'unknown' }), NOW).score).toBe(PERFECT);
+    expect(buildScorecard(input({ networkAdminSurface: null }), NOW).score).toBe(PERFECT);
+    expect(buildScorecard(input(), NOW).score).toBe(PERFECT);
   });
 
   it('applique les pondérations déterministes des pénalités', () => {

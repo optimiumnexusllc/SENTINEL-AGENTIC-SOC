@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.29-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.30-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -274,6 +274,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 ![Chaîne XDR « altération des défenses » (T1562/TA0005) — l'aveuglement du SOC avant l'impact (coupe pare-feu/EDR/audit, efface les journaux) : la détection n'est dérivée que lorsqu'un **même hôte** cumule **plusieurs actions distinctes** dans la fenêtre — deux variantes d'une même action (comptage par étiquette) ne comptent qu'une, une coupure isolée reste silencieuse. Cloisonnée par tenant, elle mappe TA0005 dans la couverture ATT&CK du portail. 7ᵉ chaîne du moteur de corrélation (Scale : 139 tests)](vigie/docs/screenshots/defense_evasion.png)
 
 ![Chaîne XDR « prise de pied » (Exécution TA0002 → Persistance TA0003) — une exécution suspecte (interpréteur de script, exécution distante) suivie, sur le **même hôte** et dans la fenêtre, de l'établissement d'une **persistance** (tâche planifiée `schtasks`/`crontab`, service, clé Run) : foothold durable. Honnête « requiert les deux maillons » — une persistance seule (admin légitime possible) ou une exécution seule restent silencieuses. Maillons reconnus par technique MITRE ou par commande ; T1547/T1543 mappent TA0003 dans la couverture ATT&CK du portail. 8ᵉ chaîne du moteur (Scale : 148 tests)](vigie/docs/screenshots/foothold.png)
+
+![La posture réseau pèse sur le KPI directeur — la carte de score (A→F) du rapport exécutif intègre désormais la surface d'administration : une **surface ouverte à tous retranche 8 points** (note A/100 → B/92) et apparaît en constat « surface d'administration ouverte à tous (SSH 22 + API 55000) », visible par la direction. Pénalité **unique** (exposition structurelle, pas par élément) ; seule `open` pénalise — `restricted`/`unknown`/non remontée n'affectent pas la note (on ne pénalise pas ce qu'on ne mesure pas). Calcul pur et reproductible. Boucle sémantique complète : pare-feu → posture → **score** → rapport. Non-régression scorecard (6). API : 416 tests](vigie/docs/screenshots/posture_score.png)
 
 ![Boucle fermée posture réseau SENTINEL → portail — la surface d'administration mesurée par SENTINEL (récap pare-feu) alimente désormais la tuile de score du portail **de bout en bout** : `PUT /v1/admin/network-posture` (tenant_id depuis l'identité, jamais le corps ; upsert dans la table `network_posture` à **RLS forcée, fail-closed**) → `GET` → tuile de score (ouverte à tous / restreinte / inconnue, sens porté par le texte). **404 quand rien n'est remonté** (dégradation honnête, pas de valeur par défaut) ; contrat OpenAPI mis à jour dans le même changement (contracts-first). Non-régression : e2e API (7), **RLS 18 contrôles** (dont posture réseau). Scale 155 · API 414 · portail 209](vigie/docs/screenshots/network_posture_loop.png)
 

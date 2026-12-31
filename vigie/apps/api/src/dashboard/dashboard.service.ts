@@ -13,6 +13,7 @@ import {
 import { summarizeLifecycle, type LifecycleRow } from '../incidents/incident-lifecycle';
 import { summarizeRemediation, type RemediationRow } from '../vulnerabilities/remediation';
 import { buildScorecard, type Scorecard, type ScorecardInput } from './scorecard';
+import type { AdminSurface } from '../network-posture/network-posture.service';
 import { buildExecutiveReport, type ExecutiveReport } from './report';
 import { buildDetectionsView, type DetectionsView, type DetectionRow } from './detections';
 import { sealDigest } from './seal';
@@ -431,11 +432,19 @@ export class DashboardService {
         accepted_until: iso(r.accepted_until),
       }));
 
+    // Posture réseau du tenant (surface d'administration) ; null si non remontée.
+    const postureRows = (
+      await c.query<{ admin_surface: AdminSurface }>(
+        'SELECT admin_surface FROM network_posture LIMIT 1',
+      )
+    ).rows;
+
     return {
       incidentLifecycle: summarizeLifecycle(lifecycleRows, nowMs),
       incidentSla: summarizeIncidentSla(incidentSlaRows, nowMs),
       remediation: summarizeRemediation(remediationRows, nowMs),
       vulnSla: summarizeSla(vulnSlaRows, nowMs),
+      networkAdminSurface: postureRows[0]?.admin_surface ?? null,
     };
   }
 }

@@ -12,6 +12,7 @@ import type { LifecycleSummary } from '../incidents/incident-lifecycle';
 import type { IncidentSlaSummary } from '../incidents/incident-sla';
 import type { RemediationSummary } from '../vulnerabilities/remediation';
 import type { SlaSummary } from '../vulnerabilities/sla';
+import type { AdminSurface } from '../network-posture/network-posture.service';
 
 const MAX_SCORE = 100;
 const MIN_SCORE = 0;
@@ -22,6 +23,11 @@ const W_RESOLUTION_OVERDUE = 5; // incident non résolu dans les délais
 const W_VULN_SLA_OVERDUE = 4; // vulnérabilité hors délai de remédiation
 const W_INCIDENT_UNASSIGNED = 2; // incident ouvert sans analyste
 const W_VULN_UNASSIGNED = 1; // vulnérabilité ouverte sans responsable
+// Posture réseau : une surface d'administration ouverte à tous (SSH 22 + API 55000)
+// est une exposition structurelle, pénalisée une fois (pas par élément). 'restricted'
+// et 'unknown' ne sont pas pénalisées (on ne pénalise pas ce qu'on ne mesure pas).
+const W_ADMIN_SURFACE_OPEN = 8;
+const OPEN_SURFACE: AdminSurface = 'open';
 
 // Seuils de note (score minimal pour chaque lettre).
 const GRADE_A = 90;
@@ -36,6 +42,8 @@ export interface ScorecardInput {
   readonly incidentSla: IncidentSlaSummary;
   readonly remediation: RemediationSummary;
   readonly vulnSla: SlaSummary;
+  // Posture réseau remontée par SENTINEL ; null si non remontée (aucune pénalité).
+  readonly networkAdminSurface?: AdminSurface | null;
 }
 
 export interface Scorecard {
@@ -77,13 +85,15 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
   const incidentUnassigned = input.incidentLifecycle.unassigned_open;
   const vulnOverdue = input.vulnSla.overdue;
   const vulnUnassigned = input.remediation.unassigned_open;
+  const adminSurfaceOpen = (input.networkAdminSurface ?? null) === OPEN_SURFACE;
 
   const penalty =
     ackOverdue * W_ACK_OVERDUE +
     resolutionOverdue * W_RESOLUTION_OVERDUE +
     vulnOverdue * W_VULN_SLA_OVERDUE +
     incidentUnassigned * W_INCIDENT_UNASSIGNED +
-    vulnUnassigned * W_VULN_UNASSIGNED;
+    vulnUnassigned * W_VULN_UNASSIGNED +
+    (adminSurfaceOpen ? W_ADMIN_SURFACE_OPEN : MIN_SCORE);
   const score = Math.max(MIN_SCORE, MAX_SCORE - penalty);
 
   const findings: string[] = [];
@@ -92,6 +102,7 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
   if (vulnOverdue > 0) findings.push(`${vulnOverdue} vulnérabilité(s) hors délai de remédiation`);
   if (incidentUnassigned > 0) findings.push(`${incidentUnassigned} incident(s) ouvert(s) sans analyste`);
   if (vulnUnassigned > 0) findings.push(`${vulnUnassigned} vulnérabilité(s) ouverte(s) sans responsable`);
+  if (adminSurfaceOpen) findings.push('surface d’administration ouverte à tous (SSH 22 + API 55000)');
 
   return {
     at: new Date(nowMs).toISOString(),
