@@ -700,5 +700,61 @@ class TestCorrelateBus(unittest.TestCase):
         self.assertEqual(recs[0][1]["v"]["finding"]["tactic"], "TA0003")
 
 
+class TestTemporalBoundsAndPersistence(unittest.TestCase):
+    """Chaque enveloppe de correlation porte des bornes HONNETES (first_seen/last_seen/
+    span_seconds), et `chain_persistence` les agrege en un indicateur de persistance."""
+
+    def test_envelope_carries_window_bounds(self):
+        # 6 echecs : la pulverisation se declenche au 5e compte (seuil 5), tous en fenetre.
+        # first_seen = 1er signal (BASE), last_seen = signal declencheur (BASE + 4s).
+        out = corr.correlate(spray_events("corp", "203.0.113.20", 6))
+        self.assertEqual(len(out), 1)
+        raw = out[0]["raw"]
+        self.assertEqual(raw["first_seen"], BASE_MS)
+        self.assertEqual(raw["last_seen"], BASE_MS + 4 * SEC)
+        self.assertEqual(raw["span_seconds"], 4)
+
+    def test_bounds_never_negative_and_single_event_span_zero(self):
+        # Inhibition de restauration : signature mono-evenement -> first == last, span 0.
+        env = process_cmd("corp", "srv1", "vssadmin delete shadows /all", BASE_MS)
+        out = corr.correlate_restoration_inhibition([env])
+        self.assertEqual(len(out), 1)
+        raw = out[0]["raw"]
+        self.assertEqual(raw["first_seen"], raw["last_seen"])
+        self.assertEqual(raw["span_seconds"], 0)
+
+    def test_chain_persistence_aggregates_across_bursts(self):
+        # Deux salves de pulverisation espacees d'une heure (deux IP distinctes -> deux
+        # enveloppes), meme (tenant, motif) : la persistance couvre l'intervalle complet.
+        hour = 3_600_000
+        burst1 = spray_events("corp", "203.0.113.21", 6, t0=BASE_MS)
+        burst2 = spray_events("corp", "203.0.113.22", 6, t0=BASE_MS + hour)
+        out = corr.correlate(burst1 + burst2)
+        self.assertEqual(len(out), 2)
+        summary = corr.chain_persistence(out)
+        self.assertEqual(len(summary), 1)
+        row = summary[0]
+        self.assertEqual(row["tenant"], "corp")
+        self.assertEqual(row["count"], 2)
+        self.assertEqual(row["first_seen"], BASE_MS)
+        self.assertEqual(row["last_seen"], BASE_MS + hour + 4 * SEC)
+        self.assertEqual(row["active_seconds"], (hour + 4 * SEC) // SEC)
+
+    def test_chain_persistence_ignores_envelopes_without_bounds(self):
+        # Une enveloppe brute (non correlee) sans first_seen/last_seen est ignoree.
+        plain = _envelope(
+            "authentication", severity_id=4, time=None, message="brut", feature="test",
+            tenant="corp", raw={"pattern": "autre"}, mitre="T1110", tactic="TA0006",
+            rule_id="authentication_failed", device={"hostname": None, "uid": None, "ip": None})
+        plain["time_ms"] = BASE_MS
+        self.assertEqual(corr.chain_persistence([plain]), [])
+
+    def test_chain_persistence_separates_tenants(self):
+        a = corr.correlate(spray_events("corpa", "203.0.113.22", 6))
+        b = corr.correlate(spray_events("corpb", "203.0.113.22", 6))
+        summary = corr.chain_persistence(a + b)
+        self.assertEqual({r["tenant"] for r in summary}, {"corpa", "corpb"})
+
+
 if __name__ == "__main__":
     unittest.main()

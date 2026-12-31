@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.35-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.36-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -272,6 +272,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 ![Bibliothèque de détection — couverture ATT&CK (74 techniques, 13/14 tactiques, 100% avec playbook)](vigie/docs/screenshots/detections.png)
 
 ![Corrélation multi-événements — d'un T1110 générique par événement à la sous-technique (pulvérisation/devinette/bourrage) prouvée par l'agrégat, cloisonnée par tenant](vigie/docs/screenshots/correlation.png)
+
+![Moteur Scale — **persistance d'attaque bornée honnêtement** : chaque enveloppe de corrélation porte désormais `first_seen` (plus ancien signal encore en fenêtre), `last_seen` (signal déclencheur) et `span_seconds` dans son champ `raw`, sur les **8 détecteurs**. La fonction publique `chain_persistence(detections)` les **agrège** par (tenant, motif) — `min(first_seen)` / `max(last_seen)` à travers plusieurs salves — et répond « depuis combien de temps cette chaîne est-elle active ? » **sans re-corréler**. Honnêteté (CLAUDE.md §4) : une enveloppe sans bornes (non corrélée) est ignorée, une signature mono-événement donne `first == last` (`span 0`), et la garde d'horloge interdit tout `span` négatif. Pose la brique d'un indicateur « active depuis N jours » côté portail. Non-régression : Scale 160, API 423, portail 215](vigie/docs/screenshots/chain_persistence.png)
 
 ![Chaîne XDR « altération des défenses » (T1562/TA0005) — l'aveuglement du SOC avant l'impact (coupe pare-feu/EDR/audit, efface les journaux) : la détection n'est dérivée que lorsqu'un **même hôte** cumule **plusieurs actions distinctes** dans la fenêtre — deux variantes d'une même action (comptage par étiquette) ne comptent qu'une, une coupure isolée reste silencieuse. Cloisonnée par tenant, elle mappe TA0005 dans la couverture ATT&CK du portail. 7ᵉ chaîne du moteur de corrélation (Scale : 139 tests)](vigie/docs/screenshots/defense_evasion.png)
 

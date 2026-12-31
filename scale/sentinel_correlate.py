@@ -483,6 +483,18 @@ def _lateral_signal(env):
     return None
 
 
+def _seen(first_ms, last_ms):
+    """Bornes temporelles HONNETES de la salve correlee : plus ancien signal encore en
+    fenetre (`first_seen`) et signal declencheur (`last_seen`), en ms epoch, plus la duree
+    couverte (`span_seconds`). Pose la brique d'un indicateur de PERSISTANCE d'attaque : le
+    consommateur agrege min(first_seen)/max(last_seen) par (tenant, chaine) a travers les
+    enveloppes pour savoir depuis combien de temps une chaine est active, sans re-correler.
+    Jamais negatif (garde horloge). Mono-evenement -> first == last, span 0."""
+    span = (int(last_ms) - int(first_ms)) // _MS
+    return {"first_seen": int(first_ms), "last_seen": int(last_ms),
+            "span_seconds": span if span > 0 else 0}
+
+
 class CredentialAttackDetector:
     """Detecteur a fenetre glissante par (tenant, IP source). `observe(env)` renvoie
     la liste (0 ou 1) des detections derivees declenchees par cet evenement :
@@ -534,7 +546,8 @@ class CredentialAttackDetector:
         if not self._claim(key, subtech):
             return []
         detail = f"{distinct} compte(s), {sum(counts.values())} echec(s)"
-        return [self._detection(tenant, ip, ts, subtech, tactic, sev, label, detail, distinct)]
+        return [self._detection(tenant, ip, ts, subtech, tactic, sev, label, detail, distinct,
+                                first_ms=win[0][0])]
 
     def _on_success(self, tenant, ip, user, ts, win, key):
         if user in (None, ""):
@@ -547,7 +560,7 @@ class CredentialAttackDetector:
         subtech, tactic, sev, label = _COMPROMISE
         detail = f"compte {user} apres {fails} echec(s) puis succes"
         return [self._detection(tenant, ip, ts, subtech, tactic, sev, label, detail, 1,
-                                rule_id="authentication_success")]
+                                rule_id="authentication_success", first_ms=win[0][0])]
 
     def _claim(self, key, signature):
         """Vrai une seule fois par signature et par salve (pas de doublon)."""
@@ -567,14 +580,14 @@ class CredentialAttackDetector:
         return None
 
     def _detection(self, tenant, ip, ts, subtech, tactic, sev, label, detail, distinct,
-                   rule_id="authentication_failed"):
+                   rule_id="authentication_failed", first_ms=None):
         window_s = self.window_ms // _MS
         msg = f"Correlation {label} : {ip} -> {detail} en {window_s}s"
         return _envelope(
             "authentication", severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
             raw={"pattern": label, "source_ip": ip, "distinct_users": distinct,
-                 "window_seconds": window_s},
+                 "window_seconds": window_s, **_seen(first_ms if first_ms is not None else ts, ts)},
             mitre=subtech, tactic=tactic, rule_id=rule_id,
             device={"hostname": None, "uid": None, "ip": ip},
             observables=_dedupe_observables([("ip", ip)]))
@@ -618,9 +631,9 @@ class ExfiltrationDetector:
         if self._emitted.get(key):
             return []                     # une seule detection par salve et par hote
         self._emitted[key] = True
-        return [self._detection(tenant, host, ts, total)]
+        return [self._detection(tenant, host, ts, total, first_ms=win[0][0])]
 
-    def _detection(self, tenant, host, ts, total):
+    def _detection(self, tenant, host, ts, total, first_ms=None):
         window_s = self.window_ms // _MS
         subtech, tactic, sev, label = _EXFIL
         mb = round(total / BYTES_PER_MB, 1)
@@ -629,7 +642,7 @@ class ExfiltrationDetector:
             NETWORK_FAMILY, severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
             raw={"pattern": label, "host": host, "egress_bytes": total,
-                 "window_seconds": window_s},
+                 "window_seconds": window_s, **_seen(first_ms if first_ms is not None else ts, ts)},
             mitre=subtech, tactic=tactic, rule_id="network_egress",
             device={"hostname": host, "uid": None, "ip": None},
             observables=_dedupe_observables([("host", host)]))
@@ -669,9 +682,9 @@ class RansomwareDetector:
         if self._emitted.get(key):
             return []                     # une seule detection par salve et par hote
         self._emitted[key] = True
-        return [self._detection(tenant, host, ts, len(distinct))]
+        return [self._detection(tenant, host, ts, len(distinct), first_ms=win[0][0])]
 
-    def _detection(self, tenant, host, ts, count):
+    def _detection(self, tenant, host, ts, count, first_ms=None):
         window_s = self.window_ms // _MS
         subtech, tactic, sev, label = _RANSOMWARE
         msg = f"Correlation {label} : {host} -> {count} fichiers distincts modifies en {window_s}s"
@@ -679,7 +692,7 @@ class RansomwareDetector:
             FILE_FAMILY, severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
             raw={"pattern": label, "host": host, "distinct_files": count,
-                 "window_seconds": window_s},
+                 "window_seconds": window_s, **_seen(first_ms if first_ms is not None else ts, ts)},
             mitre=subtech, tactic=tactic, rule_id="ransomware",
             device={"hostname": host, "uid": None, "ip": None},
             observables=_dedupe_observables([("host", host)]))
@@ -713,7 +726,7 @@ class RestorationInhibitionDetector:
         return _envelope(
             "process", severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
-            raw={"pattern": label, "host": host},
+            raw={"pattern": label, "host": host, **_seen(ts, ts)},
             mitre=subtech, tactic=tactic, rule_id="ransomware",
             device={"hostname": host, "uid": None, "ip": None},
             observables=_dedupe_observables([("host", host)]))
@@ -754,9 +767,9 @@ class PrivilegeChainDetector:
         if self._emitted.get(key):
             return []                     # une seule detection par salve et par compte
         self._emitted[key] = True
-        return [self._detection(tenant, account, ts, tech)]
+        return [self._detection(tenant, account, ts, tech, first_ms=win[0][0])]
 
-    def _detection(self, tenant, account, ts, tech):
+    def _detection(self, tenant, account, ts, tech, first_ms=None):
         tactic, sev, label = _PRIV_CHAIN
         # La technique derivee est celle de l'elevation observee (sinon T1068 par defaut).
         subtech = tech if tech in ESCALATION_TECHNIQUES else ESCALATION_TECHNIQUES[0]
@@ -764,7 +777,8 @@ class PrivilegeChainDetector:
         return _envelope(
             "authentication", severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
-            raw={"pattern": label, "account": account, "escalation": subtech},
+            raw={"pattern": label, "account": account, "escalation": subtech,
+                 **_seen(first_ms if first_ms is not None else ts, ts)},
             mitre=subtech, tactic=tactic, rule_id="privilege_escalation",
             device={"hostname": None, "uid": None, "ip": None},
             observables=_dedupe_observables([("user", account)]))
@@ -804,9 +818,9 @@ class LateralMovementDetector:
         if self._emitted.get(key):
             return []                     # une seule detection par salve et par compte
         self._emitted[key] = True
-        return [self._detection(tenant, account, ts, len(distinct))]
+        return [self._detection(tenant, account, ts, len(distinct), first_ms=win[0][0])]
 
-    def _detection(self, tenant, account, ts, count):
+    def _detection(self, tenant, account, ts, count, first_ms=None):
         window_s = self.window_ms // _MS
         subtech, tactic, sev, label = _LATERAL
         msg = f"Correlation {label} : compte {account} -> {count} hotes distincts en {window_s}s"
@@ -814,7 +828,7 @@ class LateralMovementDetector:
             "authentication", severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
             raw={"pattern": label, "account": account, "distinct_hosts": count,
-                 "window_seconds": window_s},
+                 "window_seconds": window_s, **_seen(first_ms if first_ms is not None else ts, ts)},
             mitre=subtech, tactic=tactic, rule_id="authentication_success",
             device={"hostname": None, "uid": None, "ip": None},
             observables=_dedupe_observables([("user", account)]))
@@ -856,9 +870,9 @@ class DefenseEvasionDetector:
         if self._emitted.get(key):
             return []                     # une seule detection par salve et par hote
         self._emitted[key] = True
-        return [self._detection(tenant, host, ts, sorted(distinct))]
+        return [self._detection(tenant, host, ts, sorted(distinct), first_ms=win[0][0])]
 
-    def _detection(self, tenant, host, ts, actions):
+    def _detection(self, tenant, host, ts, actions, first_ms=None):
         window_s = self.window_ms // _MS
         technique, tactic, sev, label = _DEFENSE_EVASION
         joined = ", ".join(actions)
@@ -868,7 +882,7 @@ class DefenseEvasionDetector:
             "process", severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
             raw={"pattern": label, "host": host, "actions": actions,
-                 "window_seconds": window_s},
+                 "window_seconds": window_s, **_seen(first_ms if first_ms is not None else ts, ts)},
             mitre=technique, tactic=tactic, rule_id="defense_evasion",
             device={"hostname": host, "uid": None, "ip": None},
             observables=_dedupe_observables([("host", host)]))
@@ -909,16 +923,17 @@ class FootholdDetector:
         if self._emitted.get(key):
             return []                     # une seule detection par salve et par hote
         self._emitted[key] = True
-        return [self._detection(tenant, host, ts, tech)]
+        return [self._detection(tenant, host, ts, tech, first_ms=win[0][0])]
 
-    def _detection(self, tenant, host, ts, tech):
+    def _detection(self, tenant, host, ts, tech, first_ms=None):
         tactic, sev, label = _FOOTHOLD
         subtech = tech if tech in PERSISTENCE_TECHNIQUES else PERSISTENCE_TECHNIQUES[0]
         msg = f"Correlation {label} : {host} -> execution puis persistance ({subtech})"
         return _envelope(
             "process", severity_id=_sev(sev), time=ts, message=msg,
             feature="Correlation", tenant=tenant,
-            raw={"pattern": label, "host": host, "persistence": subtech},
+            raw={"pattern": label, "host": host, "persistence": subtech,
+                 **_seen(first_ms if first_ms is not None else ts, ts)},
             mitre=subtech, tactic=tactic, rule_id="persistence",
             device={"hostname": host, "uid": None, "ip": None},
             observables=_dedupe_observables([("host", host)]))
@@ -1049,6 +1064,39 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
         if published:
             out[tenant] = published
     return out
+
+
+def chain_persistence(detections):
+    """Agrege la PERSISTANCE d'une chaine a partir des enveloppes de correlation : pour
+    chaque (tenant, motif), la premiere et la derniere observation (min `first_seen` /
+    max `last_seen`, ms epoch), la duree d'activite couverte (`active_seconds`) et le nombre
+    de declenchements. Repond honnetement a « depuis combien de temps cette chaine est-elle
+    active ? » a travers plusieurs salves, sans re-correler. Les enveloppes sans bornes
+    temporelles (non correlees) sont ignorees. Trie du plus recemment actif au plus ancien."""
+    acc = {}
+    for env in detections:
+        raw = env.get("raw") if isinstance(env, dict) else None
+        if not isinstance(raw, dict):
+            continue
+        first, last = raw.get("first_seen"), raw.get("last_seen")
+        if not isinstance(first, int) or not isinstance(last, int):
+            continue
+        finding = env.get("finding") or {}
+        key = (env.get("tenant"), raw.get("pattern"))
+        cur = acc.get(key)
+        if cur is None:
+            acc[key] = {"tenant": env.get("tenant"), "pattern": raw.get("pattern"),
+                        "mitre": finding.get("mitre"), "tactic": finding.get("tactic"),
+                        "first_seen": first, "last_seen": last, "count": 1}
+        else:
+            cur["first_seen"] = min(cur["first_seen"], first)
+            cur["last_seen"] = max(cur["last_seen"], last)
+            cur["count"] += 1
+    rows = list(acc.values())
+    for row in rows:
+        row["active_seconds"] = (row["last_seen"] - row["first_seen"]) // _MS
+    rows.sort(key=lambda r: r["last_seen"], reverse=True)
+    return rows
 
 
 def _main(argv=None):
