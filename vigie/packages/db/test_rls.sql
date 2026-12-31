@@ -385,6 +385,33 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- Contrôle 18 : la posture réseau (singleton par tenant) est cloisonnée (RLS) et
+-- l'upsert cross-tenant est refusé (WITH CHECK). A remonte sa posture ; B ne la voit
+-- pas et ne peut pas écrire pour A.
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '11111111-1111-1111-1111-111111111111', false); -- tenant A
+INSERT INTO network_posture(tenant_id, admin_surface, admin_cidr)
+  VALUES (app_tenant(), 'restricted', '203.0.113.0/24');
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$ BEGIN
+  IF (SELECT count(*) FROM network_posture) <> 0 THEN
+    RAISE EXCEPTION 'FAIL network_posture RLS: B voit la posture de A';
+  END IF;
+  BEGIN
+    INSERT INTO network_posture(tenant_id, admin_surface, admin_cidr)
+      VALUES ('11111111-1111-1111-1111-111111111111', 'open', NULL);
+    RAISE EXCEPTION 'FAIL WITH CHECK: posture cross-tenant acceptée';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+SELECT set_config('app.tenant', '11111111-1111-1111-1111-111111111111', false); -- tenant A
+DO $$ BEGIN
+  IF (SELECT count(*) FROM network_posture) <> 1 THEN
+    RAISE EXCEPTION 'FAIL: A ne voit pas sa propre posture réseau';
+  END IF;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (17 contrôles + rétention webhook)'
+\echo 'RLS ISOLATION TEST: OK (18 contrôles + rétention webhook)'
 \echo '================================'

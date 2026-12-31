@@ -29,6 +29,7 @@ import type {
   PlaybookRun,
   PlaybookRunDetail,
   TenantProfile,
+  NetworkPosture,
   TenantSummary,
   UsageStatement,
   Vulnerability,
@@ -216,6 +217,15 @@ export async function getProfile(token: string): Promise<TenantProfile> {
   const res = await fetch(`${apiBase()}/v1/admin/profile`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API profil a répondu ${res.status}`);
   return (await res.json()) as TenantProfile;
+}
+
+// Posture réseau du tenant (surface d'administration remontée par SENTINEL).
+// null quand rien n'a été remonté : la tuile de score omet alors le signal réseau.
+export async function getNetworkPosture(token: string): Promise<NetworkPosture | null> {
+  const res = await fetch(`${apiBase()}/v1/admin/network-posture`, { headers: authHeaders(token), cache: 'no-store' });
+  if (res.status === HTTP_NOT_FOUND) return null;
+  if (!isOk(res.status)) throw new Error(`API posture réseau a répondu ${res.status}`);
+  return (await res.json()) as NetworkPosture;
 }
 
 export async function listAgents(token: string): Promise<Agent[]> {

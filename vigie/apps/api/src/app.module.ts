@@ -32,6 +32,8 @@ import { ClusterService } from './cluster/cluster.service';
 import { MetricsController } from './metrics/metrics.controller';
 import { AuditController } from './audit/audit.controller';
 import { RegTimerClient } from './regtimer/regtimer.client';
+import { NetworkPostureController } from './network-posture/network-posture.controller';
+import { NetworkPostureService } from './network-posture/network-posture.service';
 import { DbService } from './db/db.service';
 
 @Module({
@@ -55,6 +57,7 @@ import { DbService } from './db/db.service';
     ClusterController,
     MetricsController,
     AuditController,
+    NetworkPostureController,
   ],
   providers: [
     DbService,
@@ -72,6 +75,7 @@ import { DbService } from './db/db.service';
     ComplianceService,
     PlatformService,
     ClusterService,
+    NetworkPostureService,
   ],
 })
 export class AppModule {}

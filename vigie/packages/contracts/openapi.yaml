@@ -128,6 +128,22 @@ components:
         asset_id:    { type: [string, 'null'], format: uuid }
         enrolled_at: { type: string, format: date-time }
         status:      { type: string, enum: [created, updated], description: présent sur enrôlement }
+    NetworkPosture:
+      type: object
+      description: >
+        Posture réseau du tenant remontée par SENTINEL : état de la surface
+        d'administration (SSH 22 + API 55000).
+      required: [admin_surface, admin_cidr, updated_at]
+      properties:
+        admin_surface:
+          type: string
+          enum: [open, restricted, unknown]
+          description: open = ouvert à tous (ADMIN_CIDR=any) ; restricted = limité à une plage ; unknown = non remontée.
+        admin_cidr:
+          type: string
+          nullable: true
+          description: Plage d'administration quand restricted ; null sinon.
+        updated_at: { type: string, format: date-time }
     TenantProfile:
       type: object
       description: Rôle réglementaire DÉCLARÉ du tenant (entrée analyste, non déduite).
@@ -1986,6 +2002,38 @@ paths:
                 is_financial_entity: { type: boolean }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TenantProfile' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /admin/network-posture:
+    get:
+      summary: Lire la posture réseau du tenant (surface d'administration ; rôle admin)
+      description: >
+        Posture remontée par SENTINEL (surface SSH 22 + API 55000). 404 si aucune
+        posture n'a encore été remontée (dégradation honnête). Cloisonné par tenant
+        (RLS) : hors tenant, aucune ligne n'est visible (404).
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NetworkPosture' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      summary: Remonter/mettre à jour la posture réseau du tenant (upsert ; rôle admin)
+      description: >
+        Écrite par SENTINEL authentifié pour ce tenant. tenant_id vient de
+        l'identité, jamais du corps. admin_cidr est requis quand admin_surface vaut
+        'restricted', et ignoré (null) sinon.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [admin_surface]
+              properties:
+                admin_surface: { type: string, enum: [open, restricted, unknown] }
+                admin_cidr: { type: string, nullable: true }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NetworkPosture' } } } }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 

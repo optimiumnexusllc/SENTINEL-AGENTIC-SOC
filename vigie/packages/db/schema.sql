@@ -283,6 +283,18 @@ GRANT SELECT, INSERT, UPDATE ON cti_signal TO vigie_app;
 -- entiers — jamais de flottant monétaire. Posée par la plateforme (à
 -- l'onboarding ou via l'API). Tenant-scopée : soumise à la RLS comme toute
 -- table tenant (ajoutée à la boucle ci-dessous). Une ligne par tenant au plus.
+-- ---------------------------------------------------------------- posture réseau
+-- Posture réseau remontée par SENTINEL : état de la surface d'administration
+-- (SSH 22 + API 55000). Singleton par tenant (upsert). 'open' = ADMIN_CIDR=any
+-- (ouvert à tous), 'restricted' = limité à une plage, 'unknown' = non remontée.
+-- admin_cidr est NULL quand ouvert ou inconnu. Tenant-scopé (RLS).
+CREATE TABLE network_posture (
+  tenant_id      uuid PRIMARY KEY REFERENCES tenant(id) ON DELETE CASCADE,
+  admin_surface  text NOT NULL CHECK (admin_surface IN ('open','restricted','unknown')),
+  admin_cidr     text,
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE billing_plan (
   tenant_id            uuid PRIMARY KEY REFERENCES tenant(id) ON DELETE CASCADE,
   currency             text NOT NULL DEFAULT 'EUR' CHECK (currency ~ '^[A-Z]{3}$'),
@@ -358,7 +370,7 @@ CREATE INDEX webhook_delivery_tenant_at ON webhook_delivery (tenant_id, at DESC)
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','webhook_delivery','tenant_profile','playbook_run','playbook_action','billing_plan','ingest_receipt','report_issuance','report_snapshot']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','webhook_delivery','tenant_profile','playbook_run','playbook_action','billing_plan','network_posture','ingest_receipt','report_issuance','report_snapshot']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getScoreTrend, getReportSnapshots } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getScoreTrend, getReportSnapshots, getNetworkPosture } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
@@ -9,7 +9,7 @@ import { NotificationsPanel } from '@/components/NotificationsPanel';
 import { DetectionsPanel } from '@/components/DetectionsPanel';
 import { AttackCoveragePanel } from '@/components/AttackCoveragePanel';
 import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
-import type { Worklist, Scorecard, Notification, DetectionsView, ScoreTrend, ReportSnapshotMeta } from '@/lib/types';
+import type { Worklist, Scorecard, Notification, DetectionsView, ScoreTrend, ReportSnapshotMeta, NetworkPosture } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +41,16 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const scorecard = await safeScorecard();
+  // Posture réseau : indicative, remontée par SENTINEL. Si l'appel échoue ou si
+  // rien n'a été remonté, la tuile de score omet simplement le signal réseau.
+  const safeNetworkPosture = async (): Promise<NetworkPosture | null> => {
+    try {
+      return await getNetworkPosture(token);
+    } catch {
+      return null;
+    }
+  };
+  const networkPosture = await safeNetworkPosture();
   // Notifications ouvertes : indicatives, ne cassent pas la page si l'appel échoue.
   const safeNotifications = async (): Promise<Notification[]> => {
     try {
@@ -81,7 +91,7 @@ export default async function HomePage(): Promise<ReactElement> {
     <section>
       <h1>Tableau de bord</h1>
       <NotificationsPanel notifications={notifications} />
-      {scorecard && <PostureTile scorecard={scorecard} trend={trend} snapshots={snapshots} />}
+      {scorecard && <PostureTile scorecard={scorecard} trend={trend} snapshots={snapshots} network={networkPosture} />}
       {scorecard && <ScorecardBadge scorecard={scorecard} showHeadline={false} />}
       <p>
         <a href="/reports">Rapport exécutif (imprimable / PDF) →</a>
