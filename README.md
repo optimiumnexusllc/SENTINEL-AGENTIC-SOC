@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.20-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.21-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -272,6 +272,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 ![Chaîne XDR « altération des défenses » (T1562/TA0005) — l'aveuglement du SOC avant l'impact (coupe pare-feu/EDR/audit, efface les journaux) : la détection n'est dérivée que lorsqu'un **même hôte** cumule **plusieurs actions distinctes** dans la fenêtre — deux variantes d'une même action (comptage par étiquette) ne comptent qu'une, une coupure isolée reste silencieuse. Cloisonnée par tenant, elle mappe TA0005 dans la couverture ATT&CK du portail. 7ᵉ chaîne du moteur de corrélation (Scale : 139 tests)](vigie/docs/screenshots/defense_evasion.png)
 
 ![Chaîne XDR « prise de pied » (Exécution TA0002 → Persistance TA0003) — une exécution suspecte (interpréteur de script, exécution distante) suivie, sur le **même hôte** et dans la fenêtre, de l'établissement d'une **persistance** (tâche planifiée `schtasks`/`crontab`, service, clé Run) : foothold durable. Honnête « requiert les deux maillons » — une persistance seule (admin légitime possible) ou une exécution seule restent silencieuses. Maillons reconnus par technique MITRE ou par commande ; T1547/T1543 mappent TA0003 dans la couverture ATT&CK du portail. 8ᵉ chaîne du moteur (Scale : 148 tests)](vigie/docs/screenshots/foothold.png)
+
+![Détection → réponse : playbook SOAR « prise de pied » — la chaîne exécution→persistance (`rule_id=persistence`) déclenche `pb-foothold` : **inspecter** la tâche/service/clé de persistance (sans effet → auto), **désactiver la persistance** et **isoler l'hôte** (à effet → approbation 4-eyes, gardées par `requireAgent`), **ouvrir un ticket** et **notifier le CSIRT** (auto). Sans agent enrôlé, désactivation et isolation sont **bloquées**. Symétrique de `pb-defense-evasion` ; boucle détection → réponse fermée pour la 8ᵉ chaîne (API : 396 tests)](vigie/docs/screenshots/foothold_soar.png)
 
 ![Détection → réponse : playbook SOAR « défenses altérées » — la détection T1562 (`rule_id=defense_evasion`) déclenche un playbook dédié `pb-defense-evasion` : **isoler l'hôte** et **ré-armer EDR/audit/pare-feu** (actions à effet → approbation 4-eyes), **ouvrir un ticket** et **notifier le CSIRT** (sans effet → auto). « L'IA propose, le code vérifie » : sans agent enrôlé, isolation et ré-armement sont **bloqués** (jamais exécutables). Hors groupe `defense_evasion`, le playbook n'est pas attaché. Boucle détection → réponse fermée (API : 393 tests)](vigie/docs/screenshots/defense_evasion_soar.png)
 

@@ -55,6 +55,25 @@ describe('moteur SOAR', () => {
     expect(pbs.map((p) => p.id)).not.toContain('pb-defense-evasion');
   });
 
+  it('déclenche le playbook prise de pied sur le groupe persistence', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['persistence', 'T1547'], agentId: 'ag-7' }));
+    expect(pbs.map((p) => p.id)).toContain('pb-foothold');
+    expect(action(pbs, 'pb-foothold', 'disable_persistence')?.decision).toBe('needs_approval'); // effet -> 4-eyes
+    expect(action(pbs, 'pb-foothold', 'inspect_persistence')?.decision).toBe('auto'); // inspection sans effet
+  });
+
+  it('bloque la désactivation de persistance si aucun agent (le code vérifie)', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['persistence'], agentId: null }));
+    const disable = action(pbs, 'pb-foothold', 'disable_persistence');
+    expect(disable?.decision).toBe('blocked');
+    expect(disable?.guardReason).toContain('agent');
+  });
+
+  it('n’attache pas le playbook prise de pied sans le groupe persistence', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S1', ruleGroups: ['ransomware'], agentId: 'ag-1' }));
+    expect(pbs.map((p) => p.id)).not.toContain('pb-foothold');
+  });
+
   it('ne déclenche rien sur un constat anodin', () => {
     expect(evaluate(ctx({ kind: 'incident', severity: 'S4' }))).toHaveLength(0);
   });

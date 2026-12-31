@@ -90,6 +90,18 @@ const CATALOG: PlaybookSpec[] = [
     ],
   },
   {
+    id: 'pb-foothold',
+    title: 'Prise de pied (persistance établie après exécution)',
+    trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('persistence'),
+    actions: [
+      { kind: 'inspect_persistence', description: 'Inspecter la tâche/service/clé de persistance', risk: 'low' },
+      { kind: 'disable_persistence', description: 'Désactiver le mécanisme de persistance sur l’hôte', risk: 'high', guard: requireAgent },
+      { kind: 'isolate_host', description: 'Isoler l’hôte (confinement)', risk: 'high', guard: requireAgent },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
     id: 'pb-data-breach',
     title: 'Violation de données personnelles',
     trigger: (c) => c.kind === 'incident' && c.personalData,
