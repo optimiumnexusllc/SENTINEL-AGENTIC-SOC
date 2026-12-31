@@ -11,6 +11,7 @@ const MS_PER_DAY = 86_400_000;
 const MS_PER_HOUR = 3_600_000;
 const DAYS_3 = 3;
 const HOURS_2 = 2;
+const TWO = 2;
 const SCORE_ONLY_PERSISTENCE = 94; // 100 - 6 (une chaîne persistante), incidents assignés
 const PERSISTENCE_FINDING = '1 chaîne(s) d’attaque persistante(s) (campagne active > 24 h)';
 
@@ -62,5 +63,18 @@ describe('Persistance d’attaque (pénalité de scorecard, bout en bout)', () =
     expect(res.status).toBe(HttpStatus.OK);
     expect(res.body.findings).toContain(PERSISTENCE_FINDING);
     expect(res.body.score).toBe(SCORE_ONLY_PERSISTENCE);
+  });
+
+  it('expose la campagne à l’analyste via GET /dashboard/attack-persistence (technique T1110)', async () => {
+    const token = await oidc.sign({ sub: 'u', tenant: TENANT, roles: ['analyst'] });
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/attack-persistence')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.count).toBe(1);
+    expect(res.body.chains).toHaveLength(1);
+    expect(res.body.chains[0].technique).toBe('T1110');
+    expect(res.body.chains[0].count).toBe(TWO);
+    expect(res.body.chains[0].span_days).toBeGreaterThanOrEqual(TWO);
   });
 });

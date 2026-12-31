@@ -24,7 +24,11 @@ import {
   type DetectionsView,
   type DetectionRow,
 } from './detections';
-import { summarizeAttackPersistence, type PersistenceDetection } from './attack-persistence';
+import {
+  summarizeAttackPersistence,
+  type PersistenceDetection,
+  type AttackPersistence,
+} from './attack-persistence';
 import { sealDigest } from './seal';
 import { buildScoreTrend, type ScoreTrend } from './trend';
 
@@ -216,6 +220,28 @@ export class DashboardService {
         aware_at: r.aware_at === null ? null : r.aware_at.toISOString(),
       }));
       return buildDetectionsView(mapped, nowMs);
+    });
+  }
+
+  /**
+   * Chaînes d'attaque PERSISTANTES du tenant — vue analyste des campagnes soutenues
+   * encore actives. Même source que la pénalité de scorecard (contrôle déterministe
+   * summarizeAttackPersistence), exposée ici en détail (technique, durée, dernière vue)
+   * pour que l'analyste priorise. Lecture RLS ; technique dérivée de la référence SENTINEL.
+   */
+  attackPersistence(tenant: string): Promise<AttackPersistence> {
+    const nowMs = Date.now();
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const rows = (
+        await c.query<{ ref: string; aware_at: Date | null }>(
+          `SELECT ref, aware_at FROM incident WHERE ref LIKE 'SENTINEL-%'`,
+        )
+      ).rows;
+      const detections: PersistenceDetection[] = rows.map((r) => ({
+        mitre: parseDetectionRef(r.ref).mitre,
+        aware_at: r.aware_at === null ? null : r.aware_at.toISOString(),
+      }));
+      return summarizeAttackPersistence(detections, nowMs);
     });
   }
 

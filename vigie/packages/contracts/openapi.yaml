@@ -389,6 +389,35 @@ paths:
                         status:     { type: string }
                         ack_status: { type: string, enum: [acknowledged, overdue, due_soon, on_track, closed] }
                         aware_at:   { type: string, format: date-time, nullable: true }
+  /dashboard/attack-persistence:
+    get:
+      summary: Chaînes d'attaque persistantes du tenant (campagnes soutenues actives)
+      description: >
+        Vue analyste des campagnes d'attaque encore actives dans la durée, dérivée des
+        détections SENTINEL par un contrôle déterministe (`attack-persistence`). Une
+        technique parente ATT&CK est persistante quand ses détections cumulent au moins
+        deux signaux, un écart première→dernière ≥ 24 h et une dernière détection < 7 j.
+        Horodatages tirés de `aware_at` ; sans horodatage, la détection est ignorée.
+        Même source que la pénalité de scorecard. Tenant-scopé (RLS).
+      responses:
+        '200':
+          description: Chaînes persistantes (triées de la plus récemment active à la plus ancienne)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer, description: nombre de chaînes persistantes }
+                  chains:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        technique:  { type: string, description: technique parente ATT&CK (ex. T1110) }
+                        first_seen: { type: string, format: date-time }
+                        last_seen:  { type: string, format: date-time }
+                        span_days:  { type: integer, description: durée couverte en jours (première→dernière) }
+                        count:      { type: integer, description: nombre de détections de la chaîne }
   /dashboard/report/snapshots:
     get:
       summary: Historique des instantanés mensuels du rapport exécutif (métadonnées)

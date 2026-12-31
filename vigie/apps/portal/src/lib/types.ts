@@ -115,6 +115,19 @@ export interface NetworkPostureEvent {
   recorded_at: string;
 }
 
+export interface PersistentChain {
+  technique: string;
+  first_seen: string;
+  last_seen: string;
+  span_days: number;
+  count: number;
+}
+
+export interface AttackPersistence {
+  count: number;
+  chains: PersistentChain[];
+}
+
 export interface VulnRemediationSummary {
   at: string;
   mttr_minutes: number | null;

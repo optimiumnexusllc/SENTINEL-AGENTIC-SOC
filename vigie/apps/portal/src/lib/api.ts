@@ -9,6 +9,7 @@ import type {
   Worklist,
   Scorecard,
   DetectionsView,
+  AttackPersistence,
   ReportSnapshotMeta,
   ScoreTrend,
   ExecutiveReport,
@@ -421,6 +422,12 @@ export async function getDetections(token: string): Promise<DetectionsView> {
   const res = await fetch(`${apiBase()}/v1/dashboard/detections`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API detections a répondu ${res.status}`);
   return (await res.json()) as DetectionsView;
+}
+
+export async function getAttackPersistence(token: string): Promise<AttackPersistence> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/attack-persistence`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API attack-persistence a répondu ${res.status}`);
+  return (await res.json()) as AttackPersistence;
 }
 
 export async function getReportSnapshots(token: string): Promise<ReportSnapshotMeta[]> {

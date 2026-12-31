@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getScoreTrend, getReportSnapshots, getNetworkPosture, getNetworkPostureHistory } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getAttackPersistence, getScoreTrend, getReportSnapshots, getNetworkPosture, getNetworkPostureHistory } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
@@ -9,8 +9,9 @@ import { NotificationsPanel } from '@/components/NotificationsPanel';
 import { DetectionsPanel } from '@/components/DetectionsPanel';
 import { AttackCoveragePanel } from '@/components/AttackCoveragePanel';
 import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
+import { ActiveCampaignsPanel } from '@/components/ActiveCampaignsPanel';
 import { PostureHistory } from '@/components/PostureHistory';
-import type { Worklist, Scorecard, Notification, DetectionsView, ScoreTrend, ReportSnapshotMeta, NetworkPosture, NetworkPostureEvent } from '@/lib/types';
+import type { Worklist, Scorecard, Notification, DetectionsView, AttackPersistence, ScoreTrend, ReportSnapshotMeta, NetworkPosture, NetworkPostureEvent } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,6 +79,15 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const detections = await safeDetections();
+  // Campagnes d'attaque persistantes : vue analyste, non bloquante (dégradation honnête).
+  const safePersistence = async (): Promise<AttackPersistence | null> => {
+    try {
+      return await getAttackPersistence(token);
+    } catch {
+      return null;
+    }
+  };
+  const persistence = await safePersistence();
   // Tendance de la note : indicative ; n'affichée que s'il y a une référence mensuelle.
   const safeTrend = async (): Promise<ScoreTrend | null> => {
     try {
@@ -112,6 +122,7 @@ export default async function HomePage(): Promise<ReactElement> {
       </p>
       {worklist && <WorklistPanel worklist={worklist} />}
       {detections && detections.detections.length > 0 && <AttackCoveragePanel detections={detections.detections} />}
+      {persistence && <ActiveCampaignsPanel persistence={persistence} />}
       <CorrelationChainsPanel detections={detections ? detections.detections : []} />
       {detections && detections.detections.length > 0 && <DetectionsPanel view={detections} />}
       <KpiTiles summary={summary} />
