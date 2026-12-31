@@ -12,6 +12,7 @@ const MS_PER_HOUR = 3_600_000;
 const DAYS_3 = 3;
 const HOURS_2 = 2;
 const TWO = 2;
+const SEV_HIGH = 4;
 const SCORE_ONLY_PERSISTENCE = 94; // 100 - 6 (une chaîne persistante), incidents assignés
 const PERSISTENCE_FINDING = '1 chaîne(s) d’attaque persistante(s) (campagne active > 24 h)';
 
@@ -88,5 +89,31 @@ describe('Persistance d’attaque (pénalité de scorecard, bout en bout)', () =
       (line: string) => line.includes('Menace') && line.includes('T1110'),
     );
     expect(menace).toBe(true);
+  });
+
+  it('arme la réponse SOAR « campagne persistante » à l’ingestion d’une détection prolongeant la campagne', async () => {
+    // Nouvelle détection SENTINEL (même chaîne T1110) : à l'ingestion, la persistance du tenant
+    // est déjà établie (incidents semés 3 j d'écart) -> un run pb-persistent-campaign est créé.
+    const ingestToken = await oidc.sign({ sub: 'i', tenant: TENANT, roles: ['ingest'] });
+    const ingest = await request(app.getHttpServer())
+      .post('/v1/ingest/detection')
+      .set('Authorization', `Bearer ${ingestToken}`)
+      .send({
+        tenant: 'ap-a',
+        severity_id: SEV_HIGH,
+        message: 'Correlation pulverisation : 203.0.113.9',
+        finding: { mitre: 'T1110.003', tactic: 'TA0006', rule_id: 'authentication_failed' },
+        observables: [{ type: 'ip', value: '203.0.113.9' }],
+        metadata: { product: { name: 'sentinel', feature: 'Correlation' } },
+      });
+    expect(ingest.status).toBe(HttpStatus.CREATED);
+
+    const analystToken = await oidc.sign({ sub: 'u', tenant: TENANT, roles: ['analyst'] });
+    const runs = await request(app.getHttpServer())
+      .get('/v1/playbook-runs')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(runs.status).toBe(HttpStatus.OK);
+    const ids = runs.body.map((r: { playbook_id: string }) => r.playbook_id);
+    expect(ids).toContain('pb-persistent-campaign');
   });
 });

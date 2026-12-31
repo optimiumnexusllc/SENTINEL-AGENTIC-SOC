@@ -15,6 +15,10 @@ export interface FindingContext {
   personalData: boolean;
   ruleGroups: string[];
   agentId: string | null;
+  // Nombre de chaînes d'attaque persistantes du tenant au moment du constat (contrôle
+  // déterministe attack-persistence). > 0 ⇒ campagne soutenue en cours : déclenche la
+  // réponse dédiée. Absent/0 pour un constat isolé.
+  persistentChains?: number;
 }
 
 export interface GuardResult {
@@ -62,6 +66,7 @@ export interface EvaluatedPlaybook {
 }
 
 const SEVERE = new Set(['S1', 'S2']);
+const NO_PERSISTENCE = 0;
 // Jetons de la chaîne « attaque sur identifiants » : force brute (T1110 et ses
 // sous-techniques .001/.003/.004) et comptes valides / compromission (T1078).
 const BRUTE_FORCE_PREFIX = 'T1110';
@@ -170,6 +175,20 @@ const CATALOG: PlaybookSpec[] = [
       { kind: 'enforce_mfa', description: 'Forcer une authentification forte (MFA) à la prochaine connexion', risk: 'high', guard: requireSevere },
       { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
       { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
+    id: 'pb-persistent-campaign',
+    title: 'Campagne d’attaque persistante (compromission en cours)',
+    // Déclenché par le drapeau de persistance (agrégat tenant), non par un groupe de règle :
+    // pas de respondsTo. Une campagne soutenue est grave par nature (le contrôle déterministe
+    // l'a prouvée) — escalade et confinement, sous garde 4-eyes / agent enrôlé.
+    trigger: (c) => c.kind === 'incident' && (c.persistentChains ?? NO_PERSISTENCE) > NO_PERSISTENCE,
+    actions: [
+      { kind: 'open_ticket', description: 'Ouvrir un dossier de campagne persistante', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT (campagne active soutenue)', risk: 'low' },
+      { kind: 'escalate', description: 'Escalader au responsable sécurité (campagne soutenue)', risk: 'high' },
+      { kind: 'isolate_host', description: 'Isoler l’hôte de la chaîne active (confinement)', risk: 'high', guard: requireAgent },
     ],
   },
   {

@@ -8,6 +8,7 @@
     { "id": "pb-lateral-movement", "title": "Déplacement latéral", "respondsTo": ["T1021"] },
     { "id": "pb-privilege-escalation", "title": "Élévation de privilèges", "respondsTo": ["T1068", "T1548"] },
     { "id": "pb-credential-access", "title": "Attaque sur identifiants / compte compromis", "respondsTo": ["T1110", "T1078"] },
+    { "id": "pb-persistent-campaign", "title": "Campagne d’attaque persistante (compromission en cours)", "respondsTo": [] },
     { "id": "pb-data-breach", "title": "Violation de données personnelles", "respondsTo": [] },
     { "id": "pb-critical-vuln", "title": "Vulnérabilité critique", "respondsTo": [] }
   ]

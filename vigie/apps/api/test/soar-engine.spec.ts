@@ -126,4 +126,28 @@ describe('moteur SOAR', () => {
   it('ne déclenche rien sur un constat anodin', () => {
     expect(evaluate(ctx({ kind: 'incident', severity: 'S4' }))).toHaveLength(0);
   });
+
+  it('déclenche la réponse « campagne persistante » dès qu’une chaîne soutenue est active', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S3', persistentChains: 1, agentId: 'ag-7' }));
+    expect(pbs.map((p) => p.id)).toContain('pb-persistent-campaign');
+    // Escalade et confinement = effet -> approbation 4-eyes ; ticket + notification = auto.
+    expect(action(pbs, 'pb-persistent-campaign', 'escalate')?.decision).toBe('needs_approval');
+    expect(action(pbs, 'pb-persistent-campaign', 'isolate_host')?.decision).toBe('needs_approval');
+    expect(action(pbs, 'pb-persistent-campaign', 'open_ticket')?.decision).toBe('auto');
+    expect(action(pbs, 'pb-persistent-campaign', 'notify_csirt')?.decision).toBe('auto');
+  });
+
+  it('bloque le confinement de campagne persistante sans agent enrôlé (le code vérifie)', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S3', persistentChains: 1, agentId: null }));
+    const isolate = action(pbs, 'pb-persistent-campaign', 'isolate_host');
+    expect(isolate?.decision).toBe('blocked');
+    expect(isolate?.guardReason).toContain('agent');
+  });
+
+  it('n’arme pas la réponse « campagne persistante » sans chaîne persistante', () => {
+    const none = evaluate(ctx({ kind: 'incident', severity: 'S2', persistentChains: 0, agentId: 'ag-7' }));
+    expect(none.map((p) => p.id)).not.toContain('pb-persistent-campaign');
+    const absent = evaluate(ctx({ kind: 'incident', severity: 'S2', agentId: 'ag-7' }));
+    expect(absent.map((p) => p.id)).not.toContain('pb-persistent-campaign');
+  });
 });

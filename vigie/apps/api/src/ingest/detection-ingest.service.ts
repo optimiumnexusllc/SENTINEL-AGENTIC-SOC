@@ -5,6 +5,8 @@ import { ackMinutesFor } from '../incidents/incident-sla';
 import { resolutionMinutesFor } from '../incidents/incident-lifecycle';
 import { SoarService } from '../soar/soar.service';
 import { normalizeDetection, detectionIdempotencyKey, type DetectionEnvelope } from './detection.adapter';
+import { summarizeAttackPersistence, type PersistenceDetection } from '../dashboard/attack-persistence';
+import { parseDetectionRef } from '../dashboard/detections';
 
 export interface DetectionIngestResult {
   accepted: true;
@@ -90,6 +92,10 @@ export class DetectionIngestService {
       ],
     );
     const id = r.rows[0].id;
+    // Persistance d'attaque du tenant APRÈS insertion (ce constat inclus) : si cette détection
+    // prolonge une chaîne au-delà du seuil de durée, la réponse « campagne persistante »
+    // s'arme. Contrôle déterministe partagé avec le scorecard et la tuile analyste.
+    const persistentChains = await this.tenantPersistentChains(c);
     await this.soar.persistOnClient(c, tenantId, {
       kind: 'incident',
       ref: finding.ref,
@@ -100,8 +106,24 @@ export class DetectionIngestService {
         personalData,
         ruleGroups: finding.ruleGroups,
         agentId: null,
+        persistentChains,
       },
     });
     return id;
+  }
+
+  /** Nombre de chaînes d'attaque persistantes du tenant sur le client RLS courant. Même
+   * contrôle déterministe que le scorecard et la tuile analyste (source unique). */
+  private async tenantPersistentChains(c: PoolClient): Promise<number> {
+    const rows = (
+      await c.query<{ ref: string; aware_at: Date | null }>(
+        `SELECT ref, aware_at FROM incident WHERE ref LIKE 'SENTINEL-%'`,
+      )
+    ).rows;
+    const detections: PersistenceDetection[] = rows.map((row) => ({
+      mitre: parseDetectionRef(row.ref).mitre,
+      aware_at: row.aware_at === null ? null : row.aware_at.toISOString(),
+    }));
+    return summarizeAttackPersistence(detections, Date.now()).count;
   }
 }

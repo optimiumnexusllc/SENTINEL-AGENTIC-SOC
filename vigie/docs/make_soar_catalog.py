@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""docs/screenshots/soar_catalog.png : catalogue SOAR complet (9 playbooks) reliant chaque
+"""docs/screenshots/soar_catalog.png : catalogue SOAR complet (10 playbooks) reliant chaque
 chaine de detection a sa reponse. Couverture detection -> reponse. v4.38.26."""
 import os
 import cairosvg
@@ -28,20 +28,21 @@ rows = [
     ("pb-lateral-movement", "ruleGroups: T1021", "disable_account, isolate_host, force_reauth"),
     ("pb-privilege-escalation", "ruleGroups: T1068/T1548", "disable_account, revoke_privileges"),
     ("pb-credential-access", "T1110.* / T1078", "disable_account, revoke_sessions, enforce_mfa"),
+    ("pb-persistent-campaign", "persistentChains > 0", "escalate, isolate_host"),
     ("pb-data-breach", "personalData = vrai", "(RGPD: ticket, DPO, minuteur)"),
     ("pb-critical-vuln", "vulnerabilite bande P1", "escalate"),
 ]
 rr = ""
-y = 196
+y = 194
 for pb, trig, acts in rows:
     rr += t(70, y, CYAN, pb, 10.5, True, "700")
     rr += t(330, y, SUB, trig, 10, True)
     rr += t(650, y, INK, acts, 9.6, True)
-    y += 31
+    y += 29
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
-{t(40, 46, INK, "Catalogue SOAR : 9 playbooks, detection -&gt; reponse", 22, False, "700")}
+{t(40, 46, INK, "Catalogue SOAR : 10 playbooks, detection -&gt; reponse", 22, False, "700")}
 {t(40, 72, SUB, "Chaque chaine de detection a desormais sa reponse orchestree. L'IA propose, le CODE verifie : toute action a effet est soumise a approbation (4-eyes) et a une garde.", 11)}
 
 {box(48, 108, 1088, 372, CYAN)}
@@ -53,8 +54,8 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 
 {box(48, 496, 540, 120, GREEN)}
 {t(70, 522, GREEN, "Couverture detection -&gt; reponse", 12, False, "700")}
-{t(70, 548, SUB, "• Les 8 chaines de correlation ont une reponse", 10.5, True)}
-{t(70, 566, SUB, "  dediee ; ransomware couvre aussi T1490.", 10.5, True)}
+{t(70, 548, SUB, "• Les 8 chaines de correlation ont une reponse ;", 10.5, True)}
+{t(70, 566, SUB, "  + pb-persistent-campaign sur chaine soutenue.", 10.5, True)}
 {t(70, 588, SUB, "• Actions sans effet (ticket, notify) -&gt; auto.", 10.5, True)}
 {t(70, 606, SUB, "• Actions a effet -&gt; 4-eyes + garde (agent/gravite).", 10.5, True)}
 
@@ -62,8 +63,8 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {t(626, 522, VIOLET, "Gardes deterministes", 12, False, "700")}
 {t(626, 548, SUB, "requireAgent : pas d'agent enrole -&gt; action BLOQUEE", 10.3, True)}
 {t(626, 566, SUB, "requireSevere : constat non grave -&gt; action BLOQUEE", 10.3, True)}
-{t(626, 592, SUB, "Non-regression : 22 tests moteur. API : 407 tests.", 10.3, True)}
-{t(626, 610, SUB, "v4.38.26.", 10.3, True)}
+{t(626, 592, SUB, "Non-regression : moteur + e2e ingestion. API : 443 tests.", 10.3, True)}
+{t(626, 610, SUB, "v4.38.40.", 10.3, True)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "soar_catalog.png")
