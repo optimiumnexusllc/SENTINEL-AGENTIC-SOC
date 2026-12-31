@@ -22,17 +22,19 @@ def t(x, y, col, s, size=12, mono=False, weight="400", anchor="start"):
 
 # Barème (reproduit la logique de scorecard.ts)
 weights = [
-    ("Incident non acquitté dans les délais", "-5"),
-    ("Incident non résolu dans les délais", "-5"),
-    ("Vulnérabilité hors délai de remédiation", "-4"),
-    ("Incident ouvert sans analyste", "-2"),
-    ("Vulnérabilité ouverte sans responsable", "-1"),
+    ("Surface d'administration ouverte a tous (SSH 22 + API 55000)", "-8", RED),
+    ("Chaine d'attaque PERSISTANTE (campagne active &gt; 24 h, par chaine)", "-6", RED),
+    ("Incident non acquitte dans les delais", "-5", AMBER),
+    ("Incident non resolu dans les delais", "-5", AMBER),
+    ("Vulnerabilite hors delai de remediation", "-4", AMBER),
+    ("Incident ouvert sans analyste", "-2", AMBER),
+    ("Vulnerabilite ouverte sans responsable", "-1", AMBER),
 ]
 wrows = ""
-for i, (label, pts) in enumerate(weights):
-    y = 276 + i * 23
-    wrows += t(64, y, SUB, label, 11)
-    wrows += t(556, y, AMBER, pts, 11, True, "700", "end")
+for i, (label, pts, col) in enumerate(weights):
+    y = 270 + i * 16
+    wrows += t(64, y, SUB, label, 10.3)
+    wrows += t(556, y, col, pts, 10.3, True, "700", "end")
 
 grades = [("A", "≥90", GREEN), ("B", "≥80", GREEN), ("C", "≥70", AMBER), ("D", "≥60", AMBER), ("F", "&lt;60", RED)]
 grow = ""
@@ -47,10 +49,10 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {t(40, 46, INK, "Carte de score du tenant — capstone KPI", 22, False, "700")}
 {t(40, 74, SUB, "GET /dashboard/scorecard — unifie réponse incidents + remédiation vulnérabilités en une note globale déterministe (A→F).", 12)}
 
-<rect x="40" y="96" width="340" height="120" rx="14" fill="{PANEL}" stroke="{GREEN}"/>
-{t(210, 150, GREEN, "B", 64, True, "700", "middle")}
-{t(210, 182, INK, "score 81 / 100", 16, True, "600", "middle")}
-{t(210, 204, SUB, "exemple : 2 ack + 1 résolution + 1 vuln en retard", 9, False, "400", "middle")}
+<rect x="40" y="96" width="340" height="120" rx="14" fill="{PANEL}" stroke="{AMBER}"/>
+{t(210, 150, AMBER, "B", 64, True, "700", "middle")}
+{t(210, 182, INK, "score 86 / 100", 16, True, "600", "middle")}
+{t(210, 204, SUB, "exemple : 1 chaine persistante (-6) + 2 ack en retard (-8)", 9, False, "400", "middle")}
 
 {box(400, 96, 740, 120, CYAN)}
 {t(424, 124, INK, "KPI unifiés (par tenant, RLS)", 13, False, "700")}
@@ -61,7 +63,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {box(40, 228, 540, 160, AMBER)}
 {t(64, 250, INK, "Barème (100 − pénalités pondérées, déterministe)", 13, False, "700")}
 {wrows}
-{t(64, 380, SUB, "Les dépassements de SLA pèsent plus que l'absence d'assignation.", 10)}
+{t(64, 382, SUB, "Securite (surface, campagne persistante) &gt; retards SLA &gt; absence d'assignation. Persistance = controle deterministe sur aware_at.", 9.3)}
 
 {box(600, 210, 540, 178, VIOLET)}
 {t(624, 228, INK, "Note", 13, False, "700")}
@@ -75,7 +77,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {t(64, 448, SUB, "Une seule note santé, chiffrée et auditable, qui agrège les deux promesses d'un SOC managé : répondre vite et remédier vite.", 11)}
 
 {box(40, 472, 1100, 54, GREEN)}
-{t(64, 498, SUB, "Pur (buildScorecard, testé 4 cas) + e2e (note dégradée pour A, parfaite pour B). API 319 · portail 147. Surface : badge sur l'accueil du portail.", 11)}
+{t(64, 498, SUB, "Pur (buildScorecard) + module attack-persistence (deterministe) + e2e DB->penalite. Non-regression : API 434, RLS 19, portail 215. v4.38.37.", 10.3)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "scorecard.png")

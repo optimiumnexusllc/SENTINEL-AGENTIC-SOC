@@ -50,6 +50,24 @@ describe('buildScorecard', () => {
     expect(s.findings).toContain('surface d’administration ouverte à tous (SSH 22 + API 55000)');
   });
 
+  it('pénalise chaque chaîne d’attaque persistante (−6) et la signale', () => {
+    const SCORE_ONE_PERSISTENT = 94;
+    const s = buildScorecard(input({ persistentChains: 1 }), NOW);
+    expect(s.score).toBe(SCORE_ONE_PERSISTENT);
+    expect(s.findings).toContain('1 chaîne(s) d’attaque persistante(s) (campagne active > 24 h)');
+  });
+
+  it('cumule la pénalité de persistance par chaîne', () => {
+    const SCORE_TWO_PERSISTENT = 88;
+    expect(buildScorecard(input({ persistentChains: TWO }), NOW).score).toBe(SCORE_TWO_PERSISTENT);
+  });
+
+  it('n’ajoute aucun constat de persistance quand il n’y en a pas', () => {
+    const s = buildScorecard(input({ persistentChains: 0 }), NOW);
+    expect(s.score).toBe(PERFECT);
+    expect(s.findings).toHaveLength(0);
+  });
+
   it('ne pénalise pas une surface restreinte, inconnue ou non remontée', () => {
     expect(buildScorecard(input({ networkAdminSurface: 'restricted' }), NOW).score).toBe(PERFECT);
     expect(buildScorecard(input({ networkAdminSurface: 'unknown' }), NOW).score).toBe(PERFECT);

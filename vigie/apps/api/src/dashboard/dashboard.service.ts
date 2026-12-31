@@ -17,7 +17,14 @@ import type { AdminSurface, NetworkPostureEvent } from '../network-posture/netwo
 
 const REPORT_POSTURE_HISTORY_LIMIT = 10;
 import { buildExecutiveReport, type ExecutiveReport } from './report';
-import { buildDetectionsView, type DetectionsView, type DetectionRow } from './detections';
+import {
+  buildDetectionsView,
+  isDetectionRef,
+  parseDetectionRef,
+  type DetectionsView,
+  type DetectionRow,
+} from './detections';
+import { summarizeAttackPersistence, type PersistenceDetection } from './attack-persistence';
 import { sealDigest } from './seal';
 import { buildScoreTrend, type ScoreTrend } from './trend';
 
@@ -390,6 +397,7 @@ export class DashboardService {
   private async scorecardInput(c: PoolClient, nowMs: number): Promise<ScorecardInput> {
     const incRows = (
         await c.query<{
+          ref: string;
           aware_at: Date | null;
           acknowledged_at: Date | null;
           ack_due: Date | null;
@@ -399,7 +407,7 @@ export class DashboardService {
           severity: string | null;
           assigned_to: string | null;
         }>(
-          'SELECT aware_at, acknowledged_at, ack_due, resolution_due, resolved_at, status, severity, assigned_to FROM incident',
+          'SELECT ref, aware_at, acknowledged_at, ack_due, resolution_due, resolved_at, status, severity, assigned_to FROM incident',
         )
       ).rows;
       const vulnRows = (
@@ -449,12 +457,20 @@ export class DashboardService {
       )
     ).rows;
 
+    // Chaînes d'attaque persistantes : dérivées des détections SENTINEL (technique extraite
+    // de la référence, horodatage aware_at), par un contrôle déterministe sur la durée.
+    const persistenceRows: PersistenceDetection[] = incRows
+      .filter((r) => isDetectionRef(r.ref))
+      .map((r) => ({ mitre: parseDetectionRef(r.ref).mitre, aware_at: iso(r.aware_at) }));
+    const persistence = summarizeAttackPersistence(persistenceRows, nowMs);
+
     return {
       incidentLifecycle: summarizeLifecycle(lifecycleRows, nowMs),
       incidentSla: summarizeIncidentSla(incidentSlaRows, nowMs),
       remediation: summarizeRemediation(remediationRows, nowMs),
       vulnSla: summarizeSla(vulnSlaRows, nowMs),
       networkAdminSurface: postureRows[0]?.admin_surface ?? null,
+      persistentChains: persistence.count,
     };
   }
 }

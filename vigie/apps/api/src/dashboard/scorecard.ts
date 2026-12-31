@@ -28,6 +28,10 @@ const W_VULN_UNASSIGNED = 1; // vulnérabilité ouverte sans responsable
 // et 'unknown' ne sont pas pénalisées (on ne pénalise pas ce qu'on ne mesure pas).
 const W_ADMIN_SURFACE_OPEN = 8;
 const OPEN_SURFACE: AdminSurface = 'open';
+// Attaque persistante : une chaîne ATT&CK encore active au-delà de 24 h (campagne soutenue,
+// non un pic) pèse par chaîne — un signal de compromission en cours plus grave qu'un retard
+// opérationnel. Dérivée d'un contrôle déterministe (attack-persistence.ts).
+const W_PERSISTENT_ATTACK = 6;
 
 // Seuils de note (score minimal pour chaque lettre).
 const GRADE_A = 90;
@@ -44,6 +48,9 @@ export interface ScorecardInput {
   readonly vulnSla: SlaSummary;
   // Posture réseau remontée par SENTINEL ; null si non remontée (aucune pénalité).
   readonly networkAdminSurface?: AdminSurface | null;
+  // Nombre de chaînes d'attaque encore actives au-delà du seuil de durée (campagnes
+  // soutenues) ; 0 ou absent si aucune. Calculé par summarizeAttackPersistence.
+  readonly persistentChains?: number;
 }
 
 export interface Scorecard {
@@ -86,6 +93,7 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
   const vulnOverdue = input.vulnSla.overdue;
   const vulnUnassigned = input.remediation.unassigned_open;
   const adminSurfaceOpen = (input.networkAdminSurface ?? null) === OPEN_SURFACE;
+  const persistentChains = input.persistentChains ?? MIN_SCORE;
 
   const penalty =
     ackOverdue * W_ACK_OVERDUE +
@@ -93,6 +101,7 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
     vulnOverdue * W_VULN_SLA_OVERDUE +
     incidentUnassigned * W_INCIDENT_UNASSIGNED +
     vulnUnassigned * W_VULN_UNASSIGNED +
+    persistentChains * W_PERSISTENT_ATTACK +
     (adminSurfaceOpen ? W_ADMIN_SURFACE_OPEN : MIN_SCORE);
   const score = Math.max(MIN_SCORE, MAX_SCORE - penalty);
 
@@ -103,6 +112,9 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
   if (incidentUnassigned > 0) findings.push(`${incidentUnassigned} incident(s) ouvert(s) sans analyste`);
   if (vulnUnassigned > 0) findings.push(`${vulnUnassigned} vulnérabilité(s) ouverte(s) sans responsable`);
   if (adminSurfaceOpen) findings.push('surface d’administration ouverte à tous (SSH 22 + API 55000)');
+  if (persistentChains > MIN_SCORE) {
+    findings.push(`${persistentChains} chaîne(s) d’attaque persistante(s) (campagne active > 24 h)`);
+  }
 
   return {
     at: new Date(nowMs).toISOString(),
