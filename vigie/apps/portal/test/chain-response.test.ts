@@ -17,6 +17,7 @@ describe('responseForChain', () => {
       ['lateral_movement', 'pb-lateral-movement'],
       ['privilege_chain', 'pb-privilege-escalation'],
       ['ransomware', 'pb-ransomware'],
+      ['credential', 'pb-credential-access'],
     ];
     cases.forEach(([chainId, playbookId]) => {
       expect(responseForChain(chain(chainId))?.id).toBe(playbookId);
@@ -27,8 +28,10 @@ describe('responseForChain', () => {
     expect(responseForChain(chain('restoration_inhibition'))?.id).toBe('pb-ransomware');
   });
 
-  it('retourne null pour une chaîne sans réponse dédiée (identifiants)', () => {
-    expect(responseForChain(chain('credential'))).toBeNull();
+  it('les 8 chaînes ont désormais une réponse dédiée', () => {
+    listCorrelationChains().forEach((c) => {
+      expect(responseForChain(c)).not.toBeNull();
+    });
   });
 
   it('expose un titre lisible pour la réponse', () => {

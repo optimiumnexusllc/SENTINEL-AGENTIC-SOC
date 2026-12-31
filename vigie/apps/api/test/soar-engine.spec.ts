@@ -104,6 +104,25 @@ describe('moteur SOAR', () => {
     expect(evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['T1548'], agentId: 'ag-5' })).map((p) => p.id)).toContain('pb-privilege-escalation');
   });
 
+  it('déclenche la réponse identifiants sur une sous-technique T1110 ou sur T1078', () => {
+    const spray = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['authentication_failed', 'T1110.003'] }));
+    expect(spray.map((p) => p.id)).toContain('pb-credential-access');
+    const compromise = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['authentication_success', 'T1078'] }));
+    expect(compromise.map((p) => p.id)).toContain('pb-credential-access');
+    expect(action(compromise, 'pb-credential-access', 'enforce_mfa')?.decision).toBe('needs_approval');
+  });
+
+  it('ne confond pas identifiants et déplacement latéral (T1021)', () => {
+    const lateral = evaluate(ctx({ kind: 'incident', severity: 'S2', ruleGroups: ['authentication_success', 'T1021'], agentId: 'ag-2' }));
+    expect(lateral.map((p) => p.id)).not.toContain('pb-credential-access');
+    expect(lateral.map((p) => p.id)).toContain('pb-lateral-movement');
+  });
+
+  it('bloque la désactivation de compte sur constat non grave (identifiants)', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S3', ruleGroups: ['T1110.001'] }));
+    expect(action(pbs, 'pb-credential-access', 'disable_account')?.decision).toBe('blocked');
+  });
+
   it('ne déclenche rien sur un constat anodin', () => {
     expect(evaluate(ctx({ kind: 'incident', severity: 'S4' }))).toHaveLength(0);
   });

@@ -35,7 +35,7 @@ RESPONSE = {
     "foothold": "pb-foothold", "privilege_chain": "pb-privilege-escalation",
     "defense_evasion": "pb-defense-evasion", "lateral_movement": "pb-lateral-movement",
     "exfiltration": "pb-exfiltration", "ransomware": "pb-ransomware",
-    "restoration_inhibition": "pb-ransomware", "credential": None,
+    "restoration_inhibition": "pb-ransomware", "credential": "pb-credential-access",
 }
 rr = ""
 y = 178
@@ -67,8 +67,8 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 
 {box(48, 468, 1088, 72, VIOLET)}
 {t(72, 494, INK, "Detection -> reponse de bout en bout, sans derive", 12.5, False, "700")}
-{t(72, 516, SUB, "7 des 8 chaines ont un playbook dedie (credential : aucune). La liaison lit soar-catalog.json, MIROIR du moteur SOAR verifie par un test API (respondsTo <-> trigger).", 10.3)}
-{t(72, 534, SUB, "Chaines exportees du moteur Scale (anti-derive CI). Non-regression : Scale 155, API 404, portail 207. v4.38.25.", 10.3)}
+{t(72, 516, SUB, "Les 8 chaines ont un playbook dedie. La liaison lit soar-catalog.json, MIROIR du moteur SOAR verifie par un test API (respondsTo <-> trigger).", 10.3)}
+{t(72, 534, SUB, "Chaines exportees du moteur Scale (anti-derive CI). Non-regression : Scale 155, API 407, portail 207. v4.38.26.", 10.3)}
 </svg>'''
 
 out = os.path.join(HERE, "screenshots", "correlation_chains.png")

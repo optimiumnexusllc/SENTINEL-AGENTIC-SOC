@@ -62,6 +62,10 @@ export interface EvaluatedPlaybook {
 }
 
 const SEVERE = new Set(['S1', 'S2']);
+// Jetons de la chaîne « attaque sur identifiants » : force brute (T1110 et ses
+// sous-techniques .001/.003/.004) et comptes valides / compromission (T1078).
+const BRUTE_FORCE_PREFIX = 'T1110';
+const VALID_ACCOUNTS = 'T1078';
 
 // Garde : le confinement exige un agent enrôlé (sinon l'action n'a pas de cible).
 function requireAgent(ctx: FindingContext): GuardResult {
@@ -149,6 +153,21 @@ const CATALOG: PlaybookSpec[] = [
     actions: [
       { kind: 'disable_account', description: 'Désactiver le compte élevé', risk: 'high', guard: requireSevere },
       { kind: 'revoke_privileges', description: 'Révoquer les privilèges indûment obtenus', risk: 'high', guard: requireAgent },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
+    ],
+  },
+  {
+    id: 'pb-credential-access',
+    title: 'Attaque sur identifiants / compte compromis',
+    respondsTo: [BRUTE_FORCE_PREFIX, VALID_ACCOUNTS],
+    trigger: (c) =>
+      c.kind === 'incident' &&
+      c.ruleGroups.some((g) => g.startsWith(BRUTE_FORCE_PREFIX) || g === VALID_ACCOUNTS),
+    actions: [
+      { kind: 'disable_account', description: 'Désactiver le compte visé / compromis', risk: 'high', guard: requireSevere },
+      { kind: 'revoke_sessions', description: 'Révoquer les sessions actives du compte', risk: 'high', guard: requireSevere },
+      { kind: 'enforce_mfa', description: 'Forcer une authentification forte (MFA) à la prochaine connexion', risk: 'high', guard: requireSevere },
       { kind: 'open_ticket', description: 'Ouvrir un ticket d’incident', risk: 'low' },
       { kind: 'notify_csirt', description: 'Notifier le CSIRT interne', risk: 'low' },
     ],
