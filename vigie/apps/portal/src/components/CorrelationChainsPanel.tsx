@@ -5,11 +5,18 @@ import { responseForChain } from '@/lib/chain-response';
 
 const NONE = 0;
 const NO_RESPONSE = 'aucune réponse dédiée';
+const EM_DASH = '—';
 
 function chainClass(row: ChainCoverageRow): string {
   if (row.active) return 'chain is-active';
   if (row.severity === 'critical') return 'chain is-critical';
   return 'chain';
+}
+
+// Total observé, avec le détail par fenêtre (7/30 j) quand il existe. Tiret si aucune détection.
+function countLabel(row: ChainCoverageRow): string {
+  if (row.count === NONE) return EM_DASH;
+  return `${row.count} (7j ${row.count7d} · 30j ${row.count30d})`;
 }
 
 /**
@@ -45,7 +52,9 @@ export function CorrelationChainsPanel({ detections }: { detections?: readonly D
               {responseForChain(c) === null ? '—' : `→ ${responseForChain(c)?.title}`}
             </span>
             {observed ? (
-              <span className="chain-count">{c.count > NONE ? c.count : '—'}</span>
+              <span className="chain-count" title={`7 jours : ${c.count7d} · 30 jours : ${c.count30d}`}>
+                {countLabel(c)}
+              </span>
             ) : (
               <span className="chain-severity">{c.severity === 'critical' ? 'Critique' : 'Élevée'}</span>
             )}

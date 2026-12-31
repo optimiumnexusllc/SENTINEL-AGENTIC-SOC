@@ -75,3 +75,48 @@ describe('buildChainCoverage', () => {
     expect(buildChainCoverage([det(null)]).every((r) => r.count === 0)).toBe(true);
   });
 });
+
+describe('buildChainCoverage — fenêtres temporelles (7/30 j)', () => {
+  const NOW_ISO = '2026-06-15T12:00:00.000Z';
+  const NOW_MS = Date.parse(NOW_ISO);
+  const MS_PER_DAY = 86_400_000;
+  const DAYS_3 = 3;
+  const DAYS_20 = 20;
+  const DAYS_60 = 60;
+  const TWO = 2;
+
+  function detAt(mitre: string, agoDays: number): DetectionItem {
+    const awareAt = new Date(NOW_MS - agoDays * MS_PER_DAY).toISOString();
+    return {
+      id: `d-${mitre}-${agoDays}`, ref: 'INC-1', severity: 'high', mitre,
+      source_ip: null, status: 'open', ack_status: 'new', aware_at: awareAt,
+    };
+  }
+
+  function credential(detections: readonly DetectionItem[]) {
+    return buildChainCoverage(detections, NOW_MS).find((r) => r.id === 'credential');
+  }
+
+  it('ventile le total en fenêtres 7 j et 30 j selon aware_at', () => {
+    // T1078 appartient à la chaîne credential : 3 j (dans 7 et 30), 20 j (dans 30), 60 j (ni l’un ni l’autre).
+    const row = credential([detAt('T1078', DAYS_3), detAt('T1078', DAYS_20), detAt('T1078', DAYS_60)]);
+    expect(row?.count).toBe(DAYS_3);
+    expect(row?.count7d).toBe(1);
+    expect(row?.count30d).toBe(TWO);
+  });
+
+  it('une détection sans horodatage compte au total mais dans aucune fenêtre (honnêteté)', () => {
+    const row = credential([det('T1078'), detAt('T1078', DAYS_3)]);
+    expect(row?.count).toBe(TWO);
+    expect(row?.count7d).toBe(1);
+    expect(row?.count30d).toBe(1);
+  });
+
+  it('une détection future (horloge décalée) ne gonfle aucune fenêtre', () => {
+    const future = { ...detAt('T1078', DAYS_3), aware_at: new Date(NOW_MS + MS_PER_DAY).toISOString() };
+    const row = credential([future]);
+    expect(row?.count).toBe(1);
+    expect(row?.count7d).toBe(0);
+    expect(row?.count30d).toBe(0);
+  });
+});

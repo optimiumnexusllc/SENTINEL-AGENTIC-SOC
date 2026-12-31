@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
 
 const EXPECTED_CHAINS = 8;
+const MS_PER_DAY = 86_400_000;
 
 describe('CorrelationChainsPanel', () => {
   it('affiche l’inventaire des 8 chaînes avec leur technique', () => {
@@ -40,5 +41,18 @@ describe('CorrelationChainsPanel', () => {
     const region = screen.getByRole('region', { name: 'Chaînes de corrélation XDR' });
     expect(within(region).getByRole('heading')).toHaveTextContent('active(s) sur');
     expect(within(region).getAllByRole('listitem')).toHaveLength(EXPECTED_CHAINS);
+  });
+
+  it('affiche le détail par fenêtre (7 j / 30 j) sur une chaîne active récente', () => {
+    const recent = new Date(Date.now() - MS_PER_DAY).toISOString(); // 1 jour
+    render(
+      <CorrelationChainsPanel
+        detections={[
+          { id: 'a', ref: 'INC-1', severity: 'high', mitre: 'T1041', source_ip: null, status: 'open', ack_status: 'new', aware_at: recent },
+        ]}
+      />,
+    );
+    const region = screen.getByRole('region', { name: 'Chaînes de corrélation XDR' });
+    expect(within(region).getByText('1 (7j 1 · 30j 1)')).toBeInTheDocument();
   });
 });
