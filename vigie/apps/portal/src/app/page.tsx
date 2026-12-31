@@ -8,6 +8,7 @@ import { ScorecardBadge } from '@/components/ScorecardBadge';
 import { NotificationsPanel } from '@/components/NotificationsPanel';
 import { DetectionsPanel } from '@/components/DetectionsPanel';
 import { AttackCoveragePanel } from '@/components/AttackCoveragePanel';
+import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
 import type { Worklist, Scorecard, Notification, DetectionsView, ScoreTrend, ReportSnapshotMeta } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -91,6 +92,7 @@ export default async function HomePage(): Promise<ReactElement> {
       </p>
       {worklist && <WorklistPanel worklist={worklist} />}
       {detections && detections.detections.length > 0 && <AttackCoveragePanel detections={detections.detections} />}
+      <CorrelationChainsPanel detections={detections ? detections.detections : []} />
       {detections && detections.detections.length > 0 && <DetectionsPanel view={detections} />}
       <KpiTiles summary={summary} />
     </section>

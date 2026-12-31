@@ -202,16 +202,23 @@ def _chain3(const, technique):
 # Inventaire PUBLIC des chaines de correlation, derive des constantes ci-dessus (source de
 # verite unique, zero duplication). Exporte en JSON pour le portail ; un test verifie qu'il
 # reste synchrone avec les constantes et avec le cablage de correlate_bus.
+# `technique` = technique representative (affichage) ; `techniques` = ENSEMBLE COMPLET des
+# techniques parentes qu'un detecteur peut emettre (pour compter honnetement les detections
+# d'une chaine, pas seulement celles portant la technique representative). Les ensembles sont
+# disjoints entre chaines, ce qui garantit un comptage non ambigu.
 CORRELATION_CHAINS = (
     {"id": "credential", "technique": PARENT_TECHNIQUE, "tactic": "TA0006",
-     "severity": "high", "label": "attaque sur identifiants"},
-    {"id": "foothold", **_chain3(_FOOTHOLD, PERSISTENCE_TECHNIQUES[0])},
-    {"id": "privilege_chain", **_chain3(_PRIV_CHAIN, "T1068")},
-    {"id": "defense_evasion", **_chain4(_DEFENSE_EVASION)},
-    {"id": "lateral_movement", **_chain4(_LATERAL)},
-    {"id": "exfiltration", **_chain4(_EXFIL)},
-    {"id": "ransomware", **_chain4(_RANSOMWARE)},
-    {"id": "restoration_inhibition", **_chain4(_RESTORE_INHIBIT)},
+     "severity": "high", "label": "attaque sur identifiants",
+     "techniques": (PARENT_TECHNIQUE, _COMPROMISE[0])},
+    {"id": "foothold", **_chain3(_FOOTHOLD, PERSISTENCE_TECHNIQUES[0]),
+     "techniques": tuple(PERSISTENCE_TECHNIQUES)},
+    {"id": "privilege_chain", **_chain3(_PRIV_CHAIN, ESCALATION_TECHNIQUES[0]),
+     "techniques": tuple(ESCALATION_TECHNIQUES)},
+    {"id": "defense_evasion", **_chain4(_DEFENSE_EVASION), "techniques": (_DEFENSE_EVASION[0],)},
+    {"id": "lateral_movement", **_chain4(_LATERAL), "techniques": (_LATERAL[0],)},
+    {"id": "exfiltration", **_chain4(_EXFIL), "techniques": (_EXFIL[0],)},
+    {"id": "ransomware", **_chain4(_RANSOMWARE), "techniques": (_RANSOMWARE[0],)},
+    {"id": "restoration_inhibition", **_chain4(_RESTORE_INHIBIT), "techniques": (_RESTORE_INHIBIT[0],)},
 )
 
 

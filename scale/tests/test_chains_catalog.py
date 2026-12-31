@@ -17,11 +17,28 @@ class TestChainsCatalog(unittest.TestCase):
 
     def test_each_entry_well_formed(self):
         for c in sc.CORRELATION_CHAINS:
-            for field in ("id", "technique", "tactic", "severity", "label"):
+            for field in ("id", "technique", "techniques", "tactic", "severity", "label"):
                 self.assertIn(field, c)
             self.assertTrue(c["technique"].startswith("T1"))
             self.assertTrue(c["tactic"].startswith("TA00") or c["tactic"] == "TA0040")
             self.assertIn(c["severity"], ("high", "critical"))
+            self.assertTrue(len(c["techniques"]) >= 1)
+            self.assertIn(c["technique"], c["techniques"])  # la representative appartient a l'ensemble
+
+    def test_technique_sets_are_disjoint(self):
+        # Comptage non ambigu : aucune technique n'appartient a deux chaines.
+        seen = {}
+        for c in sc.CORRELATION_CHAINS:
+            for tech in c["techniques"]:
+                self.assertNotIn(tech, seen,
+                                 f"technique {tech} partagee par {seen.get(tech)} et {c['id']}")
+                seen[tech] = c["id"]
+
+    def test_technique_sets_match_detector_constants(self):
+        by_id = {c["id"]: c for c in sc.CORRELATION_CHAINS}
+        self.assertEqual(tuple(by_id["foothold"]["techniques"]), tuple(sc.PERSISTENCE_TECHNIQUES))
+        self.assertEqual(tuple(by_id["privilege_chain"]["techniques"]), tuple(sc.ESCALATION_TECHNIQUES))
+        self.assertEqual(tuple(by_id["credential"]["techniques"]), (sc.PARENT_TECHNIQUE, sc._COMPROMISE[0]))
 
     def test_catalog_matches_constants(self):
         # Les entrees issues d'une constante 4-uple doivent en refleter exactement les valeurs.

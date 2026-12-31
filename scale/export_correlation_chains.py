@@ -31,6 +31,7 @@ def build():
             "id": c["id"],
             "label": c["label"],
             "technique": c["technique"],
+            "techniques": list(c["techniques"]),
             "tactic": c["tactic"],
             "tactic_label": TACTIC_LABELS.get(c["tactic"], c["tactic"]),
             "severity": c["severity"],

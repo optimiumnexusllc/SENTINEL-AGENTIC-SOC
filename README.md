@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.23-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.24-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -273,7 +273,7 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Chaîne XDR « prise de pied » (Exécution TA0002 → Persistance TA0003) — une exécution suspecte (interpréteur de script, exécution distante) suivie, sur le **même hôte** et dans la fenêtre, de l'établissement d'une **persistance** (tâche planifiée `schtasks`/`crontab`, service, clé Run) : foothold durable. Honnête « requiert les deux maillons » — une persistance seule (admin légitime possible) ou une exécution seule restent silencieuses. Maillons reconnus par technique MITRE ou par commande ; T1547/T1543 mappent TA0003 dans la couverture ATT&CK du portail. 8ᵉ chaîne du moteur (Scale : 148 tests)](vigie/docs/screenshots/foothold.png)
 
-![Portail — panneau « Chaînes de corrélation XDR » — inventaire de capacité : les 8 chaînes que le moteur sait dériver (étape kill-chain, motif, technique MITRE, criticité), ordonnées de l'amont (persistance) à l'aval (impact), sens porté par le texte (WCAG). Alimenté par `correlation-chains.json` **exporté du moteur Scale** (source de vérité unique) : un test vérifie la synchro catalogue↔constantes↔bus et la CI rejette toute dérive. Scale : 153 tests ; portail : 196 tests](vigie/docs/screenshots/correlation_chains.png)
+![Portail — panneau « Chaînes de corrélation XDR » — couverture **observée** par tenant : les 8 chaînes du moteur (étape kill-chain, motif, ensemble de techniques, criticité), ordonnées de l'amont (persistance) à l'aval (impact), avec le **nombre de déclenchements par chaîne** et le marquage des chaînes actives. Le compteur additionne les détections sur l'**ensemble complet des techniques** de chaque chaîne (ensembles disjoints : `credential` compte `T1110.*` **et** `T1078`, `foothold` `T1547`/`T1053`/`T1543`), pas seulement la technique représentative. Sens porté par le texte (WCAG). Alimenté par `correlation-chains.json` **exporté du moteur Scale** (source de vérité unique, anti-dérive en CI). Scale : 155 tests ; portail : 202 tests](vigie/docs/screenshots/correlation_chains.png)
 
 ![Catalogue SOAR complet (8 playbooks) — chaque chaîne de détection a désormais sa réponse orchestrée : `pb-ransomware`, `pb-defense-evasion`, `pb-foothold`, `pb-exfiltration`, `pb-lateral-movement`, `pb-privilege-escalation`, `pb-data-breach`, `pb-critical-vuln`. Chaque playbook est déclenché par un groupe de règle/technique (ou le contexte), les actions sans effet sont automatiques et les actions à effet soumises à approbation 4-eyes sous garde déterministe (`requireAgent` / `requireSevere`). « L'IA propose, le code vérifie » (API : 401 tests)](vigie/docs/screenshots/soar_catalog.png)
 

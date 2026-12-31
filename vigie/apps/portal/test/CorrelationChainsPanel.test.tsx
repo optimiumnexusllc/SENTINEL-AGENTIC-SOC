@@ -20,4 +20,18 @@ describe('CorrelationChainsPanel', () => {
     expect(within(region).getAllByText('Critique').length).toBeGreaterThan(0);
     expect(within(region).getAllByText('Élevée').length).toBeGreaterThan(0);
   });
+
+  it('en mode observé, affiche le nombre de chaînes actives et les compteurs', () => {
+    render(
+      <CorrelationChainsPanel
+        detections={[
+          { id: 'a', ref: 'INC-1', severity: 'high', mitre: 'T1562', source_ip: null, status: 'open', ack_status: 'new', aware_at: null },
+          { id: 'b', ref: 'INC-2', severity: 'high', mitre: 'T1041', source_ip: null, status: 'open', ack_status: 'new', aware_at: null },
+        ]}
+      />,
+    );
+    const region = screen.getByRole('region', { name: 'Chaînes de corrélation XDR' });
+    expect(within(region).getByRole('heading')).toHaveTextContent('active(s) sur');
+    expect(within(region).getAllByRole('listitem')).toHaveLength(EXPECTED_CHAINS);
+  });
 });

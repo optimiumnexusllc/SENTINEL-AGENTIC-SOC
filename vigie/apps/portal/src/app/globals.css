@@ -533,3 +533,5 @@ body {
 .chains-list .chain-stage { color: #9bb3c7; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
 .chains-list .chain-technique { font-family: var(--font-mono, monospace); color: #22D3EE; }
 .chains-list .chain-severity { text-align: right; color: #9bb3c7; font-size: 0.8rem; }
+.chains-list .chain.is-active { border-left-color: #22D3EE; background: #0c1a24; }
+.chains-list .chain-count { text-align: right; font-family: var(--font-mono, monospace); color: #22D3EE; font-weight: 700; }
