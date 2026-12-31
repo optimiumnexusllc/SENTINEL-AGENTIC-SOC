@@ -564,3 +564,19 @@ body {
 .campaigns-list .campaign-technique { font-family: var(--mono, monospace); font-weight: 700; color: #F87171; }
 .campaigns-list .campaign-detail { color: #9bb3c7; }
 .campaigns-empty { margin: 0.5rem 0 0; color: #22C55E; font-size: 0.9rem; }
+
+.nis2-panel { margin-top: 1rem; }
+.nis2-source { color: #9bb3c7; font-size: 0.82rem; margin: 0.2rem 0 0.6rem; }
+.nis2-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.nis2-list .nis2-measure {
+  padding: 0.5rem 0.7rem; border-radius: 8px; background: #0b1220; border-left: 3px solid #24324a;
+}
+.nis2-list .nis2-measure.is-covered { border-left-color: #22C55E; }
+.nis2-list .nis2-measure.is-partial { border-left-color: #F59E0B; }
+.nis2-list .nis2-measure.is-out { border-left-color: #5b6b7a; }
+.nis2-head { display: grid; grid-template-columns: 5rem 1fr auto; gap: 0.6rem; align-items: baseline; }
+.nis2-point { font-family: var(--mono, monospace); font-weight: 700; color: #22D3EE; }
+.nis2-title { color: #e6edf7; font-weight: 600; }
+.nis2-status { font-size: 0.78rem; font-weight: 700; color: #9bb3c7; }
+.nis2-controls { margin: 0.3rem 0 0 5.6rem; padding: 0; list-style: disc; color: #9bb3c7; font-size: 0.84rem; }
+.nis2-note { margin: 0.3rem 0 0 5.6rem; color: #7f93a6; font-size: 0.8rem; font-style: italic; }

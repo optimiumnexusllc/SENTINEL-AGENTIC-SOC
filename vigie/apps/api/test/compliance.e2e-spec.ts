@@ -85,6 +85,23 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
 
+  it('expose la couverture des mesures NIS2 art. 21.2 (10 mesures, résumé cohérent)', async () => {
+    const EXPECTED_MEASURES = 10;
+    const res = await srv().get('/v1/compliance/nis2-measures').set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.framework).toBe('NIS2');
+    expect(res.body.measures).toHaveLength(EXPECTED_MEASURES);
+    expect(res.body.url).toContain('eli/dir/2022/2555');
+    const total = res.body.summary.covered + res.body.summary.partial + res.body.summary.out_of_scope;
+    expect(total).toBe(EXPECTED_MEASURES);
+    expect(res.body.summary.total).toBe(EXPECTED_MEASURES);
+  });
+
+  it('réserve la couverture NIS2 au rôle admin ou plateforme (403 sinon)', async () => {
+    const res = await srv().get('/v1/compliance/nis2-measures').set('Authorization', `Bearer ${await token(TENANT_DECL, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
   it('exporte un relevé PDF valide du tenant', async () => {
     const res = await srv()
       .get('/v1/compliance/report.pdf')

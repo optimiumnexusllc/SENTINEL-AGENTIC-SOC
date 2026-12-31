@@ -4,6 +4,7 @@ import type {
   Agent,
   BillingPlan,
   ComplianceMatrix,
+  Nis2MeasuresCoverage,
   CreatedTenant,
   DashboardSummary,
   Worklist,
@@ -291,6 +292,12 @@ export async function getComplianceMatrix(token: string): Promise<ComplianceMatr
   const res = await fetch(`${apiBase()}/v1/compliance/matrix`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API conformité a répondu ${res.status}`);
   return (await res.json()) as ComplianceMatrix;
+}
+
+export async function getNis2Measures(token: string): Promise<Nis2MeasuresCoverage> {
+  const res = await fetch(`${apiBase()}/v1/compliance/nis2-measures`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API couverture NIS2 a répondu ${res.status}`);
+  return (await res.json()) as Nis2MeasuresCoverage;
 }
 
 export async function getOpenDeadlines(token: string): Promise<OpenDeadlines> {

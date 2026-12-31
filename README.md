@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.40-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.41-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -340,6 +340,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 ![Dossier réglementaire — nature de l'atteinte : la nature (confidentialité/disponibilité/intégrité) est persistée sur l'incident (`breach_nature`), dérivée de la technique ATT&CK, et affichée dans le dossier avec une consigne de rédaction adaptée (ex. disponibilité → évaluer la perte irréversible et la restauration) ; guide l'analyste sans remplacer l'appréciation juridique](vigie/docs/screenshots/dossier_nature.png)
 
 ![Taxonomie des violations RGPD — une violation (art. 4(12)) n'est pas que de la confidentialité : exfiltration (confidentialité), destruction/rançongiciel/effacement (disponibilité) et manipulation (intégrité) arment toutes `personal_data` (art. 33) ; la perte irréversible arme en plus `high_risk` (art. 34, communication aux personnes). Dérivé de façon déterministe et conservatrice de la technique ATT&CK, sous-techniques héritées](vigie/docs/screenshots/rgpd_breach.png)
+
+![Couverture des mesures de gestion des risques NIS2 (art. 21.2) — **complément de la matrice des obligations de signalement** (art. 23) : chacune des **10 mesures de sécurité exigées** par NIS2 art. 21(2)(a-j) est reliée au **contrôle technique déterministe réellement livré** par la plateforme, avec un **statut honnête** — 4 couverts (gestion des incidents, traitement des vulnérabilités, évaluation de l'efficacité, contrôle d'accès/actifs), 5 partiels (analyse des risques, continuité, chaîne d'approvisionnement, cryptographie, MFA) et 1 **hors périmètre** assumé (hygiène/formation, organisationnelle). Pas de sur-déclaration : une mesure purement organisationnelle est marquée hors périmètre, pas revendiquée (CLAUDE.md §3/§4). `GET /v1/compliance/nis2-measures` (contrat OpenAPI, réservé admin/plateforme), capacité produit statique. Texte et citation **vérifiés via EUR-Lex** (NIS2, CELEX 32022L2555, art_21). Traçabilité technique — ni certification ni avis juridique. API : 449 tests](vigie/docs/screenshots/nis2_measures.png)
 
 ![Couverture ATT&CK du tenant — les détections corrélées projetées sur les tactiques de la chaîne d'attaque (ordre kill-chain), les tactiques actives mises en avant avec le nombre de détections : on lit d'un coup d'œil jusqu'où l'adversaire a progressé. La carte technique→tactique est **générée** depuis le catalogue (source unique, garde CI anti-dérive) ; une technique inconnue n'est comptée nulle part ; sens porté par le texte (WCAG)](vigie/docs/screenshots/attack_coverage.png)
 

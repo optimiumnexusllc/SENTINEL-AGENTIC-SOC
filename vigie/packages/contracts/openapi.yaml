@@ -1857,6 +1857,44 @@ paths:
                               label:  { type: string }
                               within: { type: string }
         '403': { $ref: '#/components/responses/Problem' }
+  /compliance/nis2-measures:
+    get:
+      summary: Couverture des mesures de gestion des risques NIS2 (art. 21.2) par la plateforme
+      description: >
+        Relie chacune des 10 mesures de gestion des risques exigées par NIS2 art. 21(2)(a-j)
+        aux contrôles techniques déterministes réellement livrés par la plateforme, avec un
+        statut honnête (covered / partial / out_of_scope). Capacité produit (statique, aucune
+        donnée tenant). Distinct de /compliance/matrix (obligations de signalement, art. 23).
+        Texte vérifié via EUR-Lex (CELEX 32022L2555). Rôle admin ou plateforme.
+      responses:
+        '200':
+          description: Couverture des mesures NIS2 art. 21.2
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  framework: { type: string }
+                  article:   { type: string }
+                  url:       { type: string, format: uri }
+                  measures:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        point:   { type: string, description: "point de l'art. 21(2) : a..j" }
+                        title:   { type: string }
+                        status:  { type: string, enum: [covered, partial, out_of_scope] }
+                        controls: { type: array, items: { type: string } }
+                        note:    { type: string }
+                  summary:
+                    type: object
+                    properties:
+                      covered:      { type: integer }
+                      partial:      { type: integer }
+                      out_of_scope: { type: integer }
+                      total:        { type: integer }
+        '403': { $ref: '#/components/responses/Problem' }
   /billing/usage:
     get:
       summary: Relevé d'usage du tenant pour un mois (rôle admin ou plateforme)

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { ComplianceService, type ComplianceMatrix, type IssuanceReceipt } from './compliance.service';
 import type { Seal } from './seal';
+import { nis2MeasuresCoverage, type Nis2MeasuresCoverage } from './nis2-measures';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -25,6 +26,14 @@ export class ComplianceController {
   @Get('matrix')
   matrix(@Req() req: AuthedRequest): Promise<ComplianceMatrix> {
     return this.svc.matrix(requireComplianceRead(req));
+  }
+
+  // Couverture des mesures de gestion des risques NIS2 (art. 21.2) par les contrôles de la
+  // plateforme — capacité produit (statique), réservée à l'administrateur / la plateforme.
+  @Get('nis2-measures')
+  nis2Measures(@Req() req: AuthedRequest): Nis2MeasuresCoverage {
+    requireComplianceRead(req);
+    return nis2MeasuresCoverage();
   }
 
   // Relevé PDF scellé ; l'empreinte et le sceau sont aussi en en-têtes.
