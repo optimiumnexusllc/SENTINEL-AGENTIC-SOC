@@ -58,6 +58,7 @@ export interface ExecutiveReport {
     by_band: Record<string, { open: number; overdue: number }>;
   };
   posture: { verdict: 'ok' | 'degraded'; findings: string[] };
+  posture_history: NetworkPostureEvent[];
 }
 
 export interface ReportSnapshotMeta {

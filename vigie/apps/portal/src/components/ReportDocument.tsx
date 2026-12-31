@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { ExecutiveReport } from '@/lib/types';
 import { CoverageSummary } from '@/components/CoverageSummary';
+import { PostureHistory } from '@/components/PostureHistory';
 
 // Minute ou « non mesuré » quand aucune moyenne n'a d'échantillon (jamais 0 trompeur).
 function fmt(m: number | null): string {
@@ -91,6 +92,8 @@ export function ReportDocument({ report, frozenPeriod }: { report: ExecutiveRepo
       <BandTable rows={v.by_band} />
 
       <CoverageSummary />
+
+      <PostureHistory events={report.posture_history} />
 
       <footer className="report-footer">
         <p>SENTINEL-AGENTIC-SOC · Vigie — document cloisonné par tenant (RLS). Chiffres mesurés, reproductibles.</p>

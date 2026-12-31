@@ -13,7 +13,9 @@ import {
 import { summarizeLifecycle, type LifecycleRow } from '../incidents/incident-lifecycle';
 import { summarizeRemediation, type RemediationRow } from '../vulnerabilities/remediation';
 import { buildScorecard, type Scorecard, type ScorecardInput } from './scorecard';
-import type { AdminSurface } from '../network-posture/network-posture.service';
+import type { AdminSurface, NetworkPostureEvent } from '../network-posture/network-posture.service';
+
+const REPORT_POSTURE_HISTORY_LIMIT = 10;
 import { buildExecutiveReport, type ExecutiveReport } from './report';
 import { buildDetectionsView, type DetectionsView, type DetectionRow } from './detections';
 import { sealDigest } from './seal';
@@ -257,6 +259,12 @@ export class DashboardService {
   /** Assemble le rapport exécutif à partir d'un client RLS donné (source unique). */
   private async buildReportOn(c: PoolClient, tenant: string, nowMs: number): Promise<ExecutiveReport> {
     const input = await this.scorecardInput(c, nowMs);
+    const postureHistory = (
+      await c.query<NetworkPostureEvent>(
+        `SELECT admin_surface, admin_cidr, recorded_at FROM network_posture_history
+           ORDER BY recorded_at DESC, id DESC LIMIT ${REPORT_POSTURE_HISTORY_LIMIT}`,
+      )
+    ).rows;
     return buildExecutiveReport(
       {
         tenant,
@@ -267,6 +275,7 @@ export class DashboardService {
         lifecycle: input.incidentLifecycle,
         remediation: input.remediation,
         networkAdminSurface: input.networkAdminSurface,
+        postureHistory,
       },
       nowMs,
     );

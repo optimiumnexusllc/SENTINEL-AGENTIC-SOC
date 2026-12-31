@@ -51,3 +51,19 @@ describe('synthèse narrative — posture réseau', () => {
     expect(matches(buildExecutiveReport(reportInput(null), NOW).summary, 'Exposition :')).toBe(false);
   });
 });
+
+describe('rapport exécutif — historique de posture figé', () => {
+  it('embarque le journal des changements de posture (preuve d’audit)', () => {
+    const events = [
+      { admin_surface: 'open' as const, admin_cidr: null, recorded_at: '2026-05-20T10:00:00.000Z' },
+      { admin_surface: 'restricted' as const, admin_cidr: '10.0.0.0/8', recorded_at: '2026-05-10T09:00:00.000Z' },
+    ];
+    const report = buildExecutiveReport({ ...reportInput('open'), postureHistory: events }, NOW);
+    expect(report.posture_history).toHaveLength(events.length);
+    expect(report.posture_history[0].admin_surface).toBe('open');
+  });
+
+  it('expose un journal vide quand aucun changement n’est connu', () => {
+    expect(buildExecutiveReport(reportInput(null), NOW).posture_history).toHaveLength(0);
+  });
+});

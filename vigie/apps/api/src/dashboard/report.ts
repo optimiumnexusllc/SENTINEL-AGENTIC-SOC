@@ -5,7 +5,7 @@
  * → même texte). Pur : aucune E/S. Le portail le rend en page imprimable (PDF).
  */
 import type { Scorecard } from './scorecard';
-import type { AdminSurface } from '../network-posture/network-posture.service';
+import type { AdminSurface, NetworkPostureEvent } from '../network-posture/network-posture.service';
 import type { TenantPosture } from './tenant-posture';
 import type { IncidentSlaSummary } from '../incidents/incident-sla';
 import type { SlaSummary } from '../vulnerabilities/sla';
@@ -41,6 +41,8 @@ export interface ReportInput {
   readonly remediation: RemediationSummary;
   // Surface d'administration remontée par SENTINEL ; null si non remontée.
   readonly networkAdminSurface?: AdminSurface | null;
+  // Journal des changements de posture connus à la génération (preuve d'audit figée).
+  readonly postureHistory?: readonly NetworkPostureEvent[];
 }
 
 export interface ExecutiveReport {
@@ -71,6 +73,7 @@ export interface ExecutiveReport {
     readonly verdict: string;
     readonly findings: readonly string[];
   };
+  readonly posture_history: readonly NetworkPostureEvent[];
 }
 
 const PRIORITY_BAND = 'P1';
@@ -152,5 +155,6 @@ export function buildExecutiveReport(input: ReportInput, nowMs: number): Executi
       verdict: input.posture.verdict,
       findings: input.posture.findings,
     },
+    posture_history: input.postureHistory ?? [],
   };
 }

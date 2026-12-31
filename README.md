@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.33-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.34-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -282,6 +282,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 ![Historique de posture réseau — traçabilité d'audit : chaque **évolution réelle** de la surface d'administration est journalisée dans une table **append-only** `network_posture_history` (RLS forcée, contrôle 19), affichée du plus récent au plus ancien avec la date, l'état et la plage. **Change-log, pas heartbeat** : le service n'écrit une entrée que si la posture change (surface/plage) — le timer horaire qui renvoie la même valeur n'ajoute rien. Endpoint `GET /v1/admin/network-posture/history` (contrat OpenAPI), cloisonné par tenant. e2e : 3 changements pour 5 écritures + isolation. API : 421 ; portail : 211](vigie/docs/screenshots/posture_history.png)
 
 ![Boucle fermée posture réseau SENTINEL → portail — la surface d'administration mesurée par SENTINEL (récap pare-feu) alimente désormais la tuile de score du portail **de bout en bout** : `PUT /v1/admin/network-posture` (tenant_id depuis l'identité, jamais le corps ; upsert dans la table `network_posture` à **RLS forcée, fail-closed**) → `GET` → tuile de score (ouverte à tous / restreinte / inconnue, sens porté par le texte). **404 quand rien n'est remonté** (dégradation honnête, pas de valeur par défaut) ; contrat OpenAPI mis à jour dans le même changement (contracts-first). Non-régression : e2e API (7), **RLS 18 contrôles** (dont posture réseau). Scale 155 · API 414 · portail 209](vigie/docs/screenshots/network_posture_loop.png)
+
+![Rapport exécutif — **historique de posture figé** dans l'instantané mensuel : le rapport embarque désormais le journal des changements de la surface d'administration (10 derniers), **figé à la génération**. L'instantané mensuel étant scellé (digest, au plus un par (tenant, période), jamais réécrit), l'historique y est **immuable** — preuve d'audit pour l'autorité. Lu à tous les niveaux : tuile → note → synthèse → constats → historique figé. Non-régression : 2 tests (`report-summary`). API : 423 tests](vigie/docs/screenshots/report_posture_history.png)
 
 ![Rapport exécutif — la posture réseau dans la **synthèse narrative** : la surface d'administration remonte désormais dans les 3-5 lignes déterministes de la synthèse (lecture direction immédiate), pas seulement dans la liste de constats. Une surface ouverte affiche « Exposition : surface d'administration ouverte à tous (SSH 22 + API 55000) — exposition structurelle à restreindre, elle pèse sur la note » ; une surface restreinte indique la conformité ; aucune ligne si la posture est inconnue/non remontée. Synthèse pure et déterministe (mêmes entrées → même texte). Non-régression : 3 tests (`report-summary`). API : 419 tests](vigie/docs/screenshots/report_narrative.png)
 
