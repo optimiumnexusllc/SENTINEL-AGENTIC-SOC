@@ -34,6 +34,17 @@ interface PlaybookSpec {
   title: string;
   trigger: (ctx: FindingContext) => boolean;
   actions: ActionSpec[];
+  // Jetons de ruleGroups (rule_id ou technique) auxquels ce playbook répond. Déclaratif,
+  // consommé par le portail pour relier chaque chaîne de détection à sa réponse ; un test
+  // vérifie qu'il reste cohérent avec `trigger`. Absent pour les playbooks déclenchés par un
+  // drapeau (données personnelles) ou une bande de vulnérabilité, non par un groupe de règle.
+  respondsTo?: readonly string[];
+}
+
+export interface PlaybookCatalogEntry {
+  id: string;
+  title: string;
+  respondsTo: readonly string[];
 }
 
 export interface EvaluatedAction {
@@ -70,6 +81,7 @@ const CATALOG: PlaybookSpec[] = [
   {
     id: 'pb-ransomware',
     title: 'Réponse rançongiciel / compromission grave',
+    respondsTo: ['ransomware'],
     trigger: (c) => c.kind === 'incident' && (c.ruleGroups.includes('ransomware') || c.severity === 'S1'),
     actions: [
       { kind: 'isolate_host', description: 'Isoler l’hôte du réseau', risk: 'high', guard: requireAgent },
@@ -81,6 +93,7 @@ const CATALOG: PlaybookSpec[] = [
   {
     id: 'pb-defense-evasion',
     title: 'Altération des défenses (aveuglement du SOC)',
+    respondsTo: ['defense_evasion'],
     trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('defense_evasion'),
     actions: [
       { kind: 'isolate_host', description: 'Isoler l’hôte (défenses altérées)', risk: 'high', guard: requireAgent },
@@ -92,6 +105,7 @@ const CATALOG: PlaybookSpec[] = [
   {
     id: 'pb-foothold',
     title: 'Prise de pied (persistance établie après exécution)',
+    respondsTo: ['persistence'],
     trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('persistence'),
     actions: [
       { kind: 'inspect_persistence', description: 'Inspecter la tâche/service/clé de persistance', risk: 'low' },
@@ -104,6 +118,7 @@ const CATALOG: PlaybookSpec[] = [
   {
     id: 'pb-exfiltration',
     title: 'Exfiltration de données',
+    respondsTo: ['T1041'],
     trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('T1041'),
     actions: [
       { kind: 'block_egress', description: 'Bloquer le flux sortant suspect', risk: 'high', guard: requireAgent },
@@ -116,6 +131,7 @@ const CATALOG: PlaybookSpec[] = [
   {
     id: 'pb-lateral-movement',
     title: 'Déplacement latéral',
+    respondsTo: ['T1021'],
     trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('T1021'),
     actions: [
       { kind: 'disable_account', description: 'Désactiver le compte utilisé', risk: 'high', guard: requireSevere },
@@ -128,6 +144,7 @@ const CATALOG: PlaybookSpec[] = [
   {
     id: 'pb-privilege-escalation',
     title: 'Élévation de privilèges',
+    respondsTo: ['T1068', 'T1548'],
     trigger: (c) => c.kind === 'incident' && (c.ruleGroups.includes('T1068') || c.ruleGroups.includes('T1548')),
     actions: [
       { kind: 'disable_account', description: 'Désactiver le compte élevé', risk: 'high', guard: requireSevere },
@@ -172,4 +189,13 @@ export function evaluate(ctx: FindingContext): EvaluatedPlaybook[] {
     title: pb.title,
     actions: pb.actions.map((a) => decide(a, ctx)),
   }));
+}
+
+/**
+ * Projection déclarative du catalogue : id, titre et jetons de ruleGroups auxquels chaque
+ * playbook répond. Source de vérité pour relier une chaîne de détection à sa réponse ; le
+ * miroir versionné côté portail (soar-catalog.json) est comparé à cette projection par un test.
+ */
+export function playbookCatalog(): readonly PlaybookCatalogEntry[] {
+  return CATALOG.map((pb) => ({ id: pb.id, title: pb.title, respondsTo: pb.respondsTo ?? [] }));
 }

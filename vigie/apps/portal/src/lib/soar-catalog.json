@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "playbooks": [
+    { "id": "pb-ransomware", "title": "Réponse rançongiciel / compromission grave", "respondsTo": ["ransomware"] },
+    { "id": "pb-defense-evasion", "title": "Altération des défenses (aveuglement du SOC)", "respondsTo": ["defense_evasion"] },
+    { "id": "pb-foothold", "title": "Prise de pied (persistance établie après exécution)", "respondsTo": ["persistence"] },
+    { "id": "pb-exfiltration", "title": "Exfiltration de données", "respondsTo": ["T1041"] },
+    { "id": "pb-lateral-movement", "title": "Déplacement latéral", "respondsTo": ["T1021"] },
+    { "id": "pb-privilege-escalation", "title": "Élévation de privilèges", "respondsTo": ["T1068", "T1548"] },
+    { "id": "pb-data-breach", "title": "Violation de données personnelles", "respondsTo": [] },
+    { "id": "pb-critical-vuln", "title": "Vulnérabilité critique", "respondsTo": [] }
+  ]
+}

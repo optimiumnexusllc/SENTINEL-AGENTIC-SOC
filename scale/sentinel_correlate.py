@@ -206,19 +206,27 @@ def _chain3(const, technique):
 # techniques parentes qu'un detecteur peut emettre (pour compter honnetement les detections
 # d'une chaine, pas seulement celles portant la technique representative). Les ensembles sont
 # disjoints entre chaines, ce qui garantit un comptage non ambigu.
+# `rule_id` = groupe de regle emis par le detecteur (cle de liaison avec les playbooks SOAR,
+# dont le declencheur teste ruleGroups). Les tokens d'une chaine (rule_id + techniques)
+# permettent au portail d'associer chaque chaine a son playbook de reponse, sans dérive.
 CORRELATION_CHAINS = (
     {"id": "credential", "technique": PARENT_TECHNIQUE, "tactic": "TA0006",
-     "severity": "high", "label": "attaque sur identifiants",
+     "severity": "high", "label": "attaque sur identifiants", "rule_id": "authentication_success",
      "techniques": (PARENT_TECHNIQUE, _COMPROMISE[0])},
     {"id": "foothold", **_chain3(_FOOTHOLD, PERSISTENCE_TECHNIQUES[0]),
-     "techniques": tuple(PERSISTENCE_TECHNIQUES)},
+     "rule_id": "persistence", "techniques": tuple(PERSISTENCE_TECHNIQUES)},
     {"id": "privilege_chain", **_chain3(_PRIV_CHAIN, ESCALATION_TECHNIQUES[0]),
-     "techniques": tuple(ESCALATION_TECHNIQUES)},
-    {"id": "defense_evasion", **_chain4(_DEFENSE_EVASION), "techniques": (_DEFENSE_EVASION[0],)},
-    {"id": "lateral_movement", **_chain4(_LATERAL), "techniques": (_LATERAL[0],)},
-    {"id": "exfiltration", **_chain4(_EXFIL), "techniques": (_EXFIL[0],)},
-    {"id": "ransomware", **_chain4(_RANSOMWARE), "techniques": (_RANSOMWARE[0],)},
-    {"id": "restoration_inhibition", **_chain4(_RESTORE_INHIBIT), "techniques": (_RESTORE_INHIBIT[0],)},
+     "rule_id": "privilege_escalation", "techniques": tuple(ESCALATION_TECHNIQUES)},
+    {"id": "defense_evasion", **_chain4(_DEFENSE_EVASION),
+     "rule_id": "defense_evasion", "techniques": (_DEFENSE_EVASION[0],)},
+    {"id": "lateral_movement", **_chain4(_LATERAL),
+     "rule_id": "authentication_success", "techniques": (_LATERAL[0],)},
+    {"id": "exfiltration", **_chain4(_EXFIL),
+     "rule_id": "network_egress", "techniques": (_EXFIL[0],)},
+    {"id": "ransomware", **_chain4(_RANSOMWARE),
+     "rule_id": "ransomware", "techniques": (_RANSOMWARE[0],)},
+    {"id": "restoration_inhibition", **_chain4(_RESTORE_INHIBIT),
+     "rule_id": "ransomware", "techniques": (_RESTORE_INHIBIT[0],)},
 )
 
 

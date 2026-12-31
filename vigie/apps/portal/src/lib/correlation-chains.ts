@@ -17,6 +17,7 @@ export interface CorrelationChain {
   label: string;
   technique: string;
   techniques: readonly string[];
+  ruleId: string;
   tactic: string;
   tacticLabel: string;
   severity: ChainSeverity;
@@ -36,6 +37,7 @@ const CHAINS: readonly CorrelationChain[] = chainsData.chains.map((c) => ({
   label: c.label,
   technique: c.technique,
   techniques: c.techniques,
+  ruleId: c.rule_id,
   tactic: c.tactic,
   tacticLabel: c.tactic_label,
   severity: c.severity === 'critical' ? 'critical' : 'high',

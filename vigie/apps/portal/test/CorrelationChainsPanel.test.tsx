@@ -21,6 +21,13 @@ describe('CorrelationChainsPanel', () => {
     expect(within(region).getAllByText('Élevée').length).toBeGreaterThan(0);
   });
 
+  it('affiche le playbook de réponse associé à chaque chaîne', () => {
+    render(<CorrelationChainsPanel />);
+    const region = screen.getByRole('region', { name: 'Chaînes de corrélation XDR' });
+    expect(within(region).getByText('→ Altération des défenses (aveuglement du SOC)')).toBeInTheDocument();
+    expect(within(region).getByText('→ Exfiltration de données')).toBeInTheDocument();
+  });
+
   it('en mode observé, affiche le nombre de chaînes actives et les compteurs', () => {
     render(
       <CorrelationChainsPanel

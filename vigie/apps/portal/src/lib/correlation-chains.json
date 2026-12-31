@@ -11,6 +11,7 @@
         "T1053",
         "T1543"
       ],
+      "rule_id": "persistence",
       "tactic": "TA0003",
       "tactic_label": "Persistance",
       "severity": "high"
@@ -23,6 +24,7 @@
         "T1068",
         "T1548"
       ],
+      "rule_id": "privilege_escalation",
       "tactic": "TA0004",
       "tactic_label": "Elevation de privileges",
       "severity": "critical"
@@ -34,6 +36,7 @@
       "techniques": [
         "T1562"
       ],
+      "rule_id": "defense_evasion",
       "tactic": "TA0005",
       "tactic_label": "Evasion defensive",
       "severity": "high"
@@ -46,6 +49,7 @@
         "T1110",
         "T1078"
       ],
+      "rule_id": "authentication_success",
       "tactic": "TA0006",
       "tactic_label": "Acces aux identifiants",
       "severity": "high"
@@ -57,6 +61,7 @@
       "techniques": [
         "T1021"
       ],
+      "rule_id": "authentication_success",
       "tactic": "TA0008",
       "tactic_label": "Deplacement lateral",
       "severity": "high"
@@ -68,6 +73,7 @@
       "techniques": [
         "T1041"
       ],
+      "rule_id": "network_egress",
       "tactic": "TA0010",
       "tactic_label": "Exfiltration",
       "severity": "critical"
@@ -79,6 +85,7 @@
       "techniques": [
         "T1486"
       ],
+      "rule_id": "ransomware",
       "tactic": "TA0040",
       "tactic_label": "Impact",
       "severity": "critical"
@@ -90,6 +97,7 @@
       "techniques": [
         "T1490"
       ],
+      "rule_id": "ransomware",
       "tactic": "TA0040",
       "tactic_label": "Impact",
       "severity": "critical"

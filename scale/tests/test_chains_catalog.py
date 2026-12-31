@@ -17,7 +17,7 @@ class TestChainsCatalog(unittest.TestCase):
 
     def test_each_entry_well_formed(self):
         for c in sc.CORRELATION_CHAINS:
-            for field in ("id", "technique", "techniques", "tactic", "severity", "label"):
+            for field in ("id", "technique", "techniques", "rule_id", "tactic", "severity", "label"):
                 self.assertIn(field, c)
             self.assertTrue(c["technique"].startswith("T1"))
             self.assertTrue(c["tactic"].startswith("TA00") or c["tactic"] == "TA0040")

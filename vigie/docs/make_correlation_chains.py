@@ -30,36 +30,45 @@ def t(x, y, c, s, size=12, mono=False, weight="400"):
 
 # Compteurs observes simules (couverture d'un tenant) pour illustrer le mode observe.
 COUNTS = {"defense_evasion": 3, "exfiltration": 1, "credential": 5, "foothold": 2}
+# Reponse SOAR par chaine (miroir de soar-catalog.json).
+RESPONSE = {
+    "foothold": "pb-foothold", "privilege_chain": "pb-privilege-escalation",
+    "defense_evasion": "pb-defense-evasion", "lateral_movement": "pb-lateral-movement",
+    "exfiltration": "pb-exfiltration", "ransomware": "pb-ransomware",
+    "restoration_inhibition": "pb-ransomware", "credential": None,
+}
 rr = ""
-y = 180
+y = 178
 for c in chains:
     cnt = COUNTS.get(c["id"], 0)
     active = cnt > 0
     stroke = "#22D3EE" if active else ("#F87171" if c["severity"] == "critical" else "#24324a")
     fill = "#0c1a24" if active else "#0b1220"
+    pb = RESPONSE.get(c["id"])
     rr += f'<rect x="60" y="{y-18}" width="1060" height="26" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="1"/>'
     rr += f'<rect x="60" y="{y-18}" width="4" height="26" fill="{stroke}"/>'
-    rr += t(78, y, SUB, c["tactic_label"], 10, False)
-    rr += t(330, y, INK, c["label"], 11, False, "600")
-    rr += t(820, y, SUB, ", ".join(c["techniques"]), 9.3, True)
-    rr += t(1040, y, CYAN if active else SUB, str(cnt) if active else "—", 11, True, "700")
-    y += 34
+    rr += t(78, y, SUB, c["tactic_label"], 9.5, False)
+    rr += t(300, y, INK, c["label"], 10.5, False, "600")
+    rr += t(660, y, SUB, c["technique"], 9.3, True)
+    rr += t(748, y, VIOLET if pb else "#49566b", (f"-> {pb}" if pb else "— aucune"), 9.3, True, "700" if pb else "400")
+    rr += t(1055, y, CYAN if active else SUB, str(cnt) if active else "—", 11, True, "700")
+    y += 33
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
-{t(40, 46, INK, "Portail : couverture observee des chaines de correlation XDR", 21, False, "700")}
-{t(40, 72, SUB, "Capacite + couverture observee du tenant : nb de declenchements par chaine, compte sur l'ENSEMBLE de ses techniques. Source = export du moteur Scale (zero derive, CI).", 11)}
+{t(40, 46, INK, "Portail : detection -> reponse, chaines de correlation XDR", 21, False, "700")}
+{t(40, 72, SUB, "Chaque chaine, son nb de declenchements (tenant) ET son playbook de reponse SOAR. Liaison par jetons (rule_id + techniques) vs respondsTo, miroir verifie du moteur.", 10.6)}
 
 {box(48, 100, 1088, 56, CYAN)}
 {t(70, 126, CYAN, f"Chaines de correlation XDR — 4 active(s) sur {data['count']}", 15, False, "700")}
-{t(70, 146, SUB, "etape kill-chain · motif · ensemble de techniques · nb de declenchements (mode observe, tenant)", 10.3)}
+{t(70, 146, SUB, "etape kill-chain · motif · technique · reponse SOAR · nb de declenchements (tenant)", 10.3)}
 
 {rr}
 
 {box(48, 468, 1088, 72, VIOLET)}
-{t(72, 494, INK, "Couverture observee + source de verite unique", 12.5, False, "700")}
-{t(72, 516, SUB, "Le compteur additionne les detections sur l'ENSEMBLE des techniques de chaque chaine (ensembles disjoints) : credential compte T1110.* ET T1078, foothold T1547/T1053/T1543.", 10.3)}
-{t(72, 534, SUB, "Export de scale/sentinel_correlate.py, anti-derive en CI. Non-regression : 7 tests Scale + 12 tests portail. Scale 155, portail 202. v4.38.24.", 10.3)}
+{t(72, 494, INK, "Detection -> reponse de bout en bout, sans derive", 12.5, False, "700")}
+{t(72, 516, SUB, "7 des 8 chaines ont un playbook dedie (credential : aucune). La liaison lit soar-catalog.json, MIROIR du moteur SOAR verifie par un test API (respondsTo <-> trigger).", 10.3)}
+{t(72, 534, SUB, "Chaines exportees du moteur Scale (anti-derive CI). Non-regression : Scale 155, API 404, portail 207. v4.38.25.", 10.3)}
 </svg>'''
 
 out = os.path.join(HERE, "screenshots", "correlation_chains.png")

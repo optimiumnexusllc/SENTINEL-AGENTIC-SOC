@@ -1,8 +1,10 @@
 import type { ReactElement } from 'react';
 import type { DetectionItem } from '@/lib/types';
 import { buildChainCoverage, type ChainCoverageRow } from '@/lib/correlation-chains';
+import { responseForChain } from '@/lib/chain-response';
 
 const NONE = 0;
+const NO_RESPONSE = 'aucune réponse dédiée';
 
 function chainClass(row: ChainCoverageRow): string {
   if (row.active) return 'chain is-active';
@@ -39,6 +41,9 @@ export function CorrelationChainsPanel({ detections }: { detections?: readonly D
             <span className="chain-stage">{c.tacticLabel}</span>
             <span className="chain-label">{c.label}</span>
             <span className="chain-technique">{c.technique}</span>
+            <span className="chain-response" title={responseForChain(c)?.id ?? NO_RESPONSE}>
+              {responseForChain(c) === null ? '—' : `→ ${responseForChain(c)?.title}`}
+            </span>
             {observed ? (
               <span className="chain-count">{c.count > NONE ? c.count : '—'}</span>
             ) : (
