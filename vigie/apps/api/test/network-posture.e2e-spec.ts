@@ -103,4 +103,31 @@ describe('Posture réseau (surface d’administration remontée par SENTINEL)', 
       .set('Authorization', `Bearer ${await token(TENANT_A, ['analyst'])}`);
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
+
+  it('journalise l’historique seulement quand la posture change', async () => {
+    const admin = async (): Promise<string> => token(TENANT_B, ['admin']);
+    const put = async (surface: string, cidr: string | null): Promise<void> => {
+      await srv().put('/v1/admin/network-posture').set('Authorization', `Bearer ${await admin()}`).send({ admin_surface: surface, admin_cidr: cidr });
+    };
+    await put('restricted', '10.0.0.0/8'); // changement 1 (première remontée)
+    await put('restricted', '10.0.0.0/8'); // identique -> pas d'entrée
+    await put('open', null); // changement 2
+    await put('open', null); // identique -> pas d'entrée
+    await put('restricted', '172.16.0.0/12'); // changement 3
+
+    const hist = await srv().get('/v1/admin/network-posture/history').set('Authorization', `Bearer ${await admin()}`);
+    expect(hist.status).toBe(HttpStatus.OK);
+    const THREE = 3;
+    expect(hist.body).toHaveLength(THREE); // 3 changements, pas 5 écritures
+    expect(hist.body[0].admin_surface).toBe('restricted'); // plus récent d'abord
+    expect(hist.body[0].admin_cidr).toBe('172.16.0.0/12');
+  });
+
+  it('isole l’historique par tenant (A ne voit pas celui de B)', async () => {
+    const res = await srv().get('/v1/admin/network-posture/history').set('Authorization', `Bearer ${await token(TENANT_A, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    // A n'a enregistré que les changements de ses propres tests (open puis null cidr) : aucun de B.
+    const surfaces = (res.body as Array<{ admin_cidr: string | null }>).map((e) => e.admin_cidr);
+    expect(surfaces).not.toContain('172.16.0.0/12');
+  });
 });

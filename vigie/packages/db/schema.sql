@@ -295,6 +295,18 @@ CREATE TABLE network_posture (
   updated_at     timestamptz NOT NULL DEFAULT now()
 );
 
+-- Journal des CHANGEMENTS de posture (append-only) : une ligne par evolution reelle
+-- de la surface d'administration (pas a chaque heartbeat), pour la tracabilite d'audit.
+CREATE TABLE network_posture_history (
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tenant_id      uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  admin_surface  text NOT NULL CHECK (admin_surface IN ('open','restricted','unknown')),
+  admin_cidr     text,
+  recorded_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX network_posture_history_tenant_time
+  ON network_posture_history (tenant_id, recorded_at DESC);
+
 CREATE TABLE billing_plan (
   tenant_id            uuid PRIMARY KEY REFERENCES tenant(id) ON DELETE CASCADE,
   currency             text NOT NULL DEFAULT 'EUR' CHECK (currency ~ '^[A-Z]{3}$'),
@@ -370,7 +382,7 @@ CREATE INDEX webhook_delivery_tenant_at ON webhook_delivery (tenant_id, at DESC)
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','webhook_delivery','tenant_profile','playbook_run','playbook_action','billing_plan','network_posture','ingest_receipt','report_issuance','report_snapshot']
+  FOREACH t IN ARRAY ARRAY['app_user','asset','vulnerability','incident','audit_log','notification','webhook_delivery','tenant_profile','playbook_run','playbook_action','billing_plan','network_posture','network_posture_history','ingest_receipt','report_issuance','report_snapshot']
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

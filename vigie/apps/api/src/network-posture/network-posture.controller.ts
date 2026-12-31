@@ -5,6 +5,7 @@ import {
   NetworkPostureService,
   type AdminSurface,
   type NetworkPosture,
+  type NetworkPostureEvent,
   type NetworkPostureInput,
 } from './network-posture.service';
 
@@ -64,5 +65,11 @@ export class NetworkPostureController {
   set(@Req() req: AuthedRequest, @Body() body: unknown): Promise<NetworkPosture> {
     const tenant = requireAdmin(req);
     return this.svc.set(tenant, parseInput(body));
+  }
+
+  // Journal d'audit des changements de posture (du plus récent au plus ancien).
+  @Get('network-posture/history')
+  historyList(@Req() req: AuthedRequest): Promise<NetworkPostureEvent[]> {
+    return this.svc.history(requireAdmin(req));
   }
 }

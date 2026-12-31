@@ -15,6 +15,15 @@ export type NetworkPostureInput = {
   admin_cidr: string | null;
 };
 
+export interface NetworkPostureEvent {
+  admin_surface: AdminSurface;
+  admin_cidr: string | null;
+  recorded_at: string;
+}
+
+const HISTORY_DEFAULT_LIMIT = 20;
+const HISTORY_MAX_LIMIT = 100;
+
 /**
  * Posture réseau d'un tenant (surface d'administration remontée par SENTINEL).
  * Singleton par tenant : lecture et upsert, tenant-scopés (RLS). `tenant_id` vient
@@ -38,9 +47,20 @@ export class NetworkPostureService {
   }
 
   // Upsert sous le contexte RLS du tenant : tenant_id = app_tenant() (WITH CHECK).
+  // Journalise un evenement d'historique UNIQUEMENT quand la posture change reellement
+  // (surface ou plage differente, ou premiere remontee), pas a chaque heartbeat du timer.
   set(tenantId: string, input: NetworkPostureInput): Promise<NetworkPosture> {
-    return this.db.withTenant(tenantId, async (c: PoolClient) =>
-      (
+    return this.db.withTenant(tenantId, async (c: PoolClient) => {
+      const previous = (
+        await c.query<{ admin_surface: AdminSurface; admin_cidr: string | null }>(
+          `SELECT admin_surface, admin_cidr FROM network_posture LIMIT 1`,
+        )
+      ).rows[0];
+      const changed =
+        previous === undefined ||
+        previous.admin_surface !== input.admin_surface ||
+        previous.admin_cidr !== input.admin_cidr;
+      const current = (
         await c.query<NetworkPosture>(
           `INSERT INTO network_posture (tenant_id, admin_surface, admin_cidr)
              VALUES (app_tenant(), $1, $2)
@@ -51,7 +71,29 @@ export class NetworkPostureService {
            RETURNING admin_surface, admin_cidr, updated_at`,
           [input.admin_surface, input.admin_cidr],
         )
-      ).rows[0],
+      ).rows[0];
+      if (changed) {
+        await c.query(
+          `INSERT INTO network_posture_history (tenant_id, admin_surface, admin_cidr)
+             VALUES (app_tenant(), $1, $2)`,
+          [input.admin_surface, input.admin_cidr],
+        );
+      }
+      return current;
+    });
+  }
+
+  // Journal des changements de posture du tenant, du plus récent au plus ancien.
+  history(tenantId: string, limit = HISTORY_DEFAULT_LIMIT): Promise<NetworkPostureEvent[]> {
+    const capped = Math.min(Math.max(1, Math.trunc(limit)), HISTORY_MAX_LIMIT);
+    return this.db.withTenantRead(tenantId, async (c: PoolClient) =>
+      (
+        await c.query<NetworkPostureEvent>(
+          `SELECT admin_surface, admin_cidr, recorded_at FROM network_posture_history
+             ORDER BY recorded_at DESC, id DESC LIMIT $1`,
+          [capped],
+        )
+      ).rows,
     );
   }
 }

@@ -30,6 +30,7 @@ import type {
   PlaybookRunDetail,
   TenantProfile,
   NetworkPosture,
+  NetworkPostureEvent,
   TenantSummary,
   UsageStatement,
   Vulnerability,
@@ -226,6 +227,13 @@ export async function getNetworkPosture(token: string): Promise<NetworkPosture |
   if (res.status === HTTP_NOT_FOUND) return null;
   if (!isOk(res.status)) throw new Error(`API posture réseau a répondu ${res.status}`);
   return (await res.json()) as NetworkPosture;
+}
+
+// Journal des changements de posture réseau (audit), du plus récent au plus ancien.
+export async function getNetworkPostureHistory(token: string): Promise<NetworkPostureEvent[]> {
+  const res = await fetch(`${apiBase()}/v1/admin/network-posture/history`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API historique posture a répondu ${res.status}`);
+  return (await res.json()) as NetworkPostureEvent[];
 }
 
 export async function listAgents(token: string): Promise<Agent[]> {

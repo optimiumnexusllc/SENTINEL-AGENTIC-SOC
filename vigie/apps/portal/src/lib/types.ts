@@ -108,6 +108,12 @@ export interface NetworkPosture {
   admin_cidr: string | null;
 }
 
+export interface NetworkPostureEvent {
+  admin_surface: AdminSurface;
+  admin_cidr: string | null;
+  recorded_at: string;
+}
+
 export interface VulnRemediationSummary {
   at: string;
   mttr_minutes: number | null;

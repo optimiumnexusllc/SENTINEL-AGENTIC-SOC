@@ -412,6 +412,26 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+-- Contrôle 19 : le journal d'historique de posture (append-only) est cloisonné (RLS).
+-- A enregistre une entrée ; B ne la voit pas et ne peut pas en écrire pour A.
+SET ROLE vigie_app;
+SELECT set_config('app.tenant', '11111111-1111-1111-1111-111111111111', false); -- tenant A
+INSERT INTO network_posture_history(tenant_id, admin_surface, admin_cidr)
+  VALUES (app_tenant(), 'open', NULL);
+SELECT set_config('app.tenant', '22222222-2222-2222-2222-222222222222', false); -- tenant B
+DO $$ BEGIN
+  IF (SELECT count(*) FROM network_posture_history) <> 0 THEN
+    RAISE EXCEPTION 'FAIL network_posture_history RLS: B voit l''historique de A';
+  END IF;
+  BEGIN
+    INSERT INTO network_posture_history(tenant_id, admin_surface, admin_cidr)
+      VALUES ('11111111-1111-1111-1111-111111111111', 'open', NULL);
+    RAISE EXCEPTION 'FAIL WITH CHECK: historique cross-tenant accepté';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
 \echo '================================'
-\echo 'RLS ISOLATION TEST: OK (18 contrôles + rétention webhook)'
+\echo 'RLS ISOLATION TEST: OK (19 contrôles + rétention webhook)'
 \echo '================================'

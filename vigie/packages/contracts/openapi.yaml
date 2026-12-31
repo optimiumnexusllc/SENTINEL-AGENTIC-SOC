@@ -144,6 +144,14 @@ components:
           nullable: true
           description: Plage d'administration quand restricted ; null sinon.
         updated_at: { type: string, format: date-time }
+    NetworkPostureEvent:
+      type: object
+      description: Entrée du journal des changements de posture réseau.
+      required: [admin_surface, admin_cidr, recorded_at]
+      properties:
+        admin_surface: { type: string, enum: [open, restricted, unknown] }
+        admin_cidr: { type: string, nullable: true }
+        recorded_at: { type: string, format: date-time }
     TenantProfile:
       type: object
       description: Rôle réglementaire DÉCLARÉ du tenant (entrée analyste, non déduite).
@@ -2035,6 +2043,23 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NetworkPosture' } } } }
         '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /admin/network-posture/history:
+    get:
+      summary: Journal des changements de posture réseau du tenant (rôle admin)
+      description: >
+        Historique append-only : une entrée par évolution réelle de la surface
+        d'administration (pas à chaque remontée périodique). Du plus récent au plus
+        ancien. Cloisonné par tenant (RLS).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/NetworkPostureEvent' }
         '403': { $ref: '#/components/responses/Problem' }
 
   /playbook-runs:
