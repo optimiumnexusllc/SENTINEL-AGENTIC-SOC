@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.28-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.29-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -149,6 +149,8 @@ L'installation est **idempotente** : relancer `bootstrap.sh` reprend là où ell
 ![Posture admin au résumé post-install — la surface d'administration (SSH 22 + API 55000) est désormais remontée au résumé que l'opérateur conserve, pas seulement au preflight. `ADMIN_CIDR=any` (défaut) affiche `[!] OUVERTE A TOUS` avec la marche à suivre pour durcir ; une plage affiche `restreinte a <cidr>`. Nouvelle sous-commande `sentinel-soc firewall` pour réappliquer le pare-feu UFW après avoir restreint `ADMIN_CIDR`. Non-régression `tests/test_admin_posture.sh` : l'expression réelle du résumé est évaluée pour les deux états](docs/screenshots/admin_posture.png)
 
 ![Récapitulatif du pare-feu — après application, `sentinel-soc firewall` ne dit plus seulement « N règles » : il liste chaque port ouvert (22, 55000, 443, 80, 1514, 1515), sa source (`ADMIN_CIDR`/`USER_CIDR`/`AGENT_CIDR`) et sa posture (`[!] ouvert a tous` vs `restreint (<cidr>)`). Récapitulatif piloté par la configuration, donc vérifiable hors UFW par `tests/test_firewall_recap.sh`](docs/screenshots/firewall_recap.png)
+
+![`sentinel-soc report-posture` — fermeture **opérationnelle** de la boucle : l'installateur SENTINEL calcule la posture réseau depuis `ADMIN_CIDR` (`any` → `open`/`admin_cidr=null` ; une plage → `restricted` avec la plage) et la transmet au portail Vigie via `PUT /v1/admin/network-posture` (jeton `Bearer`, upsert tenant-scopé RLS, `tenant_id` depuis l'identité). **Dégradation honnête** : sans `VIGIE_API_URL`/`VIGIE_API_TOKEN`, la commande affiche le corps et n'échoue pas — l'installation ne dépend jamais de la disponibilité de Vigie. Non-régression `tests/test_report_posture.sh` (10/10)](docs/screenshots/report_posture.png)
 
 ![Durcissement du défaut ADMIN_CIDR — en installation **interactive**, si `ADMIN_CIDR=any`, l'opérateur est invité au préflight à saisir une plage (CIDR/IPv4 validé : octets + préfixe) ou à confirmer l'ouverture ; saisie invalide → re-demande (3 essais). Le chemin **non-interactif** (`curl|bash`, `--yes`, `--dry-run`) n'est **jamais** bloqué (trace `WARN` conservée). Couture `_is_interactive_install` testable sans pseudo-TTY. Non-régression `tests/test_admin_cidr_prompt.sh` (13/13)](docs/screenshots/admin_cidr_prompt.png)
 

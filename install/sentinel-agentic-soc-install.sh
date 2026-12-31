@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.28"
+readonly SENTINEL_VERSION="4.38.29"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15950,6 +15950,41 @@ cmd_lock_status() {
   fi
   is_true "${POC_MODE:-}" && { echo "  --- PoC ---"; cmd_poc_status; }
 }
+
+# Construit le corps JSON de posture reseau a partir d'ADMIN_CIDR : any/0.0.0.0/0 ->
+# surface "open" (admin_cidr null) ; une plage -> "restricted" avec la plage. Format aligne
+# sur le contrat Vigie PUT /v1/admin/network-posture.
+_posture_payload() {
+  local admin="${ADMIN_CIDR:-any}"
+  if [[ "$admin" == any || "$admin" == 0.0.0.0/0 ]]; then
+    printf '{"admin_surface":"open","admin_cidr":null}'
+  else
+    printf '{"admin_surface":"restricted","admin_cidr":"%s"}' "$admin"
+  fi
+}
+
+# Transmet la posture reseau mesuree au portail Vigie (ferme la boucle SENTINEL -> Vigie).
+# Sans VIGIE_API_URL / VIGIE_API_TOKEN configures, degrade honnetement : affiche le corps et
+# n'echoue pas (l'installation ne depend pas de Vigie).
+cmd_report_posture() {
+  local url="${VIGIE_API_URL:-}" tok="${VIGIE_API_TOKEN:-}" payload code
+  payload=$(_posture_payload)
+  if [[ -z "$url" || -z "$tok" ]]; then
+    warn "VIGIE_API_URL / VIGIE_API_TOKEN non configures : posture non transmise"
+    printf '  %-14s %s\n' "Corps" "$payload"
+    printf '  %-14s %s\n' "A configurer" "VIGIE_API_URL et VIGIE_API_TOKEN (puis sudo sentinel-soc report-posture)"
+    return 0
+  fi
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -X PUT \
+    -H "Authorization: Bearer ${tok}" -H "Content-Type: application/json" \
+    --data "$payload" "${url%/}/v1/admin/network-posture")
+  if [[ "$code" == "200" ]]; then
+    ok "posture reseau transmise a Vigie ($payload)"
+  else
+    warn "echec de transmission de la posture a Vigie (HTTP $code)"
+    return 1
+  fi
+}
 # active/desactive le verrouillage auto a chaud (persiste dans la conf + (dé)marre le timer)
 cmd_autolock() {
   local v=$1 conf="$SENTINEL_ETC/sentinel-soc.conf"
@@ -17844,6 +17879,7 @@ Commandes :
   scan-now           lance un scan Trivy immediat
   soar               (re)installe le moteur SOAR agentic (reponse orchestree)
   firewall           reapplique le pare-feu (UFW) selon ADMIN_CIDR (SSH 22 + API 55000)
+  report-posture     transmet la posture reseau (surface admin) au portail Vigie
   soar-list          actions de reponse en attente d'approbation
   soar-approve ID    approuve et execute une action de reponse
   soar-deny ID       refuse une action de reponse
@@ -17973,6 +18009,7 @@ main() {
     poc-lock) CURRENT_PHASE=lock; cmd_poc_lock ;;
     unlock) CURRENT_PHASE=unlock; cmd_unlock "${args[1]:-}" ;;
     lock-status) cmd_lock_status ;;
+    report-posture) cmd_report_posture ;;
     autolock) cmd_autolock "${args[1]:-}" ;;
     poc-hash) cmd_poc_hash ;;
     poc-status) cmd_poc_status ;;

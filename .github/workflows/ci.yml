@@ -123,6 +123,11 @@ jobs:
           shellcheck -S warning tests/test_firewall_drift.sh
           bash tests/test_firewall_drift.sh
 
+      - name: Report-posture — transmission posture reseau vers Vigie (non-regression)
+        run: |
+          shellcheck -S warning tests/test_report_posture.sh
+          bash tests/test_report_posture.sh
+
       - name: Commande 'check' — diagnostic preflight lecture seule
         run: |
           shellcheck -S warning tests/test_check_command.sh
