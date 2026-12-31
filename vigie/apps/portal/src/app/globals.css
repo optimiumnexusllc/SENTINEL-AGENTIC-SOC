@@ -536,3 +536,12 @@ body {
 .chains-list .chain.is-active { border-left-color: #22D3EE; background: #0c1a24; }
 .chains-list .chain-count { text-align: right; font-family: var(--font-mono, monospace); color: #22D3EE; font-weight: 700; }
 .chains-list .chain-response { color: #A78BFA; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coverage-summary { margin-top: 1.5rem; }
+.coverage-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.9rem; }
+.coverage-table th, .coverage-table td { text-align: left; padding: 0.35rem 0.6rem; border-bottom: 1px solid #24324a; }
+.coverage-table thead th { color: #9bb3c7; font-weight: 600; border-bottom: 2px solid #24324a; }
+.coverage-table .mono { font-family: var(--font-mono, monospace); color: #22D3EE; }
+@media print {
+  .coverage-table th, .coverage-table td { border-bottom: 1px solid #999; color: #000; }
+  .coverage-table .mono { color: #000; }
+}
