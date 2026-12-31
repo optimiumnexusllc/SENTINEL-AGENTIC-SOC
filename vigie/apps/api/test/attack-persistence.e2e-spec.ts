@@ -77,4 +77,16 @@ describe('Persistance d’attaque (pénalité de scorecard, bout en bout)', () =
     expect(res.body.chains[0].count).toBe(TWO);
     expect(res.body.chains[0].span_days).toBeGreaterThanOrEqual(TWO);
   });
+
+  it('remonte la menace dans la synthèse du rapport exécutif (lecture direction)', async () => {
+    const token = await oidc.sign({ sub: 'u', tenant: TENANT, roles: ['analyst'] });
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/report')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    const menace = res.body.summary.some(
+      (line: string) => line.includes('Menace') && line.includes('T1110'),
+    );
+    expect(menace).toBe(true);
+  });
 });

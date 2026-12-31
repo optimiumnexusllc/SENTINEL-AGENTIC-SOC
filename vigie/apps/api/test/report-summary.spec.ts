@@ -67,3 +67,43 @@ describe('rapport exécutif — historique de posture figé', () => {
     expect(buildExecutiveReport(reportInput(null), NOW).posture_history).toHaveLength(0);
   });
 });
+
+describe('synthèse narrative — menace (campagne persistante)', () => {
+  const DETECTION_COUNT = 3;
+  const TWO_CAMPAIGNS = 2;
+  const chain = (technique: string, spanDays: number, lastIso: string) => ({
+    technique, first_seen: '2026-05-01T00:00:00.000Z', last_seen: lastIso, span_days: spanDays, count: DETECTION_COUNT,
+  });
+
+  it('nomme la campagne active (technique + durée) dans la narrative direction', () => {
+    const SPAN = 2;
+    const report = buildExecutiveReport(
+      { ...reportInput(null), attackPersistence: { count: 1, chains: [chain('T1110', SPAN, '2026-05-30T00:00:00.000Z')] } },
+      NOW,
+    );
+    expect(matches(report.summary, 'Menace : campagne d’attaque active sur T1110 depuis 2 j')).toBe(true);
+    expect(matches(report.summary, 'compromission possible en cours')).toBe(true);
+  });
+
+  it('agrège plusieurs campagnes en nommant la plus récemment active', () => {
+    const SPAN_A = 9;
+    const SPAN_B = 4;
+    const report = buildExecutiveReport(
+      {
+        ...reportInput(null),
+        attackPersistence: {
+          count: TWO_CAMPAIGNS,
+          chains: [chain('T1041', SPAN_A, '2026-05-31T10:00:00.000Z'), chain('T1110', SPAN_B, '2026-05-28T10:00:00.000Z')],
+        },
+      },
+      NOW,
+    );
+    expect(matches(report.summary, '2 campagnes d’attaque actives (la plus récente sur T1041 depuis 9 j)')).toBe(true);
+  });
+
+  it('aucune ligne « Menace » sans campagne persistante', () => {
+    expect(matches(buildExecutiveReport(reportInput(null), NOW).summary, 'Menace :')).toBe(false);
+    const empty = buildExecutiveReport({ ...reportInput(null), attackPersistence: { count: 0, chains: [] } }, NOW);
+    expect(matches(empty.summary, 'Menace :')).toBe(false);
+  });
+});

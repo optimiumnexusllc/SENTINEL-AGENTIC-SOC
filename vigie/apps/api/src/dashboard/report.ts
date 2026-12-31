@@ -11,6 +11,7 @@ import type { IncidentSlaSummary } from '../incidents/incident-sla';
 import type { SlaSummary } from '../vulnerabilities/sla';
 import type { LifecycleSummary } from '../incidents/incident-lifecycle';
 import type { RemediationSummary } from '../vulnerabilities/remediation';
+import type { AttackPersistence } from './attack-persistence';
 
 const MONTHS_IN_YEAR = 12;
 const PERIOD_PAD = 2;
@@ -43,6 +44,8 @@ export interface ReportInput {
   readonly networkAdminSurface?: AdminSurface | null;
   // Journal des changements de posture connus à la génération (preuve d'audit figée).
   readonly postureHistory?: readonly NetworkPostureEvent[];
+  // Campagnes d'attaque persistantes (contrôle déterministe) ; pour la ligne « Menace ».
+  readonly attackPersistence?: AttackPersistence | null;
 }
 
 export interface ExecutiveReport {
@@ -79,9 +82,23 @@ export interface ExecutiveReport {
 const PRIORITY_BAND = 'P1';
 const OPEN_SURFACE: AdminSurface = 'open';
 const RESTRICTED_SURFACE: AdminSurface = 'restricted';
+const NO_THREAT = 0;
+const SINGLE_THREAT = 1;
 
 function fmtMinutes(m: number | null): string {
   return m === null ? 'non mesuré' : `${m} min`;
+}
+
+// Ligne « Menace » pour la synthèse direction : nomme la campagne la plus récemment active
+// (chains triées) et, le cas échéant, le nombre total. null si aucune campagne persistante.
+function threatLine(persistence: AttackPersistence | null): string | null {
+  if (persistence === null || persistence.count === NO_THREAT) return null;
+  const top = persistence.chains[0];
+  const head =
+    persistence.count === SINGLE_THREAT
+      ? `campagne d’attaque active sur ${top.technique} depuis ${top.span_days} j`
+      : `${persistence.count} campagnes d’attaque actives (la plus récente sur ${top.technique} depuis ${top.span_days} j)`;
+  return `Menace : ${head} — compromission possible en cours, à investiguer.`;
 }
 
 /**
@@ -101,6 +118,10 @@ function buildSummary(input: ReportInput): string[] {
   if (p1Overdue > 0) {
     lines.push(`Priorité : ${p1Overdue} vulnérabilité(s) P1 hors délai de remédiation — à traiter sans attendre.`);
   }
+  // Menace active : une campagne d'attaque persistante est le signal le plus pressant pour
+  // la direction — avant même l'exposition structurelle.
+  const threat = threatLine(input.attackPersistence ?? null);
+  if (threat !== null) lines.push(threat);
   // Posture réseau : remonter la surface d'administration dans la narrative (lecture
   // direction immédiate), pas seulement dans la liste de constats.
   const surface = input.networkAdminSurface ?? null;

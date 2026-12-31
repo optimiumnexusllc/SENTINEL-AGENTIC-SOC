@@ -231,18 +231,22 @@ export class DashboardService {
    */
   attackPersistence(tenant: string): Promise<AttackPersistence> {
     const nowMs = Date.now();
-    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
-      const rows = (
-        await c.query<{ ref: string; aware_at: Date | null }>(
-          `SELECT ref, aware_at FROM incident WHERE ref LIKE 'SENTINEL-%'`,
-        )
-      ).rows;
-      const detections: PersistenceDetection[] = rows.map((r) => ({
-        mitre: parseDetectionRef(r.ref).mitre,
-        aware_at: r.aware_at === null ? null : r.aware_at.toISOString(),
-      }));
-      return summarizeAttackPersistence(detections, nowMs);
-    });
+    return this.db.withTenantRead(tenant, (c: PoolClient) => this.persistenceOn(c, nowMs));
+  }
+
+  /** Calcul des chaînes persistantes sur un client RLS donné (source unique, réutilisée par
+   * l'endpoint analyste ET la ligne « Menace » du rapport — pas de double vérité). */
+  private async persistenceOn(c: PoolClient, nowMs: number): Promise<AttackPersistence> {
+    const rows = (
+      await c.query<{ ref: string; aware_at: Date | null }>(
+        `SELECT ref, aware_at FROM incident WHERE ref LIKE 'SENTINEL-%'`,
+      )
+    ).rows;
+    const detections: PersistenceDetection[] = rows.map((r) => ({
+      mitre: parseDetectionRef(r.ref).mitre,
+      aware_at: r.aware_at === null ? null : r.aware_at.toISOString(),
+    }));
+    return summarizeAttackPersistence(detections, nowMs);
   }
 
   /**
@@ -298,6 +302,7 @@ export class DashboardService {
            ORDER BY recorded_at DESC, id DESC LIMIT ${REPORT_POSTURE_HISTORY_LIMIT}`,
       )
     ).rows;
+    const attackPersistence = await this.persistenceOn(c, nowMs);
     return buildExecutiveReport(
       {
         tenant,
@@ -309,6 +314,7 @@ export class DashboardService {
         remediation: input.remediation,
         networkAdminSurface: input.networkAdminSurface,
         postureHistory,
+        attackPersistence,
       },
       nowMs,
     );
