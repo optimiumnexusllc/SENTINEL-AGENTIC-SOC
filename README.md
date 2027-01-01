@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.72-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.73-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -413,6 +413,8 @@ La plateforme ne se contente pas de détecter : elle aide à **tenir les délais
 - **Cadence commune 24 h / 72 h / rapport final** (CRA + NIS2) calculée automatiquement.
 - **Minuteur réglementaire** dans la console (onglet Incidents) : statut par échéance, liens EUR-Lex.
 - **Export du dossier de notification** pré-rempli depuis l'incident (format machine-readable, CRA art. 14(8)).
+
+![KPI « prochaine échéance réglementaire » sur le tableau de bord — la rangée de tuiles gagne une tuile dédiée, dérivée de la **synthèse serveur** (`summarizeDeadlines`) : le **temps avant la prochaine notification due** (ex. « 3 h ») ou, s'il y en a, le **nombre d'échéances dépassées** (« 2 dépassée(s) »). Passe en **tone d'alerte** quand une échéance est imminente (≤ 6 h) ou dépassée, le sens porté par le **texte** (WCAG). **Même source** que le bandeau de `LiveDeadlines` et le détail par régime — une seule vérité. **Dégradation honnête** : la tuile est **omise** si le service regtimer est indisponible (pas de tuile factice) ou si rien n'est en attente. Non-régression : portail 253](vigie/docs/screenshots/kpi_deadline.png)
 - **Priorisation des vulnérabilités** CVSS × EPSS × KEV + **VEX CycloneDX** sur données CVE réelles citées (NVD/FIRST/CISA).
 
 ```bash

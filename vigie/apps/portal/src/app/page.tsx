@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getAttackPersistence, getScoreTrend, getReportSnapshots, getNetworkPosture, getNetworkPostureHistory, getPendingApprovals, getAttackBreadth } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getAttackPersistence, getScoreTrend, getReportSnapshots, getNetworkPosture, getNetworkPostureHistory, getPendingApprovals, getAttackBreadth, getOpenDeadlines } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { auth } from '@/auth';
 import { approveFromQueueAction, rejectFromQueueAction } from './actions';
@@ -18,7 +18,7 @@ import { ActiveCampaignsPanel } from '@/components/ActiveCampaignsPanel';
 import { MultiStageCampaignsPanel } from '@/components/MultiStageCampaignsPanel';
 import { ApprovalQueuePanel } from '@/components/ApprovalQueuePanel';
 import { PostureHistory } from '@/components/PostureHistory';
-import type { Worklist, Scorecard, Notification, DetectionsView, AttackPersistence, ScoreTrend, ReportSnapshotMeta, NetworkPosture, NetworkPostureEvent, PendingApprovals, AttackBreadth } from '@/lib/types';
+import type { Worklist, Scorecard, Notification, DetectionsView, AttackPersistence, ScoreTrend, ReportSnapshotMeta, NetworkPosture, NetworkPostureEvent, PendingApprovals, AttackBreadth, OpenDeadlines } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -133,6 +133,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     }
   };
   const breadth = await safeBreadth();
+  const safeDeadlines = async (): Promise<OpenDeadlines | null> => {
+    try {
+      return await getOpenDeadlines(token);
+    } catch {
+      return null;
+    }
+  };
+  const deadlines = await safeDeadlines();
   const session = await auth();
   const canDecide = session?.roles?.includes(RESPONDER) ?? false;
   const approvalParam = (await searchParams).approval;
@@ -172,7 +180,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       )}
       <CorrelationChainsPanel detections={detections ? detections.detections : []} />
       {detections && detections.detections.length > 0 && <DetectionsPanel view={detections} />}
-      <KpiTiles summary={summary} />
+      <KpiTiles summary={summary} deadlines={deadlines?.summary ?? null} />
     </section>
   );
 }

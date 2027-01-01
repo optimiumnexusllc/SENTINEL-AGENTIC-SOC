@@ -42,4 +42,30 @@ describe('KpiTiles', () => {
     // Aucune tuile en alerte quand rien n'est en attente.
     expect(screen.getByText('Actions à approuver').closest('.kpi')?.getAttribute('data-tone')).toBeNull();
   });
+
+  it('ajoute la tuile « prochaine échéance régl. » depuis la synthèse serveur', () => {
+    const REMAINING = 3;
+    render(
+      <KpiTiles
+        summary={SUMMARY}
+        deadlines={{ overdue: 0, due_soon: 1, upcoming: 0, next: { regime_label: 'NIS2', step: 'early_warning', remaining_h: REMAINING, deadline: '2999-01-01T00:00:00Z', incident_ref: 'INC-1' } }}
+      />,
+    );
+    expect(screen.getByText('Prochaine échéance régl.').closest('a')).toHaveAttribute('href', '/incidents');
+    expect(screen.getByText('3 h')).toBeInTheDocument();
+  });
+
+  it('affiche « dépassée(s) » et alerte quand une échéance est dépassée', () => {
+    const OVERDUE = 2;
+    render(
+      <KpiTiles summary={SUMMARY} deadlines={{ overdue: OVERDUE, due_soon: 0, upcoming: 0, next: null }} />,
+    );
+    expect(screen.getByText('2 dépassée(s)')).toBeInTheDocument();
+    expect(screen.getByText('Prochaine échéance régl.').closest('.kpi')?.getAttribute('data-tone')).toBe('warning');
+  });
+
+  it('omet la tuile d’échéance si regtimer est indisponible (null) ou si rien en attente', () => {
+    render(<KpiTiles summary={SUMMARY} deadlines={null} />);
+    expect(screen.queryByText('Prochaine échéance régl.')).toBeNull();
+  });
 });
