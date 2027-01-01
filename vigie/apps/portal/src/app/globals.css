@@ -631,3 +631,10 @@ body {
 .datasource-name { min-width: 9rem; font-weight: 700; color: #e6edf7; font-family: DejaVu Sans Mono, monospace; font-size: 0.86rem; }
 .datasource-detail { color: #9bb3c7; font-size: 0.82rem; flex: 1 1 12rem; }
 .datasources-critical { margin: 0.5rem 0 0; color: #F59E0B; font-size: 0.84rem; }
+
+.approvals-readonly { margin: 0.2rem 0 0.4rem; color: #9bb3c7; font-size: 0.82rem; }
+.approval-decide { flex: 1 1 100%; margin-top: 0.3rem; }
+.approval-decide > summary { cursor: pointer; color: #22D3EE; font-size: 0.82rem; width: fit-content; }
+.approval-actions { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
+.approval-actions button { background: #14233a; color: #e6edf7; border: 1px solid #2f4a6b; border-radius: 7px; padding: 0.35rem 0.7rem; font-size: 0.82rem; cursor: pointer; }
+.approval-actions .btn-reject { border-color: #3a2a2a; color: #F87171; }

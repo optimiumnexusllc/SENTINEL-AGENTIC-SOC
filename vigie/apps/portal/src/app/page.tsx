@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getAttackPersistence, getScoreTrend, getReportSnapshots, getNetworkPosture, getNetworkPostureHistory, getPendingApprovals } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
+import { auth } from '@/auth';
+import { approveFromQueueAction, rejectFromQueueAction } from './actions';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
 import { PostureTile } from '@/components/PostureTile';
@@ -18,7 +20,14 @@ import type { Worklist, Scorecard, Notification, DetectionsView, AttackPersisten
 
 export const dynamic = 'force-dynamic';
 
-export default async function HomePage(): Promise<ReactElement> {
+const RESPONDER = 'responder';
+const APPROVAL_FEEDBACK: Record<string, string> = {
+  ok: 'Décision enregistrée.',
+  forbidden: 'Rôle « responder » requis pour décider.',
+  not_found: 'Action introuvable ou déjà décidée.',
+};
+
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ approval?: string }> }): Promise<ReactElement> {
   const token = await getAccessToken();
   if (!token) {
     return (
@@ -119,6 +128,10 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const approvals = await safeApprovals();
+  const session = await auth();
+  const canDecide = session?.roles?.includes(RESPONDER) ?? false;
+  const approvalParam = (await searchParams).approval;
+  const approvalFeedback = approvalParam ? (APPROVAL_FEEDBACK[approvalParam] ?? null) : null;
   return (
     <section>
       <h1>Tableau de bord</h1>
@@ -138,7 +151,19 @@ export default async function HomePage(): Promise<ReactElement> {
       <DataSourceCoveragePanel />
       {detections && detections.detections.length > 0 && <AttackCoveragePanel detections={detections.detections} />}
       {persistence && <ActiveCampaignsPanel persistence={persistence} />}
-      {approvals && <ApprovalQueuePanel approvals={approvals} />}
+      {approvalFeedback && (
+        <p role="status" className={approvalParam === 'ok' ? 'banner banner-ok' : 'banner banner-warn'}>
+          {approvalFeedback}
+        </p>
+      )}
+      {approvals && (
+        <ApprovalQueuePanel
+          approvals={approvals}
+          canDecide={canDecide}
+          approveAction={approveFromQueueAction}
+          rejectAction={rejectFromQueueAction}
+        />
+      )}
       <CorrelationChainsPanel detections={detections ? detections.detections : []} />
       {detections && detections.detections.length > 0 && <DetectionsPanel view={detections} />}
       <KpiTiles summary={summary} />

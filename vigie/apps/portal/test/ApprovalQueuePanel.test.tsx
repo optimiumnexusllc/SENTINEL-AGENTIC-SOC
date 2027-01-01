@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ApprovalQueuePanel } from '@/components/ApprovalQueuePanel';
 import type { PendingApprovals, PendingApproval, ApprovalSla } from '@/lib/types';
@@ -7,6 +7,8 @@ const WHEN = '2027-01-01T10:00:00Z';
 const THRESHOLD = 24;
 const AGE_OLD = 30;
 const AGE_YOUNG = 2;
+
+const noop = vi.fn(async () => undefined);
 
 function approval(over: Partial<PendingApproval>): PendingApproval {
   return {
@@ -35,9 +37,20 @@ function view(items: PendingApproval[], sla: Partial<ApprovalSla> = {}): Pending
   };
 }
 
+function panel(items: PendingApproval[], canDecide: boolean, sla: Partial<ApprovalSla> = {}): ReturnType<typeof render> {
+  return render(
+    <ApprovalQueuePanel
+      approvals={view(items, sla)}
+      canDecide={canDecide}
+      approveAction={noop}
+      rejectAction={noop}
+    />,
+  );
+}
+
 describe('ApprovalQueuePanel', () => {
   it('rend l’âge de chaque action et le risque en toutes lettres', () => {
-    render(<ApprovalQueuePanel approvals={view([approval({})])} />);
+    panel([approval({})], false);
     expect(screen.getByText('isolate_host')).toBeTruthy();
     expect(screen.getByText('risque élevé')).toBeTruthy();
     const hasAge = (text: string): boolean => text.includes('en attente depuis 2 h');
@@ -45,18 +58,28 @@ describe('ApprovalQueuePanel', () => {
   });
 
   it('marque « hors délai » une action au-delà du seuil', () => {
-    render(
-      <ApprovalQueuePanel
-        approvals={view([approval({ ageHours: AGE_OLD })], { oldestAgeHours: AGE_OLD, breaching: 1 })}
-      />,
-    );
+    panel([approval({ ageHours: AGE_OLD })], false, { oldestAgeHours: AGE_OLD, breaching: 1 });
     expect(screen.getByText('hors délai')).toBeTruthy();
     const hasThreshold = (text: string): boolean => text.includes('au-delà de 24 h');
     expect(screen.getByText(hasThreshold)).toBeTruthy();
   });
 
+  it('offre approuver/rejeter au rôle responder', () => {
+    panel([approval({})], true);
+    expect(screen.getByText('Décider…')).toBeTruthy();
+    expect(screen.getByText('Approuver isolate_host')).toBeTruthy();
+    expect(screen.getByText('Rejeter')).toBeTruthy();
+  });
+
+  it('reste en lecture seule sans le rôle (aucun bouton trompeur)', () => {
+    panel([approval({})], false);
+    expect(screen.queryByText('Décider…')).toBeNull();
+    const hasReadonly = (text: string): boolean => text.includes('Lecture seule');
+    expect(screen.getByText(hasReadonly)).toBeTruthy();
+  });
+
   it('file vide -> confirmation explicite, pas de masquage', () => {
-    render(<ApprovalQueuePanel approvals={view([])} />);
+    panel([], true);
     expect(screen.getByText('Aucune action à effet en attente d’approbation.')).toBeTruthy();
   });
 });

@@ -4,7 +4,7 @@
 import os
 import cairosvg
 
-W, H = 1180, 470
+W, H = 1180, 500
 BG, PANEL, INK, SUB = "#0b1220", "#111a2e", "#e6edf7", "#9bb3c7"
 CYAN, GREEN, AMBER = "#22D3EE", "#22C55E", "#F59E0B"
 MONO = "DejaVu Sans Mono,monospace"
@@ -43,6 +43,11 @@ for kind, risk, detail, high, overdue in rows:
     if overdue:
         body += t(300, ry + 26, RED, "HORS DELAI", 10, False, "700")
     body += t(430, ry + 36, SUB, detail, 11)
+    # Boutons de decision (role responder)
+    body += f'<rect x="900" y="{ry+16}" width="92" height="26" rx="6" fill="#14233a" stroke="#2f4a6b"/>'
+    body += t(912, ry + 33, INK, "Approuver", 10)
+    body += f'<rect x="1002" y="{ry+16}" width="70" height="26" rx="6" fill="#14233a" stroke="#3a2a2a"/>'
+    body += t(1014, ry + 33, RED, "Rejeter", 10)
     ry += 68
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
@@ -58,7 +63,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {body}
 
 {box(40, 448, 1080, 14, "#0b1220", "#0b1220")}
-{t(40, 462, SUB, "Aucune action declenchee ici : la tuile informe, la decision reste sur la route dediee (role responder). Age et SLA du serveur (horloge unique). Hors-delai en toutes lettres (WCAG). Portail 233. v4.38.55.", 10)}
+{t(40, 462, SUB, "Aucune action declenchee ici : la tuile informe, la decision reste sur la route dediee (role responder) : approuver/rejeter relaie vers les routes existantes (audit cote API). Lecture seule sinon. Portail 240. v4.38.59.", 10)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "approval_queue.png")
