@@ -78,6 +78,15 @@ describe('Largeur d’attaque — campagnes multi-techniques (bout en bout)', ()
     expect(res.body.count).toBe(0);
   });
 
+  it('pénalise la scorecard pour une campagne multi-techniques et la signale', async () => {
+    const token = await oidc.sign({ sub: 'u', tenant: TENANT_A, roles: ['analyst'] });
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/scorecard')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.findings).toContain('1 entité(s) sous campagne multi-techniques (attaque multi-étapes)');
+  });
+
   it('remonte la largeur dans la synthèse du rapport exécutif', async () => {
     const token = await oidc.sign({ sub: 'u', tenant: TENANT_A, roles: ['analyst'] });
     const res = await request(app.getHttpServer())

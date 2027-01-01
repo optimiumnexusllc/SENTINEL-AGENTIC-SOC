@@ -68,6 +68,19 @@ describe('buildScorecard', () => {
     expect(s.findings).toHaveLength(0);
   });
 
+  it('pénalise chaque entité sous campagne multi-techniques (−5) et la signale', () => {
+    const SCORE_ONE_CAMPAIGN = 95;
+    const s = buildScorecard(input({ multiStageCampaigns: 1 }), NOW);
+    expect(s.score).toBe(SCORE_ONE_CAMPAIGN);
+    expect(s.findings).toContain('1 entité(s) sous campagne multi-techniques (attaque multi-étapes)');
+  });
+
+  it('n’ajoute aucun constat multi-techniques quand il n’y en a pas', () => {
+    const s = buildScorecard(input({ multiStageCampaigns: 0 }), NOW);
+    expect(s.score).toBe(PERFECT);
+    expect(s.findings).toHaveLength(0);
+  });
+
   it('pénalise chaque action 4-eyes au-delà du délai (−4) et la signale', () => {
     const SCORE_ONE_APPROVAL = 96;
     const s = buildScorecard(input({ approvalsOverdue: 1 }), NOW);

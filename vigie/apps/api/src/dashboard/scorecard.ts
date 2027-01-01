@@ -32,6 +32,10 @@ const OPEN_SURFACE: AdminSurface = 'open';
 // non un pic) pèse par chaîne — un signal de compromission en cours plus grave qu'un retard
 // opérationnel. Dérivée d'un contrôle déterministe (attack-persistence.ts).
 const W_PERSISTENT_ATTACK = 6;
+// Campagne multi-techniques : une entité frappée par plusieurs techniques distinctes (largeur,
+// contrôle déterministe attack-breadth) est une attaque multi-étapes en cours. Pèse par entité
+// concernée, au côté de la persistance (durée) — les deux faces d'une même campagne.
+const W_MULTI_STAGE_CAMPAIGN = 5;
 // Gouvernance : une action SOAR à effet laissée en attente d'approbation au-delà du délai
 // (> 24 h) signifie que le garde-fou 4-eyes n'est pas exercé — la réponse réelle est bloquée.
 // Pèse par action en dépassement, calculé par summarizeApprovalSla (même seuil que le rapport).
@@ -55,6 +59,9 @@ export interface ScorecardInput {
   // Nombre de chaînes d'attaque encore actives au-delà du seuil de durée (campagnes
   // soutenues) ; 0 ou absent si aucune. Calculé par summarizeAttackPersistence.
   readonly persistentChains?: number;
+  // Nombre d'entités sous campagne multi-techniques (largeur) ; 0 ou absent si aucune.
+  // Calculé par summarizeAttackBreadth (champ count).
+  readonly multiStageCampaigns?: number;
   // Nombre d'actions SOAR à effet en attente d'approbation au-delà du seuil (> 24 h) ;
   // 0 ou absent si aucune. Calculé par summarizeApprovalSla (champ breaching).
   readonly approvalsOverdue?: number;
@@ -101,6 +108,7 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
   const vulnUnassigned = input.remediation.unassigned_open;
   const adminSurfaceOpen = (input.networkAdminSurface ?? null) === OPEN_SURFACE;
   const persistentChains = input.persistentChains ?? MIN_SCORE;
+  const multiStageCampaigns = input.multiStageCampaigns ?? MIN_SCORE;
   const approvalsOverdue = input.approvalsOverdue ?? MIN_SCORE;
 
   const penalty =
@@ -110,6 +118,7 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
     incidentUnassigned * W_INCIDENT_UNASSIGNED +
     vulnUnassigned * W_VULN_UNASSIGNED +
     persistentChains * W_PERSISTENT_ATTACK +
+    multiStageCampaigns * W_MULTI_STAGE_CAMPAIGN +
     approvalsOverdue * W_APPROVAL_OVERDUE +
     (adminSurfaceOpen ? W_ADMIN_SURFACE_OPEN : MIN_SCORE);
   const score = Math.max(MIN_SCORE, MAX_SCORE - penalty);
@@ -123,6 +132,9 @@ export function buildScorecard(input: ScorecardInput, nowMs: number): Scorecard 
   if (adminSurfaceOpen) findings.push('surface d’administration ouverte à tous (SSH 22 + API 55000)');
   if (persistentChains > MIN_SCORE) {
     findings.push(`${persistentChains} chaîne(s) d’attaque persistante(s) (campagne active > 24 h)`);
+  }
+  if (multiStageCampaigns > MIN_SCORE) {
+    findings.push(`${multiStageCampaigns} entité(s) sous campagne multi-techniques (attaque multi-étapes)`);
   }
   if (approvalsOverdue > MIN_SCORE) {
     findings.push(`${approvalsOverdue} action(s) SOAR à effet en attente d’approbation au-delà du délai (> 24 h)`);

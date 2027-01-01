@@ -538,6 +538,16 @@ export class DashboardService {
       .filter((r) => isDetectionRef(r.ref))
       .map((r) => ({ mitre: parseDetectionRef(r.ref).mitre, aware_at: iso(r.aware_at) }));
     const persistence = summarizeAttackPersistence(persistenceRows, nowMs);
+    // Largeur d'attaque (campagnes multi-techniques par entité) : même source SENTINEL et même
+    // contrôle (summarizeAttackBreadth) que l'endpoint, la tuile et la ligne « Menace (largeur) ».
+    const breadth = summarizeAttackBreadth(
+      incRows
+        .filter((r) => isDetectionRef(r.ref))
+        .map((r) => {
+          const parsed = parseDetectionRef(r.ref);
+          return { mitre: parsed.mitre, sourceIp: parsed.sourceIp, aware_at: iso(r.aware_at) };
+        }),
+    );
 
     // Gouvernance : actions SOAR à effet en attente d'approbation au-delà du seuil. Même
     // source (playbook_action) et même contrôle (summarizeApprovalSla) que la ligne
@@ -557,6 +567,7 @@ export class DashboardService {
       vulnSla: summarizeSla(vulnSlaRows, nowMs),
       networkAdminSurface: postureRows[0]?.admin_surface ?? null,
       persistentChains: persistence.count,
+      multiStageCampaigns: breadth.count,
       approvalsOverdue: approvalSla.breaching,
     };
   }
