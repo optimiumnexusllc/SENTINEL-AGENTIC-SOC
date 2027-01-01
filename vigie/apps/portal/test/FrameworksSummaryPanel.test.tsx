@@ -21,8 +21,8 @@ const SUMMARY: FrameworksSummary = {
   ],
   overall: { covered: NINE, partial: EIGHT, out_of_scope: 1, total: EIGHTEEN },
   priorities: [
-    { framework: 'NIS2', ref: '21(2)(a)', title: 'Analyse des risques' },
-    { framework: 'DORA', ref: 'art. 9', title: 'Protection et prévention' },
+    { framework: 'NIS2', ref: '21(2)(a)', title: 'Analyse des risques', path: 'Formaliser la politique SSI' },
+    { framework: 'DORA', ref: 'art. 9', title: 'Protection et prévention', path: 'Chiffrement au déploiement' },
   ],
 };
 
@@ -40,5 +40,7 @@ describe('FrameworksSummaryPanel', () => {
     const region = screen.getByRole('region', { name: 'Synthèse multi-cadres de conformité' });
     expect(within(region).getByText('NIS2 21(2)(a)')).toBeInTheDocument();
     expect(within(region).getByText('DORA art. 9')).toBeInTheDocument();
+    // La feuille de route montre l'étape concrète pour passer à « couverte ».
+    expect(within(region).getByText((c) => c.includes('Formaliser la politique SSI'))).toBeInTheDocument();
   });
 });

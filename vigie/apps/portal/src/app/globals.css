@@ -598,3 +598,4 @@ body {
 
 .attack-priority { margin: 0.3rem 0 0.6rem; color: #F59E0B; font-size: 0.86rem; }
 .attack-chain .tactic.is-priority { outline: 2px dashed #F59E0B; outline-offset: 1px; }
+.fw-priorities .fw-prio-path { color: #22C55E; }

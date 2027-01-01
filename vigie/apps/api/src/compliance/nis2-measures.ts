@@ -26,6 +26,7 @@ const MEASURES: readonly Measure[] = [
       'Couverture ATT&CK observée',
     ],
     note: 'Mesure et pilotage techniques du risque en place ; la politique écrite reste organisationnelle.',
+    path: 'Formaliser la politique d’analyse des risques et de sécurité SI, adossée aux indicateurs déjà mesurés (scorecard, posture).',
   },
   {
     ref: '21(2)(b)',
@@ -46,6 +47,7 @@ const MEASURES: readonly Measure[] = [
       'Playbook rançongiciel (confinement sous garde)',
     ],
     note: 'Détection des atteintes aux sauvegardes assurée ; la sauvegarde/reprise et le plan de crise relèvent de l’exploitation.',
+    path: 'Mettre en place une orchestration de sauvegarde/reprise et un plan de gestion de crise testé périodiquement.',
   },
   {
     ref: '21(2)(d)',
@@ -56,6 +58,7 @@ const MEASURES: readonly Measure[] = [
       'Gestion des vulnérabilités des composants (VEX — exploitabilité)',
     ],
     note: 'Renseignement et triage des vulnérabilités fournisseurs ; la gouvernance contractuelle reste organisationnelle.',
+    path: 'Ajouter une évaluation de sécurité des fournisseurs à l’intake et exiger un SBOM contractuel.',
   },
   {
     ref: '21(2)(e)',
@@ -93,6 +96,7 @@ const MEASURES: readonly Measure[] = [
       'Secrets en coffre (OpenBao) — jamais en clair dans le dépôt ni les logs',
     ],
     note: 'Intégrité et gestion des secrets en place ; le chiffrement des données au repos relève du déploiement.',
+    path: 'Activer le chiffrement des données au repos au déploiement (clés gérées en coffre OpenBao).',
   },
   {
     ref: '21(2)(i)',
@@ -114,6 +118,7 @@ const MEASURES: readonly Measure[] = [
       'Authentification OIDC (jetons signés, rôles)',
     ],
     note: 'MFA orchestrée en réponse et authentification OIDC en place ; les communications d’urgence sécurisées relèvent du déploiement.',
+    path: 'Généraliser la MFA à tous les accès et déployer des canaux de communication d’urgence sécurisés.',
   },
 ];
 

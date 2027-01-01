@@ -4,7 +4,7 @@
 import os
 import cairosvg
 
-W, H = 1180, 620
+W, H = 1180, 640
 BG, PANEL, INK, SUB = "#0b1220", "#111a2e", "#e6edf7", "#9bb3c7"
 CYAN, GREEN, AMBER, GREY, VIOLET = "#22D3EE", "#22C55E", "#F59E0B", "#5b6b7a", "#A78BFA"
 MONO = "DejaVu Sans Mono,monospace"
@@ -74,12 +74,13 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {box(40, 168, 1100, 202, "#24324a")}
 {rows}
 
-{box(40, 388, 1100, 152, AMBER)}
-{t(62, 416, AMBER, "A combler en priorite — mesures PARTIELLES (les gains les plus proches)", 12.5, False, "700")}
+{box(40, 388, 1100, 172, AMBER)}
+{t(62, 414, AMBER, "Feuille de route — mesures PARTIELLES a combler (chacune porte l'etape concrete -> couverte)", 12.5, False, "700")}
 {pr}
+{t(62, 548, GREEN, "Ex. NIS2 21(2)(h) -> chiffrement des donnees au repos au deploiement ; CRA II.1 -> etendre le SBOM a tout le perimetre.", 10, True)}
 
-{t(40, 576, SUB, "Ni les couvertes ni les hors-perimetre : seules les partielles sont des priorites actionnables. Tracabilite technique — ni certification ni avis juridique.", 10)}
-{t(40, 596, SUB, "Non-regression : API 465, RLS 19, portail 223. v4.38.48.", 10)}
+{t(40, 592, SUB, "Ni les couvertes ni les hors-perimetre : seules les partielles sont des priorites actionnables, chacune avec sa piste. Tracabilite technique.", 10)}
+{t(40, 610, SUB, "Non-regression : API 465, RLS 19, portail 226. v4.38.51.", 10)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "frameworks_summary.png")

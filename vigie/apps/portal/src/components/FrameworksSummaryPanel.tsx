@@ -43,11 +43,12 @@ export function FrameworksSummaryPanel({ summary }: { summary: FrameworksSummary
       </ul>
       {summary.priorities.length > 0 && (
         <div className="fw-priorities">
-          <h3>À combler en priorité (mesures partielles)</h3>
+          <h3>Feuille de route — mesures partielles à combler</h3>
           <ul>
             {summary.priorities.map((p) => (
               <li key={`${p.framework}-${p.ref}`}>
                 <span className="fw-prio-ref">{p.framework} {p.ref}</span> — {p.title}
+                {p.path !== undefined && <span className="fw-prio-path"> → {p.path}</span>}
               </li>
             ))}
           </ul>

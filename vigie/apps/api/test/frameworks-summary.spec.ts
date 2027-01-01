@@ -38,6 +38,8 @@ describe('synthèse multi-cadres de couverture', () => {
       expect(['NIS2', 'DORA', 'CRA']).toContain(p.framework);
       expect(p.ref.length).toBeGreaterThan(0);
       expect(p.title.length).toBeGreaterThan(0);
+      // Feuille de route : chaque priorité (mesure partielle) porte une étape concrète.
+      expect((p.path ?? '').length).toBeGreaterThan(0);
     });
     // Aucune mesure couverte ou hors périmètre n'apparaît dans les priorités.
     const partialRefs = new Set(

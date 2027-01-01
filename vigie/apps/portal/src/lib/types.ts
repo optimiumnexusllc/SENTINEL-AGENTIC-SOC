@@ -310,6 +310,7 @@ export interface PriorityMeasure {
   framework: string;
   ref: string;
   title: string;
+  path?: string;
 }
 
 export interface FrameworksSummary {

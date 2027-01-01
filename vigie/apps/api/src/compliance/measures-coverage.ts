@@ -20,6 +20,9 @@ export interface Measure {
   readonly controls: readonly string[];
   // Note d'honnêteté : ce qui est couvert, ce qui reste organisationnel / au déploiement.
   readonly note?: string;
+  // Feuille de route : l'étape concrète qui ferait passer une mesure PARTIELLE à « couverte ».
+  // Présente sur les mesures partielles ; absente sur les couvertes et les hors-périmètre.
+  readonly path?: string;
 }
 
 export interface MeasuresSummary {

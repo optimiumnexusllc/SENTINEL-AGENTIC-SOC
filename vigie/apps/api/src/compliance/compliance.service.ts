@@ -28,7 +28,10 @@ function coverageBlocks(cov: FrameworkCoverage): PdfBlock[] {
       text: `Couverture ${cov.framework} (${cov.article}) : ${cov.summary.covered} couverts, ${cov.summary.partial} partiels, ${cov.summary.out_of_scope} hors perimetre, sur ${cov.summary.total}`,
     },
     ...cov.measures.map(
-      (m): PdfBlock => ({ kind: 'p', text: `- ${m.ref} ${m.title} : ${STATUS_FR[m.status]}` }),
+      (m): PdfBlock => ({
+        kind: 'p',
+        text: `- ${m.ref} ${m.title} : ${STATUS_FR[m.status]}${m.path ? ` -> a faire : ${m.path}` : ''}`,
+      }),
     ),
     { kind: 'p', text: `  Source : ${cov.url}` },
   ];

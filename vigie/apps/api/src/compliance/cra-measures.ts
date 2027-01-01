@@ -28,6 +28,7 @@ const MEASURES: readonly Measure[] = [
       'VEX — statut d’exploitabilité',
     ],
     note: 'Détection et triage assurés ; l’absence garantie de vulnérabilité exploitable au moment du build relève de la chaîne de release.',
+    path: 'Ajouter une barrière de release bloquante sur toute vulnérabilité exploitable connue (CI).',
   },
   {
     ref: 'I.2(b)',
@@ -56,6 +57,7 @@ const MEASURES: readonly Measure[] = [
       'Détection de manipulation / effacement d’indicateurs (T1070)',
     ],
     note: 'Intégrité des artefacts scellés et détection des atteintes en place ; l’intégrité de bout en bout des données au repos relève du déploiement.',
+    path: 'Étendre le contrôle d’intégrité et le signalement de corruption aux données métier au repos.',
   },
   {
     ref: 'I.2(j)',
@@ -75,6 +77,7 @@ const MEASURES: readonly Measure[] = [
       'Playbooks de réponse par type d’incident',
     ],
     note: 'Confinement et réponse orchestrés en place ; le durcissement anti-exploitation du produit hôte relève du déploiement.',
+    path: 'Intégrer des mécanismes anti-exploitation au durcissement de l’hôte (ASLR/DEP, cloisonnement).',
   },
   {
     ref: 'I.2(l)',
@@ -94,6 +97,7 @@ const MEASURES: readonly Measure[] = [
       'VEX — inventaire d’exploitabilité',
     ],
     note: 'Identification et SBOM assurés pour les cibles analysées ; la couverture SBOM exhaustive dépend du périmètre configuré.',
+    path: 'Étendre la génération de SBOM à l’ensemble du périmètre déployé et l’automatiser en CI.',
   },
   {
     ref: 'II.2',

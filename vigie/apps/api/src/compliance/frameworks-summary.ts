@@ -27,6 +27,8 @@ export interface PriorityMeasure {
   readonly framework: string;
   readonly ref: string;
   readonly title: string;
+  // Étape concrète pour passer à « couverte » (feuille de route), si renseignée.
+  readonly path?: string;
 }
 
 export interface FrameworksSummary {
@@ -56,7 +58,7 @@ function row(cov: FrameworkCoverage): FrameworkSummaryRow {
 function prioritiesOf(cov: FrameworkCoverage): readonly PriorityMeasure[] {
   return cov.measures
     .filter((m) => m.status === PARTIAL)
-    .map((m) => ({ framework: cov.framework, ref: m.ref, title: m.title }));
+    .map((m) => ({ framework: cov.framework, ref: m.ref, title: m.title, path: m.path }));
 }
 
 /** Synthese consolidee des cadres couverts (NIS2 art. 21.2 + DORA chap. II). */

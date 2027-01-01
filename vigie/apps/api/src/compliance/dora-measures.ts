@@ -35,6 +35,7 @@ const MEASURES: readonly Measure[] = [
       'Playbook SOAR isolate_host — isolement des actifs affectés (confinement)',
     ],
     note: 'Contrôle d’accès et confinement orchestré en place ; chiffrement, gestion des changements et correctifs relèvent du déploiement.',
+    path: 'Ajouter une gestion des changements tracée et le chiffrement des données au déploiement.',
   },
   {
     ref: 'art. 10',
@@ -55,6 +56,7 @@ const MEASURES: readonly Measure[] = [
       'Cycle de vie des incidents (enregistrement avant/pendant la perturbation)',
     ],
     note: 'Réponse orchestrée et traçabilité assurées ; les plans de continuité et la fonction de gestion de crise restent organisationnels.',
+    path: 'Formaliser et tester les plans de continuité TIC et la fonction de gestion de crise.',
   },
   {
     ref: 'art. 12',
@@ -65,6 +67,7 @@ const MEASURES: readonly Measure[] = [
       'Playbook rançongiciel (confinement)',
     ],
     note: 'Détection des atteintes aux sauvegardes assurée ; les systèmes de sauvegarde et la redondance relèvent du déploiement.',
+    path: 'Déployer des systèmes de sauvegarde redondants, testés périodiquement (segrégation physique/logique).',
   },
   {
     ref: 'art. 13',
