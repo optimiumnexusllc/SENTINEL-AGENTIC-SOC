@@ -128,6 +128,11 @@ jobs:
           shellcheck -S warning tests/test_report_posture.sh
           bash tests/test_report_posture.sh
 
+      - name: Coverage CLI — posture de detection-engineering ATT&CK (non-regression)
+        run: |
+          shellcheck -S warning tests/test_coverage_cmd.sh
+          bash tests/test_coverage_cmd.sh
+
       - name: Posture timer — automatisation systemd de la remontee (non-regression)
         run: |
           shellcheck -S warning tests/test_posture_timer.sh

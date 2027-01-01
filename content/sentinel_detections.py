@@ -14,6 +14,7 @@ stdlib uniquement. Aucune E/S reseau, aucun effet : enrichir un evenement est
 une operation deterministe (CLAUDE.md §5). Le mapping technique -> playbook est
 DERIVE des playbooks livres (sentinel_playbooks), jamais recopie : source unique.
 """
+import json
 import os
 import sys
 
@@ -279,3 +280,41 @@ def validate(pbs=None):
             if m.strip().upper() not in seen:
                 errs.append(f"technique de playbook absente du catalogue: {m} ({pb['id']})")
     return (not errs, errs)
+
+
+def format_coverage(cov):
+    """Rend la couverture HONNETE en texte lisible pour la console (sentinel-soc coverage).
+    Pur (aucune E/S) : prend le dict de coverage() et retourne des lignes. Montre aussi les
+    lacunes (detection sans playbook) et les tactiques aveugles, sans les masquer."""
+    lines = [
+        "Posture de detection-engineering (ATT&CK)",
+        f"  Techniques au catalogue  : {cov['techniques_total']}",
+        f"  Tactiques couvertes      : {cov['tactics_covered']}/{cov['tactics_total']}",
+        f"  Techniques avec playbook : {cov['techniques_with_playbook']}",
+        f"  Detection sans reponse   : {cov['detection_only']} (lacune a combler)",
+    ]
+    blind = cov.get("blind_tactics") or []
+    if blind:
+        names = ", ".join(f"{b} {TACTICS.get(b, b)}" for b in blind)
+        lines.append(f"  Tactiques aveugles       : {len(blind)} ({names})")
+    else:
+        lines.append("  Tactiques aveugles       : 0")
+    gaps = cov.get("gaps") or []
+    if gaps:
+        lines.append("  Detections sans playbook :")
+        for g in gaps:
+            lines.append(f"    - {g['technique']} {g['name']}")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    _cmd = sys.argv[1] if len(sys.argv) > 1 else "coverage"
+    if _cmd == "validate":
+        _ok, _errs = validate()
+        print(json.dumps({"ok": _ok, "errors": _errs}, ensure_ascii=False, indent=2))
+        raise SystemExit(0 if _ok else 1)
+    _cov = coverage()
+    if "--human" in sys.argv[2:]:
+        print(format_coverage(_cov))
+    else:
+        print(json.dumps(_cov, ensure_ascii=False, indent=2))

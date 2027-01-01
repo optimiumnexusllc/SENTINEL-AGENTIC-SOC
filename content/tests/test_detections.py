@@ -26,6 +26,18 @@ class TestCatalogIntegrity(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)), "techniques dupliquees")
         self.assertGreaterEqual(len(ids), MIN_TECHNIQUES)
 
+    def test_format_coverage_human_readable(self):
+        cov = det.coverage()
+        text = det.format_coverage(cov)
+        self.assertIn("Posture de detection-engineering", text)
+        self.assertIn(str(cov["techniques_total"]), text)
+        self.assertIn(f"{cov['tactics_covered']}/{cov['tactics_total']}", text)
+        # Honnêteté : les tactiques aveugles et les lacunes sont montrées, pas masquées.
+        for b in cov.get("blind_tactics") or []:
+            self.assertIn(b, text)
+        for g in cov.get("gaps") or []:
+            self.assertIn(g["technique"], text)
+
     def test_every_tactic_known(self):
         for r in det.rules():
             self.assertIn(r["tactic"], det.TACTICS)
