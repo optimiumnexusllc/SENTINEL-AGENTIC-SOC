@@ -49,10 +49,37 @@ export interface TacticCoverage {
   active: boolean;
 }
 
+export interface TacticRef {
+  id: string;
+  label: string;
+  detectable: number;
+}
+
+// Priorité de detection-engineering (capacité de la plateforme, indépendante du tenant) :
+// où investir pour mieux voir. `leastDetectable` = la tactique NON aveugle qui compte le
+// moins de techniques détectables (la plus fine à renforcer) ; `blindTactics` = celles
+// qu'aucune règle ne couvre (detectable 0). Honnête : on montre les angles morts.
+export interface DetectionPriority {
+  leastDetectable: TacticRef | null;
+  blindTactics: TacticRef[];
+}
+
 export interface AttackCoverage {
   tactics: TacticCoverage[];
   activeCount: number;
   totalCount: number;
+  priority: DetectionPriority;
+}
+
+function detectionPriority(tactics: readonly TacticCoverage[]): DetectionPriority {
+  const ref = (t: TacticCoverage): TacticRef => ({ id: t.id, label: t.label, detectable: t.detectable });
+  const blindTactics = tactics.filter((t) => t.detectable === NONE).map(ref);
+  const candidates = tactics.filter((t) => t.detectable > NONE);
+  const leastDetectable = candidates.reduce<TacticRef | null>(
+    (min, t) => (min === null || t.detectable < min.detectable ? ref(t) : min),
+    null,
+  );
+  return { leastDetectable, blindTactics };
 }
 
 /**
@@ -88,5 +115,5 @@ export function buildAttackCoverage(detections: readonly DetectionItem[]): Attac
 
   const activeCount = tactics.filter((t) => t.active).length;
   const totalCount = detections.filter((d) => d.mitre !== null && tacticOf(d.mitre) !== null).length;
-  return { tactics, activeCount, totalCount };
+  return { tactics, activeCount, totalCount, priority: detectionPriority(tactics) };
 }

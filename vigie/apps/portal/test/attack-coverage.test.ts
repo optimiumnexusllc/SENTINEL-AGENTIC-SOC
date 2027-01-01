@@ -62,4 +62,21 @@ describe('buildAttackCoverage', () => {
     // Une détection observée ne peut pas dépasser le détectable de sa tactique.
     expect(lateral ? lateral.count <= lateral.detectable : false).toBe(true);
   });
+
+  it('dégage une priorité de detection-engineering : la tactique la moins détectable et les aveugles', () => {
+    const cov = buildAttackCoverage([det('T1021')]);
+    // leastDetectable est non-aveugle (detectable > 0) et minimise le détectable.
+    const least = cov.priority.leastDetectable;
+    expect(least).not.toBeNull();
+    expect(least ? least.detectable > 0 : false).toBe(true);
+    const nonBlind = cov.tactics.filter((t) => t.detectable > 0);
+    const minDetectable = Math.min(...nonBlind.map((t) => t.detectable));
+    expect(least?.detectable).toBe(minDetectable);
+    // blindTactics = exactement les tactiques (cartographiées) au détectable nul.
+    const blindIds = cov.tactics.filter((t) => t.detectable === 0).map((t) => t.id).sort();
+    expect(cov.priority.blindTactics.map((b) => b.id).sort()).toEqual(blindIds);
+    cov.priority.blindTactics.forEach((b) => {
+      expect(cov.tactics.find((x) => x.id === b.id)?.detectable).toBe(0);
+    });
+  });
 });

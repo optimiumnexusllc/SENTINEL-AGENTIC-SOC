@@ -4,7 +4,7 @@ chaine d'attaque (ordre kill-chain), les actives mises en avant avec le nombre d
 import os
 import cairosvg
 
-W, H = 1180, 380
+W, H = 1180, 396
 BG, PANEL, INK, SUB = "#0b1220", "#0e1626", "#e6edf7", "#9bb3c7"
 CYAN, GREEN, AMBER, VIOLET, RED, DIM = "#22D3EE", "#22C55E", "#F59E0B", "#A78BFA", "#F87171", "#6b7a8f"
 MONO = "DejaVu Sans Mono,monospace"
@@ -50,6 +50,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {t(40, 266, SUB, "Le DETECTABLE vient de attack-capability.json, EXPORTE du catalogue (source unique, garde anti-derive CI) ; l'OBSERVE des", 11)}
 {t(40, 286, SUB, "detections correlees du tenant. Une technique inconnue n'est comptee nulle part (aucune invention). Le sens passe par le texte.", 11)}
 {t(40, 330, VIOLET, "On ne lit plus seulement « ou » l'adversaire est passe, mais « sur combien » de techniques detectables -- la profondeur reelle.", 11, False, "700")}
+{t(40, 352, AMBER, "Priorite detection-engineering : renforcer « Reconnaissance » (2 techniques detectables) -- la tactique la moins couverte en capacite.", 11, False, "700")}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "attack_coverage.png")
