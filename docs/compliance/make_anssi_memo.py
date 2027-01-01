@@ -11,8 +11,11 @@ avis juridique.
 Usage : python3 docs/compliance/make_anssi_memo.py
 Sortie : docs/compliance/memo-anssi-vigie.docx
 """
+import hashlib
 import json
 import os
+import shutil
+import subprocess
 from docx import Document
 from docx.shared import Pt, RGBColor, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -105,6 +108,29 @@ def _measure_table(doc, fw):
         elif m.get("note"):
             detail += f"  ({m['note']})"
         c[2].text = detail
+
+
+def _content_digest():
+    """Empreinte SHA-256 du contenu de conformite (le JSON exporte, source unique et
+    garde CI). Deterministe et reproductible : elle scelle ce que le memo cartographie.
+    None si le JSON est absent."""
+    try:
+        with open(MEASURES_JSON, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def _seal_footer(doc, digest):
+    """Pose l'empreinte en pied de page (toutes les pages) : preuve opposable autonome.
+    Toute alteration des catalogues change le JSON, donc l'empreinte."""
+    footer = doc.sections[0].footer
+    p = footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    mark = "compliance-measures.json absent" if digest is None else f"SHA-256 {digest}"
+    run = p.add_run(f"OPTIMIUM NEXUS LLC — Empreinte du contenu de conformite : {mark}")
+    run.font.size = Pt(7.5)
+    run.font.color.rgb = GREY
 
 
 def build():
@@ -209,10 +235,26 @@ def build():
             "conformite releve de l'entite et de son conseil. Les statuts partiels signalent "
             "explicitement ce qui reste a outiller.", italic=True)
 
+    _seal_footer(doc, _content_digest())
     doc.save(OUT)
     return OUT
+
+
+def _to_pdf(docx_path):
+    """Produit la version PDF scellee (meme pied de page = empreinte) via LibreOffice.
+    Retourne le chemin du PDF, ou None si soffice est absent."""
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if soffice is None:
+        return None
+    subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", HERE, docx_path],
+                   check=True, capture_output=True)
+    pdf = os.path.join(HERE, "memo-anssi-vigie.pdf")
+    return pdf if os.path.exists(pdf) else None
 
 
 if __name__ == "__main__":
     path = build()
     print("wrote", path)
+    print("content digest", _content_digest())
+    pdf = _to_pdf(path)
+    print("wrote", pdf if pdf else "(PDF non genere : soffice absent)")
