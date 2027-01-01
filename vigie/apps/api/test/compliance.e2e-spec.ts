@@ -118,6 +118,21 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
 
+  it('expose la synthèse multi-cadres (NIS2 + DORA) : total consolidé et priorités', async () => {
+    const TWO_FRAMEWORKS = 2;
+    const res = await srv().get('/v1/compliance/frameworks-summary').set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.frameworks).toHaveLength(TWO_FRAMEWORKS);
+    const sum = res.body.overall;
+    expect(sum.covered + sum.partial + sum.out_of_scope).toBe(sum.total);
+    expect(res.body.priorities).toHaveLength(sum.partial);
+  });
+
+  it('réserve la synthèse multi-cadres au rôle admin ou plateforme (403 sinon)', async () => {
+    const res = await srv().get('/v1/compliance/frameworks-summary').set('Authorization', `Bearer ${await token(TENANT_DECL, ['analyst'])}`);
+    expect(res.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
   it('exporte un relevé PDF valide du tenant', async () => {
     const res = await srv()
       .get('/v1/compliance/report.pdf')

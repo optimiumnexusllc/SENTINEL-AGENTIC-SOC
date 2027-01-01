@@ -6,6 +6,7 @@ import type { Seal } from './seal';
 import { nis2MeasuresCoverage } from './nis2-measures';
 import { doraMeasuresCoverage } from './dora-measures';
 import type { FrameworkCoverage } from './measures-coverage';
+import { frameworksSummary, type FrameworksSummary } from './frameworks-summary';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -44,6 +45,14 @@ export class ComplianceController {
   doraMeasures(@Req() req: AuthedRequest): FrameworkCoverage {
     requireComplianceRead(req);
     return doraMeasuresCoverage();
+  }
+
+  // Synthèse multi-cadres (NIS2 + DORA) : taux par cadre, total consolidé et mesures
+  // partielles à combler en priorité. Capacité produit (statique). Réservée admin/plateforme.
+  @Get('frameworks-summary')
+  frameworksSummary(@Req() req: AuthedRequest): FrameworksSummary {
+    requireComplianceRead(req);
+    return frameworksSummary();
   }
 
   // Relevé PDF scellé ; l'empreinte et le sceau sont aussi en en-têtes.

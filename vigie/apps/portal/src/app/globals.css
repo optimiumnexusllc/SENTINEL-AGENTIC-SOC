@@ -580,3 +580,18 @@ body {
 .nis2-status { font-size: 0.78rem; font-weight: 700; color: #9bb3c7; }
 .nis2-controls { margin: 0.3rem 0 0 5.6rem; padding: 0; list-style: disc; color: #9bb3c7; font-size: 0.84rem; }
 .nis2-note { margin: 0.3rem 0 0 5.6rem; color: #7f93a6; font-size: 0.8rem; font-style: italic; }
+
+.fw-summary { margin-top: 1rem; }
+.fw-rows { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.fw-row { display: grid; grid-template-columns: 11rem 7rem 1fr; grid-template-rows: auto auto; gap: 0.1rem 0.7rem; align-items: center; }
+.fw-name { grid-row: span 2; font-weight: 700; color: #e6edf7; text-decoration: none; }
+.fw-name .fw-article { display: block; font-weight: 400; font-size: 0.78rem; color: #9bb3c7; }
+.fw-pct { font-variant-numeric: tabular-nums; font-weight: 700; color: #22D3EE; }
+.fw-bar { grid-column: 3; height: 8px; border-radius: 4px; background: #0b1220; border: 1px solid #24324a; overflow: hidden; }
+.fw-bar.is-full { border-color: #22C55E; }
+.fw-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, #22D3EE, #22C55E); }
+.fw-detail { grid-column: 2 / 4; grid-row: 2; color: #9bb3c7; font-size: 0.8rem; }
+.fw-priorities { margin-top: 0.8rem; }
+.fw-priorities h3 { font-size: 0.9rem; color: #F59E0B; margin: 0 0 0.3rem; }
+.fw-priorities ul { margin: 0; padding-left: 1.1rem; color: #9bb3c7; font-size: 0.86rem; }
+.fw-priorities .fw-prio-ref { color: #e6edf7; font-weight: 600; font-family: var(--mono, monospace); }

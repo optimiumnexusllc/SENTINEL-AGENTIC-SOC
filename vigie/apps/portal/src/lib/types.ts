@@ -295,6 +295,29 @@ export interface FrameworkCoverage {
   summary: { covered: number; partial: number; out_of_scope: number; total: number };
 }
 
+export interface FrameworkSummaryRow {
+  framework: string;
+  article: string;
+  url: string;
+  covered: number;
+  partial: number;
+  out_of_scope: number;
+  total: number;
+  coverage_pct: number;
+}
+
+export interface PriorityMeasure {
+  framework: string;
+  ref: string;
+  title: string;
+}
+
+export interface FrameworksSummary {
+  frameworks: FrameworkSummaryRow[];
+  overall: { covered: number; partial: number; out_of_scope: number; total: number };
+  priorities: PriorityMeasure[];
+}
+
 export interface PendingDeadline {
   incident_ref: string;
   regime_id: string;

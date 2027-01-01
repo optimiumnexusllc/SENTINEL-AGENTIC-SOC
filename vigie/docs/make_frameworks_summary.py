@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""docs/screenshots/frameworks_summary.png : synthese multi-cadres de conformite (NIS2 + DORA)
+-- taux par cadre, total consolide, mesures partielles a combler en priorite. v4.38.47."""
+import os
+import cairosvg
+
+W, H = 1180, 560
+BG, PANEL, INK, SUB = "#0b1220", "#111a2e", "#e6edf7", "#9bb3c7"
+CYAN, GREEN, AMBER, GREY, VIOLET = "#22D3EE", "#22C55E", "#F59E0B", "#5b6b7a", "#A78BFA"
+MONO = "DejaVu Sans Mono,monospace"
+
+
+def box(x, y, w, h, a, fill=PANEL):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{a}"/>'
+
+
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def t(x, y, c, s, size=12, mono=False, weight="400", anchor="start"):
+    fam = MONO if mono else "Inter,Segoe UI,sans-serif"
+    return (f'<text x="{x}" y="{y}" fill="{c}" font-size="{size}" font-weight="{weight}" '
+            f'text-anchor="{anchor}" font-family="{fam}">{esc(s)}</text>')
+
+
+# (cadre, article, couverts, partiels, hors, total, pct)
+frameworks = [
+    ("NIS2", "art. 21(2)", 4, 5, 1, 10, 40),
+    ("DORA", "chap. II", 5, 3, 0, 8, 63),
+]
+rows = ""
+y = 210
+for fw, art, cov, par, out, tot, pct in frameworks:
+    rows += t(70, y, INK, fw, 14, False, "700")
+    rows += t(70, y + 18, SUB, art, 9.5, True)
+    rows += t(230, y, CYAN, f"{pct}% couvert", 13, True, "700")
+    # barre
+    bx, bw = 380, 420
+    rows += f'<rect x="{bx}" y="{y-12}" width="{bw}" height="12" rx="6" fill="#0b1220" stroke="#24324a"/>'
+    rows += f'<rect x="{bx}" y="{y-12}" width="{int(bw*pct/100)}" height="12" rx="6" fill="url(#g)"/>'
+    rows += t(830, y, SUB, f"{cov} couv · {par} part · {out} hors / {tot}", 10.5, True)
+    y += 58
+
+# priorites (mesures partielles)
+prios = [
+    "NIS2 21(2)(a) Analyse des risques", "NIS2 21(2)(c) Continuite",
+    "NIS2 21(2)(d) Chaine d'appro.", "NIS2 21(2)(h) Cryptographie",
+    "NIS2 21(2)(j) MFA / comms", "DORA art. 9 Protection",
+    "DORA art. 11 Reponse/reprise", "DORA art. 12 Sauvegarde",
+]
+pr = ""
+py = 396
+for i, p in enumerate(prios):
+    col_x = 70 if i < 4 else 600
+    row_y = py + (i % 4) * 26
+    pr += t(col_x, row_y, SUB, f"- {p}", 10.5, True)
+
+svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="{CYAN}"/><stop offset="1" stop-color="{GREEN}"/></linearGradient></defs>
+<rect width="{W}" height="{H}" fill="{BG}"/>
+{t(40, 46, INK, "Conformite : synthese multi-cadres (vue d'ensemble)", 21, False, "700")}
+{t(40, 72, SUB, "Une vue consolidee avant le detail : taux de couverture par cadre, total, et les mesures partielles a combler en priorite.", 10.6)}
+
+{box(40, 96, 1100, 54, VIOLET)}
+{t(62, 124, VIOLET, "GET /compliance/frameworks-summary", 13.5, True, "700")}
+{t(430, 124, INK, "Global : 9 couverts · 8 partiels · 1 hors perimetre, sur 18 mesures (2 cadres)", 12, False, "700")}
+{t(62, 142, SUB, "Capacite produit (statique), meme source que les couvertures detaillees. Reserve admin/plateforme.", 9.5)}
+
+{box(40, 168, 1100, 144, "#24324a")}
+{rows}
+
+{box(40, 330, 1100, 150, AMBER)}
+{t(62, 358, AMBER, "A combler en priorite — mesures PARTIELLES (les gains les plus proches)", 12.5, False, "700")}
+{pr}
+
+{t(40, 516, SUB, "Ni les couvertes ni les hors-perimetre : seules les partielles sont des priorites actionnables. Tracabilite technique — ni certification ni avis juridique.", 10)}
+{t(40, 536, SUB, "Non-regression : API 461, RLS 19, portail 223. v4.38.47.", 10)}
+</svg>'''
+
+out = os.path.join(os.path.dirname(__file__), "screenshots", "frameworks_summary.png")
+os.makedirs(os.path.dirname(out), exist_ok=True)
+cairosvg.svg2png(bytestring=svg.encode("utf-8"), write_to=out, output_width=W, output_height=H)
+print("wrote", out)

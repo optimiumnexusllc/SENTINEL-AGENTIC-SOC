@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
-import { getComplianceMatrix, getOpenDeadlines, getNis2Measures, getDoraMeasures } from '@/lib/api';
+import { getComplianceMatrix, getOpenDeadlines, getNis2Measures, getDoraMeasures, getFrameworksSummary } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
-import type { ComplianceMatrix, OpenDeadlines, FrameworkCoverage } from '@/lib/types';
+import type { ComplianceMatrix, OpenDeadlines, FrameworkCoverage, FrameworksSummary } from '@/lib/types';
 import { ComplianceMatrixView } from '@/components/ComplianceMatrixView';
 import { MeasuresCoveragePanel } from '@/components/MeasuresCoveragePanel';
+import { FrameworksSummaryPanel } from '@/components/FrameworksSummaryPanel';
 import { LiveDeadlines } from '@/components/LiveDeadlines';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,14 @@ export default async function CompliancePage(): Promise<ReactElement> {
     matrix = await getComplianceMatrix(token);
   } catch {
     loadError = true; // typiquement 403 (rôle insuffisant) — signalé, jamais masqué
+  }
+
+  // Synthèse multi-cadres (capacité produit statique) ; 403 masque le volet.
+  let fwSummary: FrameworksSummary | null = null;
+  try {
+    fwSummary = await getFrameworksSummary(token);
+  } catch {
+    fwSummary = null;
   }
 
   // Couvertures NIS2 (art. 21.2) et DORA (chap. II), capacité produit statique ; 403 masque le volet.
@@ -79,6 +88,7 @@ export default async function CompliancePage(): Promise<ReactElement> {
 
       {matrix && <ComplianceMatrixView matrix={matrix} />}
 
+      {fwSummary && <FrameworksSummaryPanel summary={fwSummary} />}
       {nis2 && <MeasuresCoveragePanel coverage={nis2} />}
       {dora && <MeasuresCoveragePanel coverage={dora} />}
 

@@ -1934,6 +1934,51 @@ paths:
                       out_of_scope: { type: integer }
                       total:        { type: integer }
         '403': { $ref: '#/components/responses/Problem' }
+  /compliance/frameworks-summary:
+    get:
+      summary: Synthese multi-cadres de couverture (NIS2 + DORA)
+      description: >
+        Consolide les couvertures de cadres (NIS2 art. 21.2 + DORA chap. II) : taux de
+        couverture par cadre, total consolide (covered/partial/out_of_scope), et la liste
+        des mesures PARTIELLES a combler en priorite (les gains les plus proches). Capacite
+        produit (statique). Role admin ou plateforme.
+      responses:
+        '200':
+          description: Synthese consolidee
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  frameworks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        framework:    { type: string }
+                        article:      { type: string }
+                        url:          { type: string, format: uri }
+                        covered:      { type: integer }
+                        partial:      { type: integer }
+                        out_of_scope: { type: integer }
+                        total:        { type: integer }
+                        coverage_pct: { type: integer, description: "couverts/total en % (0..100)" }
+                  overall:
+                    type: object
+                    properties:
+                      covered:      { type: integer }
+                      partial:      { type: integer }
+                      out_of_scope: { type: integer }
+                      total:        { type: integer }
+                  priorities:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        framework: { type: string }
+                        ref:       { type: string }
+                        title:     { type: string }
+        '403': { $ref: '#/components/responses/Problem' }
   /billing/usage:
     get:
       summary: Relevé d'usage du tenant pour un mois (rôle admin ou plateforme)
