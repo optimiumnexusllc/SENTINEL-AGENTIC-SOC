@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.68-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.69-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -66,6 +66,8 @@ Chaque tenant reçoit **un rapport exécutif** (pour la direction) et **un rappo
 À l'ouverture d'un incident grave, l'onglet Incidents calcule les **échéances de notification** (CRA, NIS2, RGPD, DORA) à partir de l'instant de connaissance : alerte 24 h, notification 72 h, rapport final — avec statut (à venir / imminent / **dépassé**), liens EUR-Lex, et **export d'un dossier de notification** pré-rempli depuis l'incident. Les délais proviennent du **texte officiel cité**, jamais de mémoire.
 
 ![Minuteur réglementaire](docs/screenshots/regtimer.png)
+
+![Minuteur réglementaire — **synthèse transverse** des échéances : au-delà du détail par régime, une synthèse déterministe donne la **prochaine échéance actionnable** (la plus proche non dépassée, **tous régimes confondus**) et le **décompte par état** (dépassées / imminentes ≤ 6 h / à venir). Répond d'un coup d'œil à « **que dois-je notifier, et dans combien de temps ?** » — ex. « Prochaine échéance : NIS2 art. 23 / early_warning dans 3,1 h », « 1 déjà dépassée ». Calcul `sentinel_reg_timer.summary()` (pur, testé), surfacé en tête du rendu texte **et** dans la réponse de la console (`/api/regtimer`). Les échéances non horaires (conditionnelles) n'entrent pas dans le « prochain » ; **dégradation honnête** si le pack de contenu est absent. Content : 87 tests](docs/screenshots/regtimer_summary.png)
 
 > Captures réelles de la plateforme, sur données de démonstration.
 

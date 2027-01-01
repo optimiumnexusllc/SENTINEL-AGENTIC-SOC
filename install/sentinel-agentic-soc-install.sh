@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.68"
+readonly SENTINEL_VERSION="4.38.69"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -11494,6 +11494,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             result = _rt.assess(incident)
             result["notification_md"] = _rt.render_notification_md(incident, result)
+            # Synthese transverse : prochaine echeance actionnable + decompte par etat.
+            if hasattr(_rt, "summary"):
+                result["summary"] = _rt.summary(result)
         except (ValueError, KeyError, TypeError) as exc:
             return self._send(400, {"error": "entree invalide: " + str(exc)[:200]})
         result["available"] = True

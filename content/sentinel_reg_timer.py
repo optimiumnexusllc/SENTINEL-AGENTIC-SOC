@@ -179,6 +179,30 @@ def assess(incident, now=None):
     return out
 
 
+def summary(assessment):
+    """Synthese TRANSVERSE des echeances : la PROCHAINE echeance actionnable (la plus
+    proche non depassee, tous regimes confondus) et le decompte par etat. Deterministe,
+    sans E/S. Une echeance non horaire (conditional) n'entre pas dans le 'prochain'.
+    Repond d'un coup d'oeil : 'que dois-je notifier, et dans combien de temps ?'."""
+    counts = {"overdue": 0, "due_soon": 0, "upcoming": 0, "conditional": 0}
+    timed = []
+    for reg in assessment.get("regimes", []):
+        for st in reg.get("steps", []):
+            state = st["status"]["state"]
+            counts[state] = counts.get(state, 0) + 1
+            if state in ("due_soon", "upcoming"):
+                timed.append((st["status"]["remaining_h"], reg["label"], st["step"], st["deadline"]))
+    nxt = min(timed, key=lambda x: x[0]) if timed else None
+    return {
+        "counts": counts,
+        "overdue": counts["overdue"],
+        "applicable_count": assessment.get("applicable_count", len(assessment.get("regimes", []))),
+        "next": None if nxt is None else {
+            "remaining_h": nxt[0], "regime": nxt[1], "step": nxt[2], "deadline": nxt[3],
+        },
+    }
+
+
 def prefill(incident, assessment=None):
     """Pré-remplit un squelette de notification depuis l'incident, aligné sur le
     contenu requis par chaque régime applicable (champs vides à compléter)."""
@@ -263,9 +287,19 @@ def render_notification_md(incident, assessment=None):
 
 
 def render_text(assessment):
+    sm = summary(assessment)
+    if sm["next"]:
+        n = sm["next"]
+        head = f"Prochaine échéance : {n['regime']} / {n['step']} dans {n['remaining_h']} h (≤ {n['deadline']})"
+    elif sm["overdue"] > 0:
+        head = f"Aucune échéance à venir — {sm['overdue']} déjà DÉPASSÉE(s)"
+    else:
+        head = "Aucune échéance horaire à venir"
     lines = [f"Minuteur réglementaire — connaissance : {assessment['aware_at']} "
              f"(évalué {assessment['assessed_at']})",
-             f"Régimes applicables : {assessment['applicable_count']}", ""]
+             f"Régimes applicables : {assessment['applicable_count']}"
+             f"  ·  {head}"
+             f"  ·  {sm['overdue']} dépassée(s), {sm['counts']['due_soon']} imminente(s)", ""]
     tag = {"overdue": "⛔ DÉPASSÉ", "due_soon": "⚠ IMMINENT", "upcoming": "•",
            "conditional": "…"}
     for r in assessment["regimes"]:

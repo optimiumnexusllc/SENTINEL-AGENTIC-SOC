@@ -260,6 +260,34 @@ class TestRegTimer(unittest.TestCase):
         self.assertEqual(states["notification"], "overdue")
         self.assertEqual(states["final_report"], "upcoming")
 
+    def test_summary_next_is_soonest_upcoming(self):
+        # 2 h apres : l'alerte precoce (+24 h) est la prochaine echeance la plus proche.
+        a = rt.assess(self.INC, now="2026-12-13T05:40:00Z")
+        sm = rt.summary(a)
+        self.assertIsNotNone(sm["next"])
+        self.assertEqual(sm["next"]["step"], "early_warning")
+        self.assertEqual(sm["next"]["remaining_h"], 22.0)
+        self.assertEqual(sm["overdue"], 0)
+
+    def test_summary_counts_overdue(self):
+        # 4 jours apres : alerte precoce et notification depassees sur plusieurs regimes.
+        a = rt.assess(self.INC, now="2026-12-17T06:00:00Z")
+        sm = rt.summary(a)
+        self.assertGreater(sm["overdue"], 0)
+        self.assertEqual(sm["counts"]["overdue"] + sm["counts"]["due_soon"]
+                         + sm["counts"]["upcoming"] + sm["counts"]["conditional"],
+                         sum(len(r["steps"]) for r in a["regimes"]))
+
+    def test_summary_no_regime_has_no_next(self):
+        a = rt.assess({"aware_at": "2026-12-13T03:40:00Z", "flags": {}}, now="2026-12-13T06:00:00Z")
+        sm = rt.summary(a)
+        self.assertIsNone(sm["next"])
+        self.assertEqual(sm["overdue"], 0)
+
+    def test_render_text_has_summary_header(self):
+        text = rt.render_text(rt.assess(self.INC, now="2026-12-13T05:40:00Z"))
+        self.assertIn("Prochaine échéance", text)
+
     def test_no_regime_when_flags_absent(self):
         a = rt.assess({"aware_at": "2026-12-13T03:40:00Z", "flags": {}},
                       now="2026-12-13T06:00:00Z")
