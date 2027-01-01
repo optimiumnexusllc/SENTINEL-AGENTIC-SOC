@@ -122,6 +122,45 @@ def coverage(catalog, observed_techniques):
     }
 
 
+def _parent(tid):
+    """Technique parente (sans la sous-technique) : 'T1110.003' -> 'T1110'."""
+    return tid.split(".")[0] if tid else tid
+
+
+def detection_validation(detection_techniques, catalog):
+    """Boucle DETECTION <-> VALIDATION : pour chaque technique que la plateforme sait
+    DETECTER (detection_techniques, p.ex. sentinel_detections.rules()), dit si un test
+    d'emulation Atomic existe pour la PROUVER. Repond a « puis-je valider ce que je
+    detecte ? » (DORA art. 24, NIS2 art. 21(2)(f) : evaluation de l'efficacite).
+
+    Appariement tolerant aux sous-techniques : une detection T1110.003 est validee s'il
+    existe un atomic pour T1110.003 OU pour le parent T1110, et reciproquement.
+
+    Retourne :
+      - validated               : detections disposant d'un test BAS (preuve possible)
+      - unvalidated_detections  : detections sans test BAS (detection non prouvee)
+      - untested_emulations     : atomics visant une technique NON detectee (angle mort
+                                  revele par le BAS)
+      - detections_total / validated_count / validation_ratio (0..1, honnete)."""
+    det = {t for t in (detection_techniques or []) if t}
+    atomic = {t for t in (catalog or {}) if t}
+    atomic_all = atomic | {_parent(t) for t in atomic}
+    det_all = det | {_parent(t) for t in det}
+
+    validated = sorted(t for t in det if t in atomic_all or _parent(t) in atomic_all)
+    unvalidated = sorted(t for t in det if t not in atomic_all and _parent(t) not in atomic_all)
+    untested = sorted(t for t in atomic if t not in det_all and _parent(t) not in det_all)
+    ratio = round(len(validated) / len(det), 3) if det else 0.0
+    return {
+        "validated": validated,
+        "unvalidated_detections": unvalidated,
+        "untested_emulations": untested,
+        "detections_total": len(det),
+        "validated_count": len(validated),
+        "validation_ratio": ratio,
+    }
+
+
 def to_bas_plan(catalog, techniques, max_tests=3):
     """Construit un plan BAS (pour le module Pentest/BAS) : pour chaque technique
     demandee, les tests atomiques a proposer. Ne declenche rien."""
@@ -137,10 +176,28 @@ def to_bas_plan(catalog, techniques, max_tests=3):
                     "execute automatiquement.", "items": plan}
 
 
+def _detection_techniques():
+    """Techniques que la plateforme sait detecter (catalogue ATT&CK), si disponible."""
+    try:
+        import sentinel_detections as _det
+        return [r["technique"] for r in _det.rules()]
+    except Exception:
+        return []
+
+
 if __name__ == "__main__":
     import sys
     d = sys.argv[1] if len(sys.argv) > 1 else "/opt/atomic-red-team/atomics"
     cat = load_catalog(d)
-    print(json.dumps({"techniques": len(cat),
-                      "sample": dict(list(cat.items())[:2])},
-                     indent=2, ensure_ascii=False))
+    out = {"techniques": len(cat), "sample": dict(list(cat.items())[:2])}
+    det_techs = _detection_techniques()
+    if det_techs:
+        val = detection_validation(det_techs, cat)
+        out["validation"] = {
+            "detections_total": val["detections_total"],
+            "validated_count": val["validated_count"],
+            "validation_ratio": val["validation_ratio"],
+            "unvalidated_detections": val["unvalidated_detections"],
+            "untested_emulations": val["untested_emulations"][:10],
+        }
+    print(json.dumps(out, indent=2, ensure_ascii=False))
