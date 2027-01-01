@@ -24,10 +24,14 @@ export function AttackCoveragePanel({ detections }: { detections: readonly Detec
           <li
             key={t.id}
             className={t.active ? 'tactic is-active' : 'tactic'}
-            title={t.active ? `${t.techniques.join(', ')}` : 'Aucune détection'}
+            title={
+              t.active
+                ? `${t.techniques.join(', ')} — ${t.techniques.length} observée(s) / ${t.detectable} détectable(s)`
+                : `Aucune détection — ${t.detectable} technique(s) détectable(s)`
+            }
           >
             <span className="tactic-label">{t.label}</span>
-            <span className="tactic-count">{t.active ? t.count : '—'}</span>
+            <span className="tactic-count">{t.active ? `${t.count} / ${t.detectable}` : `— / ${t.detectable}`}</span>
           </li>
         ))}
       </ol>

@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.45-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.46-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -351,7 +351,7 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 
 ![Relevé de conformité **scellé** — la couverture NIS2 (art. 21.2) devient une **preuve d'audit opposable** : elle est désormais embarquée dans le relevé PDF et **scellée avec lui** via le contenu canonique, donc l'**empreinte SHA-256**, le **sceau HMAC** (origine de l'instance) et le **jeton d'horodatage RFC 3161** (date certaine) la couvrent toute. Un auditeur (ANSSI) vérifie **hors-ligne, à une date certaine**, ce que la plateforme déclarait couvrir, et **toute altération de la couverture casse l'empreinte** — le sceau et l'horodatage ne vérifient plus. Même source déterministe que l'endpoint et la tuile portail (une seule vérité). Non-régression : API 451, RLS 19, portail 219](vigie/docs/screenshots/compliance_seal_nis2.png)
 
-![Couverture ATT&CK du tenant — les détections corrélées projetées sur les tactiques de la chaîne d'attaque (ordre kill-chain), les tactiques actives mises en avant avec le nombre de détections : on lit d'un coup d'œil jusqu'où l'adversaire a progressé. La carte technique→tactique est **générée** depuis le catalogue (source unique, garde CI anti-dérive) ; une technique inconnue n'est comptée nulle part ; sens porté par le texte (WCAG)](vigie/docs/screenshots/attack_coverage.png)
+![Couverture ATT&CK du tenant, **observé sur détectable** — chaque tactique de la chaîne d'attaque (ordre kill-chain) affiche l'**observé** du tenant (détections corrélées) **sur le détectable** de la plateforme (`obs / det.`, ex. Identifiants 4 / 10 : 4 détections observées sur 10 techniques que la plateforme sait voir). On ne lit plus seulement *où* l'adversaire est passé, mais **sur combien** de techniques détectables — la profondeur réelle de couverture. Le **détectable** vient de `attack-capability.json`, **exporté du catalogue** (`content/export_attack_coverage.py`, source unique, **garde anti-dérive CI** comme `attack-map.json`) ; l'**observé** des détections du tenant. Une technique inconnue n'est comptée nulle part (aucune invention) ; sens porté par le texte (WCAG). Content : 77 tests ; portail : 221](vigie/docs/screenshots/attack_coverage.png)
 
 ![Filtre par nature d'atteinte — barre de filtres en tête de la liste des incidents (Toutes / Confidentialité / Disponibilité / Intégrité) avec compteurs, pour une revue ciblée ; filtre côté client les lignes déjà chargées (aucune requête supplémentaire), n'offre que les natures présentes, boutons accessibles (`aria-pressed`)](vigie/docs/screenshots/nature_filter.png)
 

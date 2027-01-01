@@ -1,5 +1,6 @@
 import type { DetectionItem } from './types';
 import attackMap from './attack-map.json';
+import attackCapability from './attack-capability.json';
 
 /**
  * Couverture ATT&CK d'un tenant : à partir des détections corrélées (chacune portant une
@@ -19,6 +20,17 @@ const SUBTECH_SEP = '.';
 const PARENT = 0;
 const NONE = 0;
 
+// Capacité de détection par tactique (combien de techniques la plateforme SAIT détecter),
+// depuis attack-capability.json — source unique générée du catalogue (content). Sert à
+// situer l'observé du tenant sur le détectable : « 2 vues sur 8 détectables ».
+interface CapabilityTactic {
+  id: string;
+  techniques: number;
+}
+const DETECTABLE: Record<string, number> = Object.fromEntries(
+  (attackCapability.by_tactic as readonly CapabilityTactic[]).map((c) => [c.id, c.techniques]),
+);
+
 function tacticOf(mitre: string): string | null {
   const direct = TECHNIQUE_TACTIC[mitre];
   if (direct !== undefined) return direct;
@@ -33,6 +45,7 @@ export interface TacticCoverage {
   label: string;
   count: number;
   techniques: string[];
+  detectable: number;
   active: boolean;
 }
 
@@ -68,6 +81,7 @@ export function buildAttackCoverage(detections: readonly DetectionItem[]): Attac
       label: t.label,
       count,
       techniques: [...(byTactic.get(t.id) ?? new Set<string>())].sort(),
+      detectable: DETECTABLE[t.id] ?? NONE,
       active: count > NONE,
     };
   });

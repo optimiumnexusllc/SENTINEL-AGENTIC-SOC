@@ -16,38 +16,40 @@ def t(x, y, col, s, size=12, mono=False, weight="400", anchor="start"):
             f'text-anchor="{anchor}" font-family="{fam}">{s}</text>')
 
 
-# Tactiques dans l'ordre kill-chain (avec nombre de detections ; 0 = inactive).
+# Tactiques dans l'ordre kill-chain : (libelle, observees par le tenant, DETECTABLES par la
+# plateforme -- capacite reelle lue de attack-capability.json, source unique generee).
 tactics = [
-    ("Acces initial", 2), ("Execution", 0), ("Persistance", 1), ("Elevation", 3),
-    ("Evasion", 0), ("Identifiants", 4), ("Decouverte", 0), ("Lateral", 2),
-    ("Collecte", 0), ("C2", 0), ("Exfiltration", 1), ("Impact", 2),
+    ("Acces initial", 2, 8), ("Execution", 0, 8), ("Persistance", 1, 5), ("Elevation", 3, 3),
+    ("Evasion", 0, 6), ("Identifiants", 4, 10), ("Decouverte", 0, 5), ("Lateral", 2, 5),
+    ("Collecte", 0, 6), ("C2", 0, 5), ("Exfiltration", 1, 5), ("Impact", 2, 6),
 ]
 cells = ""
 x, y = 40, 150
-cw, ch, gap = 86, 68, 6
-for label, n in tactics:
+cw, ch, gap = 86, 72, 6
+for label, n, cap in tactics:
     active = n > 0
     stroke = RED if active else "#24324a"
     fill = "#1a1016" if active else PANEL
     col = INK if active else DIM
     cells += f'<rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="8" fill="{fill}" stroke="{stroke}"/>'
-    # libelle sur 1-2 lignes
-    cells += t(x + cw / 2, y + 24, col, label, 10, False, "600", "middle")
-    cells += t(x + cw / 2, y + 52, col if active else DIM, str(n) if active else "\u2014", 18, True, "700", "middle")
+    cells += t(x + cw / 2, y + 22, col, label, 10, False, "600", "middle")
+    shown = f"{n} / {cap}" if active else f"\u2014 / {cap}"
+    cells += t(x + cw / 2, y + 48, col if active else DIM, shown, 14, True, "700", "middle")
+    cells += t(x + cw / 2, y + 64, SUB, "obs / det.", 7.5, True, "400", "middle")
     x += cw + gap
 
-active_n = sum(1 for _, n in tactics if n > 0)
+active_n = sum(1 for _, n, _cap in tactics if n > 0)
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <rect width="{W}" height="{H}" fill="{BG}"/>
 {t(40, 46, INK, "Couverture ATT&amp;CK : jusqu'ou l'adversaire a progresse", 22, False, "700")}
-{t(40, 72, SUB, "Les detections correlees du tenant, projetees sur les tactiques de la chaine d'attaque (ordre kill-chain). Les tactiques", 12)}
-{t(40, 92, SUB, "actives sont mises en avant avec le nombre de detections -- on lit d'un coup d'oeil l'etendue de l'attaque.", 12)}
-{t(40, 134, INK, f"Chaine d'attaque ATT&amp;CK -- {active_n} tactiques actives sur 12", 13, False, "700")}
+{t(40, 72, SUB, "Chaque tactique affiche l'OBSERVE du tenant sur le DETECTABLE de la plateforme (obs / det.) : on situe l'attaque ET la profondeur", 12)}
+{t(40, 92, SUB, "de couverture. Ex. Identifiants 4 / 10 : 4 detections observees sur 10 techniques que la plateforme sait voir.", 12)}
+{t(40, 134, INK, f"Chaine d'attaque ATT&amp;CK -- {active_n} tactiques actives sur 12 (observe / detectable)", 13, False, "700")}
 {cells}
-{t(40, 262, SUB, "Carte technique -&gt; tactique GENEREE depuis le catalogue (source unique) ; une technique inconnue n'est comptee nulle part", 11)}
-{t(40, 282, SUB, "(aucune invention). Les sous-techniques heritent de leur technique parente. Le sens passe par le texte (libelle + compteur).", 11)}
-{t(40, 326, VIOLET, "Ici : Acces initial, Persistance, Elevation, Identifiants, Lateral, Exfiltration, Impact -- une kill chain quasi complete.", 11, False, "700")}
+{t(40, 266, SUB, "Le DETECTABLE vient de attack-capability.json, EXPORTE du catalogue (source unique, garde anti-derive CI) ; l'OBSERVE des", 11)}
+{t(40, 286, SUB, "detections correlees du tenant. Une technique inconnue n'est comptee nulle part (aucune invention). Le sens passe par le texte.", 11)}
+{t(40, 330, VIOLET, "On ne lit plus seulement « ou » l'adversaire est passe, mais « sur combien » de techniques detectables -- la profondeur reelle.", 11, False, "700")}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "attack_coverage.png")

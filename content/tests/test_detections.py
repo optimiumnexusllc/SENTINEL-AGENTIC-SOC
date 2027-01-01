@@ -38,6 +38,17 @@ class TestCatalogIntegrity(unittest.TestCase):
         for g in cov.get("gaps") or []:
             self.assertIn(g["technique"], text)
 
+    def test_attack_capability_export_matches_coverage(self):
+        import export_attack_coverage as exp
+        data = exp.build()
+        cov = det.coverage()
+        self.assertEqual(data["summary"]["techniques_total"], cov["techniques_total"])
+        self.assertEqual(data["summary"]["detection_only"], cov["detection_only"])
+        self.assertEqual(data["summary"]["blind_tactics"], cov["blind_tactics"])
+        # Une entree par tactique, somme des techniques = total du catalogue.
+        self.assertEqual(len(data["by_tactic"]), cov["tactics_total"])
+        self.assertEqual(sum(s["techniques"] for s in data["by_tactic"]), cov["techniques_total"])
+
     def test_every_tactic_known(self):
         for r in det.rules():
             self.assertIn(r["tactic"], det.TACTICS)

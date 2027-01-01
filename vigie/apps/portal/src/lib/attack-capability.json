@@ -1,0 +1,100 @@
+{
+  "generated_by": "content/export_attack_coverage.py",
+  "source": "content/sentinel_detections.py",
+  "summary": {
+    "techniques_total": 74,
+    "tactics_covered": 13,
+    "tactics_total": 14,
+    "techniques_with_playbook": 74,
+    "detection_only": 0,
+    "blind_tactics": [
+      "TA0042"
+    ]
+  },
+  "by_tactic": [
+    {
+      "id": "TA0043",
+      "label": "Reconnaissance",
+      "techniques": 2,
+      "with_playbook": 2
+    },
+    {
+      "id": "TA0042",
+      "label": "Developpement de ressources",
+      "techniques": 0,
+      "with_playbook": 0
+    },
+    {
+      "id": "TA0001",
+      "label": "Acces initial",
+      "techniques": 8,
+      "with_playbook": 8
+    },
+    {
+      "id": "TA0002",
+      "label": "Execution",
+      "techniques": 8,
+      "with_playbook": 8
+    },
+    {
+      "id": "TA0003",
+      "label": "Persistance",
+      "techniques": 5,
+      "with_playbook": 5
+    },
+    {
+      "id": "TA0004",
+      "label": "Elevation de privileges",
+      "techniques": 3,
+      "with_playbook": 3
+    },
+    {
+      "id": "TA0005",
+      "label": "Evasion defensive",
+      "techniques": 6,
+      "with_playbook": 6
+    },
+    {
+      "id": "TA0006",
+      "label": "Acces aux identifiants",
+      "techniques": 10,
+      "with_playbook": 10
+    },
+    {
+      "id": "TA0007",
+      "label": "Decouverte",
+      "techniques": 5,
+      "with_playbook": 5
+    },
+    {
+      "id": "TA0008",
+      "label": "Deplacement lateral",
+      "techniques": 5,
+      "with_playbook": 5
+    },
+    {
+      "id": "TA0009",
+      "label": "Collecte",
+      "techniques": 6,
+      "with_playbook": 6
+    },
+    {
+      "id": "TA0011",
+      "label": "Commande et controle",
+      "techniques": 5,
+      "with_playbook": 5
+    },
+    {
+      "id": "TA0010",
+      "label": "Exfiltration",
+      "techniques": 5,
+      "with_playbook": 5
+    },
+    {
+      "id": "TA0040",
+      "label": "Impact",
+      "techniques": 6,
+      "with_playbook": 6
+    }
+  ]
+}

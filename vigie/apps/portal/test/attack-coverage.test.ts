@@ -50,4 +50,16 @@ describe('buildAttackCoverage', () => {
     expect(cov.activeCount).toBe(0);
     expect(cov.totalCount).toBe(0);
   });
+
+  it('situe l’observé sur le détectable : chaque tactique porte sa capacité (attack-capability)', () => {
+    // La capacité vient du catalogue généré : l'accès initial (TA0001) détecte plusieurs
+    // techniques, donc detectable > 0 ; le déplacement latéral aussi.
+    const cov = buildAttackCoverage([det('T1021')]);
+    const initial = cov.tactics.find((t) => t.id === 'TA0001');
+    const lateral = cov.tactics.find((t) => t.id === 'TA0008');
+    expect(initial?.detectable).toBeGreaterThan(0);
+    expect(lateral?.detectable).toBeGreaterThan(0);
+    // Une détection observée ne peut pas dépasser le détectable de sa tactique.
+    expect(lateral ? lateral.count <= lateral.detectable : false).toBe(true);
+  });
 });
