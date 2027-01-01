@@ -81,3 +81,67 @@ Toute la plateforme est **un seul script Bash** qui embarque, via heredocs :
 - le kit d'agents (tarball base64) : installeurs rebrandés deb/rpm/win/mac/unix.
 
 Aucune dépendance exotique : portable, auditable, air-gap-friendly.
+
+## Vigie — plateforme SOC-as-a-Service (multi-tenant)
+
+En complément du produit installable sur une VM, le dépôt embarque **Vigie**
+(`vigie/`), une plateforme SaaS multi-tenant : API **NestJS** (`apps/api`),
+portail **Next.js** (`apps/portal`), **PostgreSQL 17** avec **RLS forcée**
+(`packages/db`), contrats **OpenAPI** (`packages/contracts`). Principes :
+
+- **Contracts-first** : l'OpenAPI, le schéma SQL + RLS et le modèle d'autorisation
+  sont la vérité ; le code en découle dans le même changement.
+- **Isolation tenant non négociable** : `tenant_id` vient de l'identité, jamais du
+  corps ; toute table tenant a sa politique RLS (19 contrôles vérifiés) ; hors
+  tenant → 404.
+- **L'IA propose, le code vérifie** : aucune action à effet (isolation, escalade,
+  notification) sans contrôle déterministe en amont.
+- **Pas d'échec silencieux / honnêteté** : un 200 ne ment jamais sur un échec ;
+  une mesure absente est `null`, pas `0` ; une tuile disparaît plutôt que d'afficher
+  une valeur factice.
+
+### Ponts SSOT (source unique, gardés en CI)
+
+La capacité de détection est calculée **une fois**, dans le pack de contenu
+SENTINEL (Python), puis **exportée** en JSON consommé par le portail Vigie. Une
+garde CI régénère et compare (`git diff --exit-code`) : le JSON ne peut pas
+diverger du catalogue.
+
+| Export | Source | Consommé par |
+| --- | --- | --- |
+| `attack-map.json` | `content/export_attack_map.py` | carte ATT&CK du portail |
+| `attack-capability.json` | `content/export_attack_coverage.py` | maturité de détection |
+| `datasource-coverage.json` | `content/export_datasources.py` | sources de collecte |
+| `correlation-chains.json` | `scale/export_correlation_chains.py` | chaînes de corrélation |
+| `compliance-measures.json` | `apps/api/test/compliance-measures-export.spec.ts` | mémo ANSSI |
+
+### Trois boucles déterministes — du signal à la note
+
+Chaque boucle a **une seule source** et traverse les mêmes étages (tuile analyste
+→ rapport direction → réponse SOAR → note de sécurité), sans double vérité.
+
+1. **Persistance (durée)** — `chain_persistence` (Scale) / `attack-persistence`
+   (API) repèrent une chaîne d'attaque encore active dans la durée (≥ 2 signaux,
+   écart ≥ 24 h, dernière < 7 j). → tuile « campagnes actives » → ligne « Menace »
+   du rapport → playbook `pb-persistent-campaign` → pénalité −6/chaîne.
+2. **Largeur (multi-techniques)** — `kill_chain_progression` (Scale) /
+   `attack-breadth` (API) comptent les techniques ATT&CK distinctes visant une même
+   entité (≥ 3 ⇒ multi-étapes). → tuile « campagnes multi-techniques » → ligne
+   « Menace (largeur) » → playbook `pb-multi-stage-campaign` → pénalité −5/entité.
+3. **Gouvernance (4-eyes)** — le moteur SOAR classe une action à effet
+   `needs_approval` ; elle rejoint une **file transverse actionnable** (rôle
+   `responder`, décision idempotente par état). → SLA + ligne « Gouvernance » du
+   rapport → pénalité −4/action hors délai → `audit_log` (append-only, lisible).
+
+### Conformité & échéances
+
+La matrice de couverture relie les **mêmes contrôles** à **NIS2** (art. 21),
+**DORA** (chap. II) et **CRA** (annexe I), avec un statut honnête (couvert /
+partiel / hors périmètre) et une feuille de route (`path`). Le relevé est **scellé**
+(SHA-256 canonique + HMAC-SHA256 + horodatage RFC 3161) : un auditeur vérifie
+hors-ligne, à une date certaine, et toute altération casse le sceau. Les
+**échéances de notification** (NIS2 art. 23, CRA art. 14, DORA art. 19, RGPD
+art. 33) sont calculées depuis l'instant de connaissance et résumées (prochaine
+échéance actionnable + arriéré), des deux côtés (console SENTINEL + portail Vigie).
+
+> Vue d'ensemble illustrée : `vigie/docs/screenshots/deterministic_architecture.png`.
