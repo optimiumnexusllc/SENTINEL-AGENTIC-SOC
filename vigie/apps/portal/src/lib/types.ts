@@ -128,6 +128,37 @@ export interface AttackPersistence {
   chains: PersistentChain[];
 }
 
+export interface PendingApproval {
+  actionId: string;
+  runId: string;
+  playbookId: string;
+  runTitle: string;
+  findingKind: string;
+  findingRef: string;
+  actionKind: string;
+  description: string;
+  risk: string;
+  createdAt: string;
+}
+
+export interface PlaybookBucket {
+  playbookId: string;
+  title: string;
+  count: number;
+}
+
+export interface PendingApprovalsSummary {
+  total: number;
+  highRisk: number;
+  lowRisk: number;
+  byPlaybook: PlaybookBucket[];
+}
+
+export interface PendingApprovals {
+  items: PendingApproval[];
+  summary: PendingApprovalsSummary;
+}
+
 export interface VulnRemediationSummary {
   at: string;
   mttr_minutes: number | null;

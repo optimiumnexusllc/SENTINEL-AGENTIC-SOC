@@ -2256,6 +2256,17 @@ paths:
       summary: Lister les runs de playbook du tenant
       responses:
         '200': { description: OK }
+  /playbook-runs/pending-approvals:
+    get:
+      summary: File 4-eyes - actions a effet en attente d'approbation, tous runs confondus
+      description: >
+        Vue transverse de la file d'attente : toutes les actions dont la decision
+        deterministe est needs_approval et qui restent a l'etat proposed, jointes
+        a leur run (playbook, constat). Triees par risque (high avant low) puis
+        par anciennete. Les actions auto ou bloquees n'y figurent jamais. Donne
+        aussi un resume (total, par risque, par playbook) pour la tuile analyste.
+      responses:
+        '200': { description: OK }
   /playbook-runs/{id}:
     get:
       summary: Détail d'un run et de ses actions

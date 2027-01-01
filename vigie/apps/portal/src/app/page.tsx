@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getAttackPersistence, getScoreTrend, getReportSnapshots, getNetworkPosture, getNetworkPostureHistory } from '@/lib/api';
+import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, getDetections, getAttackPersistence, getScoreTrend, getReportSnapshots, getNetworkPosture, getNetworkPostureHistory, getPendingApprovals } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
@@ -11,8 +11,9 @@ import { AttackCoveragePanel } from '@/components/AttackCoveragePanel';
 import { DetectionMaturityPanel } from '@/components/DetectionMaturityPanel';
 import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
 import { ActiveCampaignsPanel } from '@/components/ActiveCampaignsPanel';
+import { ApprovalQueuePanel } from '@/components/ApprovalQueuePanel';
 import { PostureHistory } from '@/components/PostureHistory';
-import type { Worklist, Scorecard, Notification, DetectionsView, AttackPersistence, ScoreTrend, ReportSnapshotMeta, NetworkPosture, NetworkPostureEvent } from '@/lib/types';
+import type { Worklist, Scorecard, Notification, DetectionsView, AttackPersistence, ScoreTrend, ReportSnapshotMeta, NetworkPosture, NetworkPostureEvent, PendingApprovals } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -107,6 +108,16 @@ export default async function HomePage(): Promise<ReactElement> {
     }
   };
   const snapshots = await safeSnapshots();
+  // File 4-eyes : indicative et non bloquante ; en cas d'échec amont on masque la
+  // tuile plutôt que d'afficher une file vide mensongère (dégradation honnête).
+  const safeApprovals = async (): Promise<PendingApprovals | null> => {
+    try {
+      return await getPendingApprovals(token);
+    } catch {
+      return null;
+    }
+  };
+  const approvals = await safeApprovals();
   return (
     <section>
       <h1>Tableau de bord</h1>
@@ -125,6 +136,7 @@ export default async function HomePage(): Promise<ReactElement> {
       <DetectionMaturityPanel />
       {detections && detections.detections.length > 0 && <AttackCoveragePanel detections={detections.detections} />}
       {persistence && <ActiveCampaignsPanel persistence={persistence} />}
+      {approvals && <ApprovalQueuePanel approvals={approvals} />}
       <CorrelationChainsPanel detections={detections ? detections.detections : []} />
       {detections && detections.detections.length > 0 && <DetectionsPanel view={detections} />}
       <KpiTiles summary={summary} />

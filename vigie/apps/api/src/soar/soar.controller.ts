@@ -11,6 +11,7 @@ import {
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.guard';
 import { SoarService, type ActionRow, type RunRow } from './soar.service';
+import type { PendingApproval, PendingApprovalsSummary } from './pending-approvals';
 
 type AuthedRequest = Request & { auth: AuthContext };
 const RESPONDER_ROLE = 'responder';
@@ -22,6 +23,13 @@ export class SoarController {
   @Get()
   list(@Req() req: AuthedRequest): Promise<RunRow[]> {
     return this.svc.listRuns(req.auth.tenant);
+  }
+
+  // Route LITTERALE declaree avant ':id' : Nest la fait matcher en premier, sinon
+  // 'pending-approvals' serait capture comme un id de run.
+  @Get('pending-approvals')
+  pending(@Req() req: AuthedRequest): Promise<{ items: PendingApproval[]; summary: PendingApprovalsSummary }> {
+    return this.svc.pendingApprovals(req.auth.tenant);
   }
 
   @Get(':id')

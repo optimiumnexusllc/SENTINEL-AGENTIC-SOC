@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
 import { evaluate, type FindingContext } from './engine';
+import {
+  summarizePendingApprovals,
+  type PendingApproval,
+  type PendingApprovalsSummary,
+} from './pending-approvals';
 
 export interface RunRow {
   id: string;
@@ -42,6 +47,14 @@ const INSERT_ACTION =
    VALUES ($1, $2, $3, $4, $5, $6, $7, 'proposed')`;
 const INSERT_AUDIT =
   `INSERT INTO audit_log (tenant_id, actor, action, target, detail) VALUES ($1, $2, $3, $4, $5::jsonb)`;
+const PENDING_SQL =
+  `SELECT a.id AS "actionId", a.run_id AS "runId", r.playbook_id AS "playbookId",
+          r.title AS "runTitle", r.finding_kind AS "findingKind", r.finding_ref AS "findingRef",
+          a.action_kind AS "actionKind", a.description, a.risk, a.created_at AS "createdAt"
+   FROM playbook_action a
+   JOIN playbook_run r ON r.id = a.run_id
+   WHERE a.decision = 'needs_approval' AND a.state = 'proposed'
+   ORDER BY CASE a.risk WHEN 'high' THEN 0 ELSE 1 END, a.created_at`;
 
 /**
  * Exécution gouvernée des playbooks. L'évaluation (quelles actions, quelle
@@ -93,6 +106,20 @@ export class SoarService {
         )
       ).rows,
     );
+  }
+
+  /**
+   * File 4-eyes transverse : toutes les actions needs_approval encore proposed,
+   * tous runs confondus, jointes a leur run. Tri deterministe (risque high avant
+   * low, puis anciennete). Scopee au tenant par RLS (les deux tables sont sous
+   * politique). Retourne la liste ET son resume pour la tuile analyste.
+   */
+  async pendingApprovals(tenant: string): Promise<{ items: PendingApproval[]; summary: PendingApprovalsSummary }> {
+    return this.db.withTenantRead(tenant, async (c) => {
+      const res = await c.query<PendingApproval>(PENDING_SQL);
+      const items = res.rows;
+      return { items, summary: summarizePendingApprovals(items) };
+    });
   }
 
   async getRun(tenant: string, id: string): Promise<{ run: RunRow; actions: ActionRow[] } | null> {
