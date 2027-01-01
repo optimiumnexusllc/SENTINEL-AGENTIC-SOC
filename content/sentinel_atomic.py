@@ -161,6 +161,24 @@ def detection_validation(detection_techniques, catalog):
     }
 
 
+def format_validation(val):
+    """Rend la posture de VALIDATION (detection <-> emulation BAS) en texte lisible
+    (sentinel-soc validation). Pur : prend le dict de detection_validation() et retourne
+    des lignes. Montre les detections NON prouvees, sans les masquer (honnete)."""
+    pct = round(val["validation_ratio"] * 100)
+    lines = [
+        "Posture de validation (detection <-> emulation BAS)",
+        f"  Detections au catalogue    : {val['detections_total']}",
+        f"  Prouvables par un test BAS  : {val['validated_count']} ({pct}%)",
+        f"  Non prouvees (sans test)    : {len(val['unvalidated_detections'])}",
+        f"  Emulations sans detection   : {len(val['untested_emulations'])} (angles morts reveles par le BAS)",
+    ]
+    if val["unvalidated_detections"]:
+        sample = ", ".join(val["unvalidated_detections"][:8])
+        lines.append(f"  A outiller en priorite      : {sample}")
+    return "\n".join(lines)
+
+
 def to_bas_plan(catalog, techniques, max_tests=3):
     """Construit un plan BAS (pour le module Pentest/BAS) : pour chaque technique
     demandee, les tests atomiques a proposer. Ne declenche rien."""
@@ -187,10 +205,19 @@ def _detection_techniques():
 
 if __name__ == "__main__":
     import sys
-    d = sys.argv[1] if len(sys.argv) > 1 else "/opt/atomic-red-team/atomics"
+    args = sys.argv[1:]
+    human = "--human" in args
+    positional = [a for a in args if not a.startswith("--")]
+    d = positional[0] if positional else "/opt/atomic-red-team/atomics"
     cat = load_catalog(d)
-    out = {"techniques": len(cat), "sample": dict(list(cat.items())[:2])}
     det_techs = _detection_techniques()
+    if human:
+        if det_techs:
+            print(format_validation(detection_validation(det_techs, cat)))
+        else:
+            print("Posture de validation indisponible : catalogue de detection introuvable.")
+        raise SystemExit(0)
+    out = {"techniques": len(cat), "sample": dict(list(cat.items())[:2])}
     if det_techs:
         val = detection_validation(det_techs, cat)
         out["validation"] = {

@@ -63,5 +63,22 @@ class TestDetectionValidation(unittest.TestCase):
         self.assertEqual(res["validation_ratio"], 1.0)
 
 
+class TestFormatValidation(unittest.TestCase):
+    def test_human_output_reports_ratio_and_gaps(self):
+        val = atomic.detection_validation(["T1110.003", "T1078", "T1021"], _cat("T1110"))
+        text = atomic.format_validation(val)
+        self.assertIn("Posture de validation", text)
+        self.assertIn("(33%)", text)  # 1 prouvable sur 3
+        # Les detections non prouvees sont nommees, pas masquees.
+        self.assertIn("T1078", text)
+        self.assertIn("T1021", text)
+
+    def test_human_output_full_coverage_has_no_priority_line(self):
+        val = atomic.detection_validation(["T1110"], _cat("T1110"))
+        text = atomic.format_validation(val)
+        self.assertIn("(100%)", text)
+        self.assertNotIn("A outiller en priorite", text)
+
+
 if __name__ == "__main__":
     unittest.main()

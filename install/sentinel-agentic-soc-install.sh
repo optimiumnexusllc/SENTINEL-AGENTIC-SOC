@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.67"
+readonly SENTINEL_VERSION="4.38.68"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15853,6 +15853,18 @@ cmd_datasources() {
   python3 "$det" datasources --human || die "calcul de couverture par source de donnees en echec"
 }
 
+cmd_validation() {
+  local atomic="$SENTINEL_ROOT/content/sentinel_atomic.py"
+  [[ -f "$atomic" ]] || die "pack de contenu absent ($atomic) — 'sudo sentinel-soc modules'"
+  local dir="${ATOMIC_DIR:-/opt/atomic-red-team/atomics}"
+  if [[ ! -d "$dir" ]]; then
+    warn "depot Atomic Red Team introuvable ($dir) — posture de validation indisponible"
+    echo "Installez-le puis relancez : git clone https://github.com/redcanaryco/atomic-red-team \"$dir/..\""
+    return 0
+  fi
+  python3 "$atomic" "$dir" --human || die "calcul de la posture de validation en echec"
+}
+
 cmd_scan_now() {
   is_true "$VULN_TRIVY" || die "VULN_TRIVY=false — Trivy n'est pas installe"
   [[ -f /etc/systemd/system/sentinel-trivy-scan.service ]] || die "service Trivy absent — lancez 'sudo sentinel-soc vuln'"
@@ -17930,6 +17942,7 @@ Commandes :
   scan-now           lance un scan Trivy immediat
   coverage           posture de detection-engineering ATT&CK (couverture, lacunes, tactiques aveugles)
   datasources        couverture par source de donnees (techniques par source, points de defaillance uniques)
+  validation         posture de validation BAS (detections prouvables par un test d'emulation Atomic)
   soar               (re)installe le moteur SOAR agentic (reponse orchestree)
   firewall           reapplique le pare-feu (UFW) selon ADMIN_CIDR (SSH 22 + API 55000)
   report-posture     transmet la posture reseau (surface admin) au portail Vigie
@@ -18076,6 +18089,7 @@ main() {
     scan-now) cmd_scan_now ;;
     coverage) cmd_coverage ;;
     datasources) cmd_datasources ;;
+    validation) cmd_validation ;;
     soar-list)     _soar_cli list ;;
     soar-approve)  _soar_cli approve "${args[1]:-}" "${args[2]:-}" ;;
     soar-deny)     _soar_cli deny "${args[1]:-}" "${args[2]:-}" ;;
