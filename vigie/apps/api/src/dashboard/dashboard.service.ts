@@ -303,6 +303,14 @@ export class DashboardService {
       )
     ).rows;
     const attackPersistence = await this.persistenceOn(c, nowMs);
+    // File 4-eyes : risque + ancienneté des actions encore en attente (pour la ligne
+    // « Gouvernance »). Même source que l'endpoint pending-approvals (scope RLS).
+    const pendingApprovals = (
+      await c.query<{ risk: string; createdAt: Date }>(
+        `SELECT risk, created_at AS "createdAt" FROM playbook_action
+           WHERE decision = 'needs_approval' AND state = 'proposed'`,
+      )
+    ).rows;
     return buildExecutiveReport(
       {
         tenant,
@@ -315,6 +323,7 @@ export class DashboardService {
         networkAdminSurface: input.networkAdminSurface,
         postureHistory,
         attackPersistence,
+        pendingApprovals,
       },
       nowMs,
     );
