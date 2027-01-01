@@ -1,0 +1,367 @@
+{
+  "generated_by": "apps/api/test/compliance-measures-export.spec.ts",
+  "source": "apps/api/src/compliance/{nis2,dora,cra}-measures.ts",
+  "frameworks": [
+    {
+      "framework": "NIS2",
+      "article": "art. 21(2)",
+      "url": "https://eur-lex.europa.eu/eli/dir/2022/2555/oj#art_21",
+      "summary": {
+        "covered": 4,
+        "partial": 5,
+        "out_of_scope": 1,
+        "total": 10
+      },
+      "measures": [
+        {
+          "ref": "21(2)(a)",
+          "title": "Politiques d’analyse des risques et de sécurité des systèmes d’information",
+          "status": "partial",
+          "controls": [
+            "Carte de score déterministe A→F (scorecard) — mesure du risque reproductible",
+            "Verdict de posture du tenant",
+            "Couverture ATT&CK observée"
+          ],
+          "note": "Mesure et pilotage techniques du risque en place ; la politique écrite reste organisationnelle.",
+          "path": "Formaliser la politique d’analyse des risques et de sécurité SI, adossée aux indicateurs déjà mesurés (scorecard, posture)."
+        },
+        {
+          "ref": "21(2)(b)",
+          "title": "Gestion des incidents",
+          "status": "covered",
+          "controls": [
+            "Cycle de vie des incidents (SLA MTTA/MTTR, acquittement, résolution, case management)",
+            "Détections corrélées SENTINEL (technique ATT&CK, IP source)",
+            "Playbooks SOAR gouvernés (décision déterministe, approbation 4-eyes)"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "21(2)(c)",
+          "title": "Continuité d’activité (sauvegarde, reprise) et gestion de crise",
+          "status": "partial",
+          "controls": [
+            "Détection d’inhibition de restauration (T1490) — suppression de clichés/sauvegardes",
+            "Playbook rançongiciel (confinement sous garde)"
+          ],
+          "note": "Détection des atteintes aux sauvegardes assurée ; la sauvegarde/reprise et le plan de crise relèvent de l’exploitation.",
+          "path": "Mettre en place une orchestration de sauvegarde/reprise et un plan de gestion de crise testé périodiquement."
+        },
+        {
+          "ref": "21(2)(d)",
+          "title": "Sécurité de la chaîne d’approvisionnement",
+          "status": "partial",
+          "controls": [
+            "Veille CTI (flux de renseignement sur les menaces)",
+            "Gestion des vulnérabilités des composants (VEX — exploitabilité)"
+          ],
+          "note": "Renseignement et triage des vulnérabilités fournisseurs ; la gouvernance contractuelle reste organisationnelle.",
+          "path": "Ajouter une évaluation de sécurité des fournisseurs à l’intake et exiger un SBOM contractuel."
+        },
+        {
+          "ref": "21(2)(e)",
+          "title": "Sécurité de l’acquisition, du développement et de la maintenance, y compris le traitement des vulnérabilités",
+          "status": "covered",
+          "controls": [
+            "Gestion des vulnérabilités (SLA de remédiation par bande P1–P4, registre d’acceptation, recalcul)",
+            "VEX — statut d’exploitabilité des vulnérabilités"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "21(2)(f)",
+          "title": "Politiques et procédures d’évaluation de l’efficacité des mesures",
+          "status": "covered",
+          "controls": [
+            "Tendance de la note (score live vs dernier instantané mensuel scellé)",
+            "Rapports exécutifs mensuels figés et scellés (SHA-256) — preuve d’efficacité dans la durée",
+            "BAS / pentest intégré (SENTINEL) — validation active des défenses"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "21(2)(g)",
+          "title": "Pratiques d’hygiène informatique de base et formation à la cybersécurité",
+          "status": "out_of_scope",
+          "controls": [],
+          "note": "Mesure organisationnelle (sensibilisation et formation) — hors périmètre de la plateforme technique.",
+          "path": null
+        },
+        {
+          "ref": "21(2)(h)",
+          "title": "Politiques et procédures relatives à la cryptographie et, le cas échéant, au chiffrement",
+          "status": "partial",
+          "controls": [
+            "Sceau SHA-256 des rapports (intégrité, non-répudiation)",
+            "Horodatage qualifié RFC 3161 des relevés",
+            "Secrets en coffre (OpenBao) — jamais en clair dans le dépôt ni les logs"
+          ],
+          "note": "Intégrité et gestion des secrets en place ; le chiffrement des données au repos relève du déploiement.",
+          "path": "Activer le chiffrement des données au repos au déploiement (clés gérées en coffre OpenBao)."
+        },
+        {
+          "ref": "21(2)(i)",
+          "title": "Sécurité des ressources humaines, politiques de contrôle d’accès et gestion des actifs",
+          "status": "covered",
+          "controls": [
+            "Isolation tenant RLS + RBAC — contrôle d’accès vérifié (hors tenant → 404)",
+            "Gestion des actifs (inventaire du parc)",
+            "Posture réseau (surface d’administration mesurée et notée)"
+          ],
+          "note": "Contrôle d’accès et gestion des actifs assurés ; la sécurité RH reste organisationnelle.",
+          "path": null
+        },
+        {
+          "ref": "21(2)(j)",
+          "title": "Authentification multifacteur ou continue, communications sécurisées",
+          "status": "partial",
+          "controls": [
+            "Action SOAR enforce_mfa (authentification forte en réponse)",
+            "Authentification OIDC (jetons signés, rôles)"
+          ],
+          "note": "MFA orchestrée en réponse et authentification OIDC en place ; les communications d’urgence sécurisées relèvent du déploiement.",
+          "path": "Généraliser la MFA à tous les accès et déployer des canaux de communication d’urgence sécurisés."
+        }
+      ]
+    },
+    {
+      "framework": "DORA",
+      "article": "chap. II (art. 8-24)",
+      "url": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj#art_8",
+      "summary": {
+        "covered": 5,
+        "partial": 3,
+        "out_of_scope": 0,
+        "total": 8
+      },
+      "measures": [
+        {
+          "ref": "art. 8",
+          "title": "Identification (actifs TIC, risques, dépendances)",
+          "status": "covered",
+          "controls": [
+            "Gestion des actifs — inventaire du parc",
+            "Détecteur de vulnérabilités — identification continue des risques TIC",
+            "Posture réseau — cartographie de la surface d’administration"
+          ],
+          "note": "Inventaire et identification des risques assurés ; la classification annuelle formelle reste organisationnelle.",
+          "path": null
+        },
+        {
+          "ref": "art. 9",
+          "title": "Protection et prévention",
+          "status": "partial",
+          "controls": [
+            "Isolation tenant RLS + RBAC — contrôle d’accès",
+            "Playbook SOAR isolate_host — isolement des actifs affectés (confinement)"
+          ],
+          "note": "Contrôle d’accès et confinement orchestré en place ; chiffrement, gestion des changements et correctifs relèvent du déploiement.",
+          "path": "Ajouter une gestion des changements tracée et le chiffrement des données au déploiement."
+        },
+        {
+          "ref": "art. 10",
+          "title": "Détection (activités anormales, seuils d’alerte)",
+          "status": "covered",
+          "controls": [
+            "Détections corrélées SENTINEL (ATT&CK) + chaînes de corrélation XDR",
+            "Seuils/critères déterministes déclenchant la réponse (SOAR)",
+            "Surveillance continue et notification automatique (notifications)"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "art. 11",
+          "title": "Réponse et reprise",
+          "status": "partial",
+          "controls": [
+            "Playbooks SOAR gouvernés (réponse, confinement sous garde 4-eyes)",
+            "Cycle de vie des incidents (enregistrement avant/pendant la perturbation)"
+          ],
+          "note": "Réponse orchestrée et traçabilité assurées ; les plans de continuité et la fonction de gestion de crise restent organisationnels.",
+          "path": "Formaliser et tester les plans de continuité TIC et la fonction de gestion de crise."
+        },
+        {
+          "ref": "art. 12",
+          "title": "Sauvegarde, restauration et reprise",
+          "status": "partial",
+          "controls": [
+            "Détection d’inhibition de restauration (T1490) — atteintes aux sauvegardes/clichés",
+            "Playbook rançongiciel (confinement)"
+          ],
+          "note": "Détection des atteintes aux sauvegardes assurée ; les systèmes de sauvegarde et la redondance relèvent du déploiement.",
+          "path": "Déployer des systèmes de sauvegarde redondants, testés périodiquement (segrégation physique/logique)."
+        },
+        {
+          "ref": "art. 13",
+          "title": "Apprentissage et évolution",
+          "status": "covered",
+          "controls": [
+            "Revue post-incident (résolution, case management)",
+            "Persistance d’attaque — fréquence/type/évolution des incidents suivis dans le temps",
+            "Tendance de la note + veille CTI — maturité cyber continue"
+          ],
+          "note": "Collecte, analyse et suivi de l’évolution du risque assurés ; les programmes de sensibilisation restent organisationnels.",
+          "path": null
+        },
+        {
+          "ref": "art. 17",
+          "title": "Processus de gestion des incidents liés aux TIC",
+          "status": "covered",
+          "controls": [
+            "Détection → enregistrement → catégorisation/classification par priorité et gravité (SLA)",
+            "Indicateurs d’alerte précoce (détections corrélées)",
+            "Escalade (SOAR) et notification réglementaire (minuteur regtimer)"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "art. 24",
+          "title": "Tests de résilience opérationnelle numérique",
+          "status": "covered",
+          "controls": [
+            "BAS / pentest intégré (SENTINEL) — validation active des défenses",
+            "Priorisation et remédiation des faiblesses révélées (gestion des vulnérabilités)"
+          ],
+          "note": "Tests techniques et remédiation assurés ; la gouvernance formelle du programme de tests reste organisationnelle.",
+          "path": null
+        }
+      ]
+    },
+    {
+      "framework": "CRA",
+      "article": "Annexe I (exigences essentielles)",
+      "url": "https://eur-lex.europa.eu/eli/reg/2024/2847/oj",
+      "summary": {
+        "covered": 6,
+        "partial": 4,
+        "out_of_scope": 1,
+        "total": 11
+      },
+      "measures": [
+        {
+          "ref": "I.2(a)",
+          "title": "Mise sur le marché sans vulnérabilité exploitable connue",
+          "status": "partial",
+          "controls": [
+            "Gestion des vulnérabilités (scan Trivy, bandes de sévérité)",
+            "VEX — statut d’exploitabilité"
+          ],
+          "note": "Détection et triage assurés ; l’absence garantie de vulnérabilité exploitable au moment du build relève de la chaîne de release.",
+          "path": "Ajouter une barrière de release bloquante sur toute vulnérabilité exploitable connue (CI)."
+        },
+        {
+          "ref": "I.2(b)",
+          "title": "Configuration sécurisée par défaut",
+          "status": "covered",
+          "controls": [
+            "Installeur durci par défaut (pare-feu UFW, ADMIN_CIDR, verrouillage automatique)",
+            "Posture réseau mesurée et notée dès l’installation"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "I.2(d)",
+          "title": "Protection contre l’accès non autorisé et signalement",
+          "status": "covered",
+          "controls": [
+            "Isolation tenant RLS + RBAC, authentification OIDC",
+            "Détection des accès non autorisés (T1078 comptes valides, T1110 force brute) et signalement en incident"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "I.2(f)",
+          "title": "Intégrité des données et signalement des corruptions",
+          "status": "partial",
+          "controls": [
+            "Sceau SHA-256 + horodatage RFC 3161 des relevés (intégrité, non-répudiation)",
+            "Détection de manipulation / effacement d’indicateurs (T1070)"
+          ],
+          "note": "Intégrité des artefacts scellés et détection des atteintes en place ; l’intégrité de bout en bout des données au repos relève du déploiement.",
+          "path": "Étendre le contrôle d’intégrité et le signalement de corruption aux données métier au repos."
+        },
+        {
+          "ref": "I.2(j)",
+          "title": "Limitation de la surface d’attaque, interfaces externes comprises",
+          "status": "covered",
+          "controls": [
+            "Posture réseau — surface d’administration mesurée, notée et remontée",
+            "Pare-feu UFW restreignant SSH 22 + API 55000 à ADMIN_CIDR"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "I.2(k)",
+          "title": "Réduction de l’impact d’un incident (mécanismes de mitigation)",
+          "status": "partial",
+          "controls": [
+            "Confinement orchestré (SOAR isolate_host sous garde 4-eyes)",
+            "Playbooks de réponse par type d’incident"
+          ],
+          "note": "Confinement et réponse orchestrés en place ; le durcissement anti-exploitation du produit hôte relève du déploiement.",
+          "path": "Intégrer des mécanismes anti-exploitation au durcissement de l’hôte (ASLR/DEP, cloisonnement)."
+        },
+        {
+          "ref": "I.2(l)",
+          "title": "Journalisation et supervision de l’activité interne pertinente",
+          "status": "covered",
+          "controls": [
+            "SIEM (Wazuh 4.14) + moteur de détection ATT&CK — activité interne enregistrée et surveillée",
+            "Journaux d’audit (accès, modifications) et corrélation XDR"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "II.1",
+          "title": "Identification/documentation des vulnérabilités et SBOM",
+          "status": "partial",
+          "controls": [
+            "Détecteur de vulnérabilités natif + Trivy (SBOM des cibles analysées)",
+            "VEX — inventaire d’exploitabilité"
+          ],
+          "note": "Identification et SBOM assurés pour les cibles analysées ; la couverture SBOM exhaustive dépend du périmètre configuré.",
+          "path": "Étendre la génération de SBOM à l’ensemble du périmètre déployé et l’automatiser en CI."
+        },
+        {
+          "ref": "II.2",
+          "title": "Remédiation sans délai via des mises à jour de sécurité",
+          "status": "covered",
+          "controls": [
+            "Gestion des vulnérabilités (SLA de remédiation par bande P1–P4, registre d’acceptation, recalcul)",
+            "Minuteur d’échéances réglementaires"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "II.3",
+          "title": "Tests et revues de sécurité réguliers",
+          "status": "covered",
+          "controls": [
+            "BAS / pentest intégré + boucle détection↔validation (Atomic Red Team)",
+            "Audits de sécurité en CI (OWASP, revue de code, finecomb)"
+          ],
+          "note": null,
+          "path": null
+        },
+        {
+          "ref": "II.5",
+          "title": "Politique de divulgation coordonnée des vulnérabilités",
+          "status": "out_of_scope",
+          "controls": [],
+          "note": "Processus organisationnel (politique et point de contact de divulgation coordonnée) — hors périmètre de la plateforme technique.",
+          "path": null
+        }
+      ]
+    }
+  ]
+}

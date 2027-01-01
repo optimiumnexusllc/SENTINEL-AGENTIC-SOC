@@ -11,6 +11,7 @@ avis juridique.
 Usage : python3 docs/compliance/make_anssi_memo.py
 Sortie : docs/compliance/memo-anssi-vigie.docx
 """
+import json
 import os
 from docx import Document
 from docx.shared import Pt, RGBColor, Cm
@@ -22,6 +23,9 @@ GREY = RGBColor(0x55, 0x5F, 0x6C)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "memo-anssi-vigie.docx")
+MEASURES_JSON = os.path.join(HERE, "compliance-measures.json")
+
+STATUS_FR = {"covered": "Couvert", "partial": "Partiel", "out_of_scope": "Hors périmètre"}
 
 CELEX = {
     "NIS2": "Directive (UE) 2022/2555 (NIS2) — CELEX 32022L2555, art. 21",
@@ -73,6 +77,36 @@ def _framework_table(doc, rows):
         c[0].text, c[1].text, c[2].text, c[3].text = name, str(cov), str(part), str(oos)
 
 
+def _load_measures():
+    """Charge l'export SSOT des mesures (genere depuis les catalogues TS, garde CI).
+    Retourne None si absent : le memo reste valable sans le detail par mesure."""
+    try:
+        with open(MEASURES_JSON, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _measure_table(doc, fw):
+    """Tableau mesure-par-mesure d'un cadre : reference, statut, controles de plateforme."""
+    table = doc.add_table(rows=1, cols=3)
+    table.style = "Light Grid Accent 1"
+    hdr = table.rows[0].cells
+    for i, h in enumerate(["Mesure", "Statut", "Contrôles de plateforme / reste à faire"]):
+        hdr[i].text = h
+        hdr[i].paragraphs[0].runs[0].font.bold = True
+    for m in fw["measures"]:
+        c = table.add_row().cells
+        c[0].text = f"{m['ref']} — {m['title']}"
+        c[1].text = STATUS_FR.get(m["status"], m["status"])
+        detail = " ; ".join(m["controls"]) if m["controls"] else "—"
+        if m.get("path"):
+            detail += f"  [à faire : {m['path']}]"
+        elif m.get("note"):
+            detail += f"  ({m['note']})"
+        c[2].text = detail
+
+
 def build():
     doc = Document()
     _style(doc)
@@ -115,6 +149,18 @@ def build():
     _p(doc, "La synthese multi-cadres (endpoint frameworks-summary) agrege ces trois matrices "
             "et degage une feuille de route : chaque mesure partielle porte le chemin (path) "
             "de ce qui reste a faire.")
+
+    measures = _load_measures()
+    if measures:
+        _p(doc, "Detail mesure-par-mesure ci-dessous, genere depuis les catalogues de la "
+                "plateforme (source unique, garde anti-derive en CI) : reference, statut et "
+                "controles concrets. Les mesures partielles portent le reste a faire.", italic=True)
+        for fw in measures["frameworks"]:
+            s = fw["summary"]
+            _h2(doc, f"{fw['framework']} {fw['article']} — "
+                     f"{s['covered']} couvert(s), {s['partial']} partiel(s), "
+                     f"{s['out_of_scope']} hors perimetre")
+            _measure_table(doc, fw)
 
     _h1(doc, "3. Preuve scellee et horodatee")
     _p(doc, "Le releve de conformite est une preuve opposable : son contenu canonique (profil, "
