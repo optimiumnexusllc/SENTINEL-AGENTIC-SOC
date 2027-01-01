@@ -25,6 +25,7 @@ lines = [
     (GREEN, "  Techniques avec playbook : 74"),
     (GREEN, "  Detection sans reponse   : 0 (lacune a combler)"),
     (AMBER, "  Tactiques aveugles       : 1 (TA0042 Developpement de ressources)"),
+    (AMBER, "  Priorite (renforcer)     : TA0043 Reconnaissance (2 detectables)"),
 ]
 term = ""
 y = 150
@@ -44,7 +45,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 
 <text x="40" y="424" fill="{INK}" font-size="12" font-weight="700" font-family="Inter,Segoe UI,sans-serif">Honnete par construction</text>
 <text x="40" y="446" fill="{SUB}" font-size="11" font-family="Inter,Segoe UI,sans-serif">Les tactiques aveugles (ex. TA0042 Developpement de ressources, pre-compromission) et les detections sans playbook sont MONTREES, jamais masquees.</text>
-<text x="40" y="466" fill="{SUB}" font-size="11" font-family="Inter,Segoe UI,sans-serif">Calcul deterministe dans le pack de contenu (teste), expose par la console. Tests : content 76 + bash test_coverage_cmd (4 cas). v4.38.45.</text>
+<text x="40" y="466" fill="{SUB}" font-size="11" font-family="Inter,Segoe UI,sans-serif">Calcul deterministe dans le pack de contenu (teste), expose par la console. Tests : content 78 + bash test_coverage_cmd (4 cas). v4.38.50.</text>
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "coverage_cli.png")

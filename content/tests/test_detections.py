@@ -26,6 +26,16 @@ class TestCatalogIntegrity(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)), "techniques dupliquees")
         self.assertGreaterEqual(len(ids), MIN_TECHNIQUES)
 
+    def test_least_detectable_priority(self):
+        cov = det.coverage()
+        least = cov["least_detectable"]
+        self.assertIsNotNone(least)
+        non_blind = [s for s in cov["by_tactic"] if s["techniques"] > 0]
+        self.assertEqual(least["techniques"], min(s["techniques"] for s in non_blind))
+        # La priorite est rendue dans la sortie console.
+        self.assertIn(least["tactic"], det.format_coverage(cov))
+        self.assertIn("Priorite", det.format_coverage(cov))
+
     def test_format_coverage_human_readable(self):
         cov = det.coverage()
         text = det.format_coverage(cov)

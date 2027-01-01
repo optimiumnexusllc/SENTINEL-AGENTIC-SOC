@@ -243,6 +243,11 @@ def coverage(pbs=None):
     total = len(_CATALOG)
     with_pb = sum(s["with_playbook"] for s in ordered)
     blind = [s["tactic"] for s in ordered if s["techniques"] == 0]
+    # Priorite de detection-engineering : la tactique NON aveugle qui compte le moins de
+    # techniques detectables (la plus fine a renforcer). Symetrie avec la tuile analyste ;
+    # meme source deterministe. None si tout est aveugle (impossible en pratique).
+    non_blind = [s for s in ordered if s["techniques"] > 0]
+    least = min(non_blind, key=lambda s: s["techniques"]) if non_blind else None
     return {
         "techniques_total": total,
         "tactics_covered": covered,
@@ -250,6 +255,7 @@ def coverage(pbs=None):
         "techniques_with_playbook": with_pb,
         "detection_only": len(gaps),
         "blind_tactics": blind,
+        "least_detectable": least,
         "by_tactic": ordered,
         "gaps": sorted(gaps, key=lambda g: g["technique"]),
     }
@@ -299,6 +305,10 @@ def format_coverage(cov):
         lines.append(f"  Tactiques aveugles       : {len(blind)} ({names})")
     else:
         lines.append("  Tactiques aveugles       : 0")
+    least = cov.get("least_detectable")
+    if least:
+        lines.append(f"  Priorite (renforcer)     : {least['tactic']} {least['tactic_name']} "
+                     f"({least['techniques']} technique(s) detectable(s))")
     gaps = cov.get("gaps") or []
     if gaps:
         lines.append("  Detections sans playbook :")
