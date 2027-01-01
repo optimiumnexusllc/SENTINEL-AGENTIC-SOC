@@ -120,6 +120,47 @@ diverger du catalogue.
 Chaque boucle a **une seule source** et traverse les mêmes étages (tuile analyste
 → rapport direction → réponse SOAR → note de sécurité), sans double vérité.
 
+```mermaid
+flowchart LR
+  subgraph SENTINEL["SENTINEL (Python)"]
+    CAT["Catalogue de detection<br/>content/ + scale/"]
+    CP["chain_persistence<br/>(duree)"]
+    KC["kill_chain_progression<br/>(largeur)"]
+    CAT --> CP
+    CAT --> KC
+  end
+
+  subgraph SSOT["Ponts SSOT (garde CI)"]
+    EXP["attack-map / attack-capability<br/>datasource-coverage / correlation-chains<br/>compliance-measures"]
+  end
+  CAT -->|export + git diff --exit-code| EXP
+
+  subgraph VIGIE["Vigie (TS, RLS forcee)"]
+    AP["attack-persistence"]
+    AB["attack-breadth"]
+    GOV["moteur SOAR<br/>needs_approval"]
+    TILE["Tuiles analyste"]
+    REP["Rapport direction"]
+    SOAR["Playbooks SOAR"]
+    SCORE["Note de securite"]
+    AUDIT["audit_log<br/>append-only"]
+  end
+
+  CP --> AP
+  KC --> AB
+  EXP --> TILE
+
+  AP --> TILE --> REP --> SOAR --> SCORE
+  AB --> TILE
+  GOV --> TILE
+  SOAR --> AUDIT
+  SCORE -.penalite -6/chaine, -5/entite, -4/action.-> REP
+```
+
+*Persistance* → `pb-persistent-campaign`, −6/chaîne. *Largeur* →
+`pb-multi-stage-campaign`, −5/entité. *Gouvernance 4-eyes* → file actionnable,
+SLA, −4/action hors délai, puis audit.
+
 1. **Persistance (durée)** — `chain_persistence` (Scale) / `attack-persistence`
    (API) repèrent une chaîne d'attaque encore active dans la durée (≥ 2 signaux,
    écart ≥ 24 h, dernière < 7 j). → tuile « campagnes actives » → ligne « Menace »
