@@ -638,3 +638,10 @@ body {
 .approval-actions { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
 .approval-actions button { background: #14233a; color: #e6edf7; border: 1px solid #2f4a6b; border-radius: 7px; padding: 0.35rem 0.7rem; font-size: 0.82rem; cursor: pointer; }
 .approval-actions .btn-reject { border-color: #3a2a2a; color: #F87171; }
+
+.breadth-panel { margin-top: 1rem; }
+.breadth-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.breadth-list .breadth-campaign { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; background: #0b1220; border: 1px solid #24324a; border-left: 3px solid #F87171; border-radius: 8px; padding: 0.5rem 0.7rem; }
+.breadth-entity { min-width: 9rem; font-weight: 700; color: #e6edf7; font-family: DejaVu Sans Mono, monospace; font-size: 0.86rem; }
+.breadth-detail { color: #9bb3c7; font-size: 0.82rem; }
+.breadth-techniques { flex: 1 1 100%; color: #9bb3c7; font-size: 0.8rem; font-family: DejaVu Sans Mono, monospace; }

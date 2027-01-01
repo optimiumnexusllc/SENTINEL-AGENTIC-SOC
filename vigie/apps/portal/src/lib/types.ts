@@ -128,6 +128,22 @@ export interface AttackPersistence {
   chains: PersistentChain[];
 }
 
+export interface MultiStageCampaign {
+  entity: string;
+  techniques: string[];
+  stageCount: number;
+  count: number;
+  multiStage: boolean;
+  first_seen: string | null;
+  last_seen: string | null;
+  span_days: number | null;
+}
+
+export interface AttackBreadth {
+  count: number;
+  campaigns: MultiStageCampaign[];
+}
+
 export interface PendingApproval {
   actionId: string;
   runId: string;

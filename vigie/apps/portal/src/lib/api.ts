@@ -12,6 +12,7 @@ import type {
   Scorecard,
   DetectionsView,
   AttackPersistence,
+  AttackBreadth,
   PendingApprovals,
   ReportSnapshotMeta,
   ScoreTrend,
@@ -455,6 +456,12 @@ export async function getAttackPersistence(token: string): Promise<AttackPersist
   const res = await fetch(`${apiBase()}/v1/dashboard/attack-persistence`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API attack-persistence a répondu ${res.status}`);
   return (await res.json()) as AttackPersistence;
+}
+
+export async function getAttackBreadth(token: string): Promise<AttackBreadth> {
+  const res = await fetch(`${apiBase()}/v1/dashboard/attack-breadth`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API attack-breadth a répondu ${res.status}`);
+  return (await res.json()) as AttackBreadth;
 }
 
 export async function getPendingApprovals(token: string): Promise<PendingApprovals> {

@@ -8,6 +8,7 @@ import { previousMonthPeriod, type ExecutiveReport } from './report';
 import type { DetectionsView } from './detections';
 import type { ScoreTrend } from './trend';
 import type { AttackPersistence } from './attack-persistence';
+import type { AttackBreadth } from './attack-breadth';
 
 type AuthedRequest = Request & { auth: AuthContext };
 
@@ -66,6 +67,11 @@ export class DashboardController {
   @Get('attack-persistence')
   attackPersistence(@Req() req: AuthedRequest): Promise<AttackPersistence> {
     return this.svc.attackPersistence(req.auth.tenant);
+  }
+
+  @Get('attack-breadth')
+  attackBreadth(@Req() req: AuthedRequest): Promise<AttackBreadth> {
+    return this.svc.attackBreadth(req.auth.tenant);
   }
 
   // Historique des instantanés mensuels du rapport exécutif (métadonnées).

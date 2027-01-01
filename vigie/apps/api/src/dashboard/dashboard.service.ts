@@ -29,6 +29,7 @@ import {
   type PersistenceDetection,
   type AttackPersistence,
 } from './attack-persistence';
+import { summarizeAttackBreadth, type BreadthDetection, type AttackBreadth } from './attack-breadth';
 import { sealDigest } from './seal';
 import { buildScoreTrend, type ScoreTrend } from './trend';
 import { summarizeApprovalSla } from './approval-sla';
@@ -233,6 +234,26 @@ export class DashboardService {
   attackPersistence(tenant: string): Promise<AttackPersistence> {
     const nowMs = Date.now();
     return this.db.withTenantRead(tenant, (c: PoolClient) => this.persistenceOn(c, nowMs));
+  }
+
+  /**
+   * LARGEUR d'attaque du tenant — campagnes MULTI-TECHNIQUES par entité (IP source).
+   * Complément de la persistance (durée) : ici la largeur (techniques distinctes visant une
+   * même cible). Même source SENTINEL (référence `SENTINEL-<technique>-<ip>`), lecture RLS.
+   */
+  attackBreadth(tenant: string): Promise<AttackBreadth> {
+    return this.db.withTenantRead(tenant, async (c: PoolClient) => {
+      const rows = (
+        await c.query<{ ref: string; aware_at: Date | null }>(
+          `SELECT ref, aware_at FROM incident WHERE ref LIKE 'SENTINEL-%'`,
+        )
+      ).rows;
+      const detections: BreadthDetection[] = rows.map((r) => {
+        const parsed = parseDetectionRef(r.ref);
+        return { mitre: parsed.mitre, sourceIp: parsed.sourceIp, aware_at: r.aware_at === null ? null : r.aware_at.toISOString() };
+      });
+      return summarizeAttackBreadth(detections);
+    });
   }
 
   /** Calcul des chaînes persistantes sur un client RLS donné (source unique, réutilisée par

@@ -389,6 +389,18 @@ paths:
                         status:     { type: string }
                         ack_status: { type: string, enum: [acknowledged, overdue, due_soon, on_track, closed] }
                         aware_at:   { type: string, format: date-time, nullable: true }
+  /dashboard/attack-breadth:
+    get:
+      summary: Campagnes multi-techniques du tenant (largeur d'attaque par entité)
+      description: >
+        Vue analyste de la LARGEUR d'attaque, complement de la persistance (duree) :
+        pour chaque entite (IP source, extraite de la reference SENTINEL-technique-ip),
+        le nombre de techniques ATT&CK parentes DISTINCTES qui la visent. Une entite
+        frappee par au moins trois techniques distinctes est une campagne multi-techniques.
+        Deterministe (analogue plateforme de kill_chain_progression du moteur Scale) ;
+        une technique repetee compte une fois ; tenant-scope (RLS).
+      responses:
+        '200': { description: Campagnes multi-techniques (triees par nombre d'etapes puis activite recente) }
   /dashboard/attack-persistence:
     get:
       summary: Chaînes d'attaque persistantes du tenant (campagnes soutenues actives)
