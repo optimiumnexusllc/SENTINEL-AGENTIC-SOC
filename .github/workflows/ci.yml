@@ -180,6 +180,12 @@ jobs:
           ( cd content && python3 sentinel_atomic.py /nonexistent-atomics --human ) | grep -q "Detections au catalogue" \
             || { echo "sentinel-soc validation : sortie humaine inattendue"; exit 1; }
 
+      - name: Memo ANSSI — scelle sur le contenu de conformite courant
+        run: |
+          python3 -I -m unittest discover -s docs/compliance -p 'test_*.py'
+          python3 -I docs/compliance/verify_anssi_memo.py \
+            || { echo "memo ANSSI desynchronise : regenerer avec python3 docs/compliance/make_anssi_memo.py"; exit 1; }
+
       - name: ATT&CK map — synchronisee avec le catalogue (anti-derive)
         run: |
           python3 -I content/export_attack_map.py
