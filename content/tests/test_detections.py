@@ -59,6 +59,35 @@ class TestCatalogIntegrity(unittest.TestCase):
         self.assertEqual(len(data["by_tactic"]), cov["tactics_total"])
         self.assertEqual(sum(s["techniques"] for s in data["by_tactic"]), cov["techniques_total"])
 
+    def test_data_source_coverage_totals_and_spof(self):
+        cov = det.data_source_coverage()
+        # La somme des techniques par source = somme des sources par technique du catalogue.
+        expected = sum(len(r["data_sources"]) for r in det.rules())
+        self.assertEqual(sum(s["techniques"] for s in cov["by_source"]), expected)
+        self.assertEqual(cov["techniques_total"], len(det.rules()))
+        # sole_source <= techniques pour chaque source ; non negatif.
+        for s in cov["by_source"]:
+            self.assertLessEqual(s["sole_source"], s["techniques"])
+            self.assertGreaterEqual(s["sole_source"], 0)
+        # La source la plus critique est bien celle qui est seule source du plus grand nombre.
+        top = cov["most_critical"]
+        self.assertIsNotNone(top)
+        self.assertEqual(top["sole_source"], max(s["sole_source"] for s in cov["by_source"]))
+        # Les SPOF listes sont exactement les sources avec sole_source > 0.
+        self.assertEqual(
+            cov["spof_sources"],
+            sorted(s["source"] for s in cov["by_source"] if s["sole_source"] > 0),
+        )
+
+    def test_format_data_sources_human_readable(self):
+        cov = det.data_source_coverage()
+        text = det.format_data_sources(cov)
+        self.assertIn("Couverture par source de donnees", text)
+        self.assertIn(cov["most_critical"]["source"], text)
+        # Chaque source apparait dans la sortie (rien masque).
+        for s in cov["by_source"]:
+            self.assertIn(s["source"], text)
+
     def test_every_tactic_known(self):
         for r in det.rules():
             self.assertIn(r["tactic"], det.TACTICS)

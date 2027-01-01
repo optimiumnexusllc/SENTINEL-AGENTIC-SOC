@@ -168,6 +168,13 @@ jobs:
           shellcheck -S error content/install-content.sh
           python3 -m py_compile content/*.py
           python3 -m unittest discover -s content/tests -v
+          # Contrat CLI console : coverage et datasources repondent en humain et en JSON.
+          python3 -I content/sentinel_detections.py coverage --human | grep -q "Posture de detection-engineering" \
+            || { echo "sentinel-soc coverage : sortie humaine inattendue"; exit 1; }
+          python3 -I content/sentinel_detections.py datasources --human | grep -q "Couverture par source de donnees" \
+            || { echo "sentinel-soc datasources : sortie humaine inattendue"; exit 1; }
+          python3 -I content/sentinel_detections.py datasources | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['most_critical']['source'], d" \
+            || { echo "sentinel-soc datasources : JSON invalide"; exit 1; }
 
       - name: ATT&CK map — synchronisee avec le catalogue (anti-derive)
         run: |

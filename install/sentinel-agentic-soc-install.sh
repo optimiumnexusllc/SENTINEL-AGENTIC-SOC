@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.56"
+readonly SENTINEL_VERSION="4.38.57"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15847,6 +15847,12 @@ cmd_coverage() {
   python3 "$det" coverage --human || die "calcul de couverture ATT&CK en echec"
 }
 
+cmd_datasources() {
+  local det="$SENTINEL_ROOT/content/sentinel_detections.py"
+  [[ -f "$det" ]] || die "pack de contenu absent ($det) — 'sudo sentinel-soc modules'"
+  python3 "$det" datasources --human || die "calcul de couverture par source de donnees en echec"
+}
+
 cmd_scan_now() {
   is_true "$VULN_TRIVY" || die "VULN_TRIVY=false — Trivy n'est pas installe"
   [[ -f /etc/systemd/system/sentinel-trivy-scan.service ]] || die "service Trivy absent — lancez 'sudo sentinel-soc vuln'"
@@ -17923,6 +17929,7 @@ Commandes :
   resync-api-password  realigne les comptes API Wazuh (wazuh/wazuh-wui) + dashboard sur les secrets stockes
   scan-now           lance un scan Trivy immediat
   coverage           posture de detection-engineering ATT&CK (couverture, lacunes, tactiques aveugles)
+  datasources        couverture par source de donnees (techniques par source, points de defaillance uniques)
   soar               (re)installe le moteur SOAR agentic (reponse orchestree)
   firewall           reapplique le pare-feu (UFW) selon ADMIN_CIDR (SSH 22 + API 55000)
   report-posture     transmet la posture reseau (surface admin) au portail Vigie
@@ -18068,6 +18075,7 @@ main() {
     set-address) cmd_set_address "${args[1]:-}" ;;
     scan-now) cmd_scan_now ;;
     coverage) cmd_coverage ;;
+    datasources) cmd_datasources ;;
     soar-list)     _soar_cli list ;;
     soar-approve)  _soar_cli approve "${args[1]:-}" "${args[2]:-}" ;;
     soar-deny)     _soar_cli deny "${args[1]:-}" "${args[2]:-}" ;;

@@ -261,6 +261,56 @@ def coverage(pbs=None):
     }
 
 
+def data_source_coverage():
+    """Couverture par SOURCE DE DONNEES (ATT&CK-lite). Pour chaque source de log
+    (process, file, network, authentication, email, host...), combien de techniques
+    du catalogue en DEPENDENT, et pour combien elle est la SEULE source (sole_source) :
+    si cette source tombe, ces techniques deviennent aveugles -- un point de
+    defaillance unique (SPOF) de collecte. Honnete : montre la fragilite, ne la
+    masque pas. Deterministe, sans E/S."""
+    per_source = {}
+    for r in rules():
+        srcs = r["data_sources"]
+        sole = len(srcs) == 1
+        for s in srcs:
+            slot = per_source.setdefault(s, {"source": s, "techniques": 0, "sole_source": 0})
+            slot["techniques"] += 1
+            if sole:
+                slot["sole_source"] += 1
+    ordered = sorted(per_source.values(), key=lambda x: (-x["techniques"], x["source"]))
+    spofs = [s for s in ordered if s["sole_source"] > 0]
+    # Source la plus critique : seule source du plus grand nombre de techniques. En cas
+    # d'egalite, la premiere par ordre alphabetique (deterministe).
+    top = min(spofs, key=lambda s: (-s["sole_source"], s["source"])) if spofs else None
+    return {
+        "sources_total": len(ordered),
+        "techniques_total": len(_CATALOG),
+        "by_source": ordered,
+        "spof_sources": sorted(s["source"] for s in spofs),
+        "most_critical": top,
+    }
+
+
+def format_data_sources(cov):
+    """Rend la couverture par source de donnees en texte lisible (sentinel-soc datasources).
+    Pur : prend le dict de data_source_coverage() et retourne des lignes. Montre les points
+    de defaillance uniques de collecte, sans les masquer."""
+    lines = [
+        "Couverture par source de donnees (ATT&CK)",
+        f"  Sources de donnees       : {cov['sources_total']}",
+        f"  Techniques au catalogue  : {cov['techniques_total']}",
+        "  Techniques par source    :",
+    ]
+    for s in cov["by_source"]:
+        sole = f" (seule source de {s['sole_source']})" if s["sole_source"] > 0 else ""
+        lines.append(f"    - {s['source']:<16} {s['techniques']} technique(s){sole}")
+    top = cov.get("most_critical")
+    if top:
+        lines.append(f"  Source la plus critique  : {top['source']} "
+                     f"(seule source de {top['sole_source']} technique(s) -- sa perte les rend aveugles)")
+    return "\n".join(lines)
+
+
 def validate(pbs=None):
     """Controle d'integrite du catalogue (utilise par les tests). Retourne
     (ok, erreurs). Verifie : IDs de technique uniques et bien formes, tactiques
@@ -323,6 +373,13 @@ if __name__ == "__main__":
         _ok, _errs = validate()
         print(json.dumps({"ok": _ok, "errors": _errs}, ensure_ascii=False, indent=2))
         raise SystemExit(0 if _ok else 1)
+    if _cmd == "datasources":
+        _ds = data_source_coverage()
+        if "--human" in sys.argv[2:]:
+            print(format_data_sources(_ds))
+        else:
+            print(json.dumps(_ds, ensure_ascii=False, indent=2))
+        raise SystemExit(0)
     _cov = coverage()
     if "--human" in sys.argv[2:]:
         print(format_coverage(_cov))
