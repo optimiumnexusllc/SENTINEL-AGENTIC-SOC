@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AuditTrailTable } from '@/components/AuditTrailTable';
 import type { AuditEntry } from '@/lib/types';
 
-const COLUMN_COUNT = 5;
+const COLUMN_COUNT = 6;
 const DETAIL_REPEAT = 200;
 const LONG_DETAIL = { note: 'x'.repeat(DETAIL_REPEAT) };
 const CAPTION = 'Piste d’audit (actions à effet, plus récentes en tête)';
@@ -22,7 +22,10 @@ describe('AuditTrailTable', () => {
     render(<AuditTrailTable items={ROWS} />);
     const table = screen.getByRole('table', { name: CAPTION });
     expect(within(table).getAllByRole('columnheader')).toHaveLength(COLUMN_COUNT);
-    expect(within(table).getByText('risk_accept')).toBeInTheDocument();
+    // Le code brut risk_accept est rendu lisible (libellé + catégorie) ; le code inconnu reste brut.
+    expect(within(table).getByText('Risque accepté')).toBeInTheDocument();
+    expect(within(table).getAllByText('Vulnérabilité').length).toBeGreaterThanOrEqual(1);
+    expect(within(table).getByText('soar_block_ip')).toBeInTheDocument();
     expect(within(table).getByText(hasReason)).toBeInTheDocument();
   });
 

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { AuditEntry } from '@/lib/types';
 import { formatDate } from '@/lib/format';
+import { auditLabel } from '@/lib/audit-label';
 
 const EMPTY = '—';
 const DETAIL_MAX_LEN = 120;
@@ -33,25 +34,31 @@ export function AuditTrailTable({ items }: { items: readonly AuditEntry[] }): Re
         <tr>
           <th scope="col">Horodatage</th>
           <th scope="col">Acteur</th>
+          <th scope="col">Catégorie</th>
           <th scope="col">Action</th>
           <th scope="col">Cible</th>
           <th scope="col">Détail</th>
         </tr>
       </thead>
       <tbody>
-        {items.map((e, i) => (
-          <tr key={`${e.at}-${i}`}>
-            <td>{formatDate(e.at)}</td>
-            <td>{e.actor}</td>
-            <td>
-              <span className="badge" data-tone="info">
-                {e.action}
-              </span>
-            </td>
-            <td>{e.target ?? EMPTY}</td>
-            <td><code>{renderDetail(e.detail)}</code></td>
-          </tr>
-        ))}
+        {items.map((e, i) => {
+          const labelled = auditLabel(e.action);
+          return (
+            <tr key={`${e.at}-${i}`}>
+              <td>{formatDate(e.at)}</td>
+              <td>{e.actor}</td>
+              <td>{labelled.category}</td>
+              <td>
+                {/* Libellé lisible ; le code brut reste en info-bulle pour la fidélité. */}
+                <span className="badge" data-tone="info" title={e.action}>
+                  {labelled.label}
+                </span>
+              </td>
+              <td>{e.target ?? EMPTY}</td>
+              <td><code>{renderDetail(e.detail)}</code></td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
