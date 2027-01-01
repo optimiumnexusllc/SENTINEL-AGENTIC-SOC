@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.66-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.67-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -76,6 +76,10 @@ Chaque tenant reçoit **un rapport exécutif** (pour la direction) et **un rappo
 ![Architecture](docs/screenshots/architecture.png)
 
 Les agents du parc remontent vers `wazuh-manager`, qui corrèle (règles natives + **Sigma** + **YARA**) et indexe dans **OpenSearch**. Le moteur agentique enrichit et priorise, le détecteur de vulnérabilités score au **risque réel (CVSS × EPSS × KEV)**, et tout converge dans **une console unifiée** : SOAR, incidents, threat intel, playbooks, hunting, vulnérabilités, pentest/BAS, tenants, conformité et rapports.
+
+### Vue déterministe — deux produits, ponts SSOT, trois boucles
+
+![Architecture déterministe — les deux produits (SENTINEL-AGENTIC-SOC et Vigie), les **ponts SSOT** gardés en CI (`attack-map.json`, `correlation-chains.json`, `attack-capability.json`, `datasource-coverage.json` : le catalogue Python est la source, le portail consomme le JSON exporté, `git diff --exit-code` interdit la dérive), et les **trois boucles déterministes** qui vont du signal à la note, chacune avec une source unique. **Persistance** (durée) : `chain_persistence`/`attack-persistence` → tuile → rapport « Menace » → SOAR `pb-persistent-campaign` → note −6/chaîne. **Largeur** (multi-techniques) : `kill_chain_progression`/`attack-breadth` → tuile → rapport « Menace (largeur) » → SOAR `pb-multi-stage-campaign` → note −5/entité. **Gouvernance** (4-eyes) : `engine` → décision `needs_approval` → file transverse actionnable (rôle `responder`) → SLA + rapport « Gouvernance » → note −4/action hors délai → `audit_log` (append-only, lisible). Le principe « l'IA propose, le code vérifie » : aucune action à effet sans contrôle déterministe en amont, `tenant_id` issu de l'identité, RLS forcée (19 contrôles), hors tenant → 404. Conformité NIS2 + DORA + CRA reliée aux mêmes contrôles, scellée et horodatée dans le relevé. Tests : API 496 · RLS 19 · portail 249 · content 81 · scale 165](vigie/docs/screenshots/deterministic_architecture.png)
 
 > Détails : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
