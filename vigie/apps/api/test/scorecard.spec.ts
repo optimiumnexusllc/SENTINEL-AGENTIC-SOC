@@ -68,6 +68,21 @@ describe('buildScorecard', () => {
     expect(s.findings).toHaveLength(0);
   });
 
+  it('pénalise chaque action 4-eyes au-delà du délai (−4) et la signale', () => {
+    const SCORE_ONE_APPROVAL = 96;
+    const s = buildScorecard(input({ approvalsOverdue: 1 }), NOW);
+    expect(s.score).toBe(SCORE_ONE_APPROVAL);
+    expect(s.findings).toContain('1 action(s) SOAR à effet en attente d’approbation au-delà du délai (> 24 h)');
+  });
+
+  it('cumule la pénalité d’approbation et n’ajoute rien quand aucune ne dépasse', () => {
+    const SCORE_TWO_APPROVAL = 92;
+    expect(buildScorecard(input({ approvalsOverdue: TWO }), NOW).score).toBe(SCORE_TWO_APPROVAL);
+    const none = buildScorecard(input({ approvalsOverdue: 0 }), NOW);
+    expect(none.score).toBe(PERFECT);
+    expect(none.findings).toHaveLength(0);
+  });
+
   it('ne pénalise pas une surface restreinte, inconnue ou non remontée', () => {
     expect(buildScorecard(input({ networkAdminSurface: 'restricted' }), NOW).score).toBe(PERFECT);
     expect(buildScorecard(input({ networkAdminSurface: 'unknown' }), NOW).score).toBe(PERFECT);

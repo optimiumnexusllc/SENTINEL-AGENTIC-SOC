@@ -31,6 +31,7 @@ import {
 } from './attack-persistence';
 import { sealDigest } from './seal';
 import { buildScoreTrend, type ScoreTrend } from './trend';
+import { summarizeApprovalSla } from './approval-sla';
 
 export interface DashboardSummary {
   incidents: { total: number; by_severity: Record<string, number> };
@@ -505,6 +506,17 @@ export class DashboardService {
       .map((r) => ({ mitre: parseDetectionRef(r.ref).mitre, aware_at: iso(r.aware_at) }));
     const persistence = summarizeAttackPersistence(persistenceRows, nowMs);
 
+    // Gouvernance : actions SOAR à effet en attente d'approbation au-delà du seuil. Même
+    // source (playbook_action) et même contrôle (summarizeApprovalSla) que la ligne
+    // « Gouvernance » du rapport et la tuile analyste — une seule vérité.
+    const approvalRows = (
+      await c.query<{ risk: string; createdAt: Date }>(
+        `SELECT risk, created_at AS "createdAt" FROM playbook_action
+           WHERE decision = 'needs_approval' AND state = 'proposed'`,
+      )
+    ).rows;
+    const approvalSla = summarizeApprovalSla(approvalRows, nowMs);
+
     return {
       incidentLifecycle: summarizeLifecycle(lifecycleRows, nowMs),
       incidentSla: summarizeIncidentSla(incidentSlaRows, nowMs),
@@ -512,6 +524,7 @@ export class DashboardService {
       vulnSla: summarizeSla(vulnSlaRows, nowMs),
       networkAdminSurface: postureRows[0]?.admin_surface ?? null,
       persistentChains: persistence.count,
+      approvalsOverdue: approvalSla.breaching,
     };
   }
 }
