@@ -6,7 +6,7 @@
 
 SIEM · XDR · SOAR · détection de vulnérabilités priorisée par le risque · triage par IA · copilot en langage naturel · multi-tenant MSSP — le tout sur **une seule VM**, par **un seul script Bash idempotent**, **sans Docker**.
 
-[![Version](https://img.shields.io/badge/version-4.38.70-22D3EE?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-4.38.71-22D3EE?style=flat-square)](VERSION)
 [![CI](https://img.shields.io/badge/CI-bash%20·%20shellcheck%20·%20tests-22C55E?style=flat-square)](.github/workflows/ci.yml)
 [![Conformité](https://img.shields.io/badge/conformité-CRA%20·%20NIS2%20·%20RGPD%20·%20DORA-7C3AED?style=flat-square)](docs/REGULATORY-OBLIGATIONS.md)
 [![Deploy](https://img.shields.io/badge/déploiement-all--in--one-22D3EE?style=flat-square)](docs/DEPLOYMENT.md)
@@ -402,6 +402,8 @@ echo '{"finding":{"mitre":["T1486"]}}' | sentinel-content detections enrich -   
 ---
 
 ## Conformité UE — obligations citées
+
+![Annexe technique de conformité (mémo ANSSI, .docx) — un document d'accompagnement du relevé scellé, **généré de façon reproductible** (`docs/compliance/make_anssi_memo.py`, python-docx), destiné à un auditeur : il cartographie chaque cadre (**NIS2** art. 21.2 — 4 couverts / 5 partiels / 1 hors périmètre ; **DORA** chap. II — 5 / 3 ; **CRA** annexe I — 6 / 4 / 1) vers les **contrôles déterministes** de la plateforme, avec les références EUR-Lex (CELEX 32022L2555, 32022R2554, 32024R2847). Il décrit la **preuve scellée** (SHA-256 canonique + HMAC-SHA256 + horodatage RFC 3161), la **gouvernance 4-eyes** (file, SLA, pénalité, décision idempotente), la **piste d'audit** append-only, la **posture de détection + validation BAS** (NIS2 21(2)(f), DORA art. 24) et les **échéances de notification** (NIS2 art. 23, CRA art. 14, DORA art. 19, RGPD art. 33). Honnête sur le partiel et le hors-périmètre ; **cartographie technique, non un avis juridique**. Livrable : [`docs/compliance/memo-anssi-vigie.docx`](docs/compliance/memo-anssi-vigie.docx)](docs/screenshots/anssi_memo.png)
 
 La plateforme ne se contente pas de détecter : elle aide à **tenir les délais réglementaires**. Les obligations de notification sont ancrées dans le **texte officiel** récupéré depuis EUR-Lex (via le connecteur Ansvar) — **jamais de mémoire** — et outillées de bout en bout.
 
