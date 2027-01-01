@@ -622,3 +622,12 @@ body {
 .approval-risk { color: #9bb3c7; font-size: 0.8rem; }
 .approval-detail { color: #9bb3c7; font-size: 0.8rem; }
 .approvals-empty { margin: 0.4rem 0 0; color: #22C55E; font-size: 0.86rem; }
+
+.datasources-panel { margin-top: 1rem; }
+.datasources-summary { margin: 0.3rem 0 0.5rem; color: #9bb3c7; font-size: 0.86rem; }
+.datasources-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.datasources-list .datasource { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; background: #0b1220; border: 1px solid #24324a; border-left-width: 3px; border-radius: 8px; padding: 0.45rem 0.7rem; }
+.datasources-list .datasource.is-spof { border-left-color: #F59E0B; }
+.datasource-name { min-width: 9rem; font-weight: 700; color: #e6edf7; font-family: DejaVu Sans Mono, monospace; font-size: 0.86rem; }
+.datasource-detail { color: #9bb3c7; font-size: 0.82rem; flex: 1 1 12rem; }
+.datasources-critical { margin: 0.5rem 0 0; color: #F59E0B; font-size: 0.84rem; }

@@ -1,0 +1,75 @@
+{
+  "generated_by": "content/export_datasources.py",
+  "source": "content/sentinel_detections.py",
+  "summary": {
+    "sources_total": 10,
+    "techniques_total": 74,
+    "spof_sources": [
+      "authentication",
+      "cloud",
+      "email",
+      "file",
+      "host",
+      "network",
+      "process",
+      "registry"
+    ],
+    "most_critical": {
+      "source": "process",
+      "techniques": 26,
+      "sole_source": 17
+    }
+  },
+  "by_source": [
+    {
+      "source": "process",
+      "techniques": 26,
+      "sole_source": 17
+    },
+    {
+      "source": "network",
+      "techniques": 22,
+      "sole_source": 11
+    },
+    {
+      "source": "file",
+      "techniques": 18,
+      "sole_source": 6
+    },
+    {
+      "source": "authentication",
+      "techniques": 13,
+      "sole_source": 7
+    },
+    {
+      "source": "email",
+      "techniques": 6,
+      "sole_source": 4
+    },
+    {
+      "source": "host",
+      "techniques": 4,
+      "sole_source": 2
+    },
+    {
+      "source": "cloud",
+      "techniques": 3,
+      "sole_source": 1
+    },
+    {
+      "source": "registry",
+      "techniques": 3,
+      "sole_source": 1
+    },
+    {
+      "source": "dns",
+      "techniques": 2,
+      "sole_source": 0
+    },
+    {
+      "source": "web",
+      "techniques": 2,
+      "sole_source": 0
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { NotificationsPanel } from '@/components/NotificationsPanel';
 import { DetectionsPanel } from '@/components/DetectionsPanel';
 import { AttackCoveragePanel } from '@/components/AttackCoveragePanel';
 import { DetectionMaturityPanel } from '@/components/DetectionMaturityPanel';
+import { DataSourceCoveragePanel } from '@/components/DataSourceCoveragePanel';
 import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
 import { ActiveCampaignsPanel } from '@/components/ActiveCampaignsPanel';
 import { ApprovalQueuePanel } from '@/components/ApprovalQueuePanel';
@@ -134,6 +135,7 @@ export default async function HomePage(): Promise<ReactElement> {
       </p>
       {worklist && <WorklistPanel worklist={worklist} />}
       <DetectionMaturityPanel />
+      <DataSourceCoveragePanel />
       {detections && detections.detections.length > 0 && <AttackCoveragePanel detections={detections.detections} />}
       {persistence && <ActiveCampaignsPanel persistence={persistence} />}
       {approvals && <ApprovalQueuePanel approvals={approvals} />}

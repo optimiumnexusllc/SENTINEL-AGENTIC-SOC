@@ -88,6 +88,16 @@ class TestCatalogIntegrity(unittest.TestCase):
         for s in cov["by_source"]:
             self.assertIn(s["source"], text)
 
+    def test_datasource_export_matches_coverage(self):
+        import export_datasources as exp
+        data = exp.build()
+        cov = det.data_source_coverage()
+        self.assertEqual(data["summary"]["sources_total"], cov["sources_total"])
+        self.assertEqual(data["summary"]["techniques_total"], cov["techniques_total"])
+        self.assertEqual(data["summary"]["spof_sources"], cov["spof_sources"])
+        self.assertEqual(data["summary"]["most_critical"], cov["most_critical"])
+        self.assertEqual(len(data["by_source"]), cov["sources_total"])
+
     def test_every_tactic_known(self):
         for r in det.rules():
             self.assertIn(r["tactic"], det.TACTICS)
