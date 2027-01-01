@@ -139,6 +139,14 @@ export interface PendingApproval {
   description: string;
   risk: string;
   createdAt: string;
+  ageHours: number;
+}
+
+export interface ApprovalSla {
+  pending: number;
+  oldestAgeHours: number | null;
+  breaching: number;
+  thresholdHours: number;
 }
 
 export interface PlaybookBucket {
@@ -157,6 +165,7 @@ export interface PendingApprovalsSummary {
 export interface PendingApprovals {
   items: PendingApproval[];
   summary: PendingApprovalsSummary;
+  sla: ApprovalSla;
 }
 
 export interface VulnRemediationSummary {

@@ -2263,8 +2263,10 @@ paths:
         Vue transverse de la file d'attente : toutes les actions dont la decision
         deterministe est needs_approval et qui restent a l'etat proposed, jointes
         a leur run (playbook, constat). Triees par risque (high avant low) puis
-        par anciennete. Les actions auto ou bloquees n'y figurent jamais. Donne
-        aussi un resume (total, par risque, par playbook) pour la tuile analyste.
+        par anciennete. Les actions auto ou bloquees n'y figurent jamais. Chaque
+        action porte son age (ageHours, horloge serveur). Donne aussi un resume
+        (total, par risque, par playbook) et un bloc sla (en attente, plus
+        ancienne, depassements du seuil) pour la tuile analyste.
       responses:
         '200': { description: OK }
   /playbook-runs/{id}:

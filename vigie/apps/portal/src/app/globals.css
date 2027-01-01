@@ -612,8 +612,12 @@ body {
 .approvals-panel { margin-top: 1rem; }
 .approvals-summary { margin: 0.3rem 0 0.5rem; color: #9bb3c7; font-size: 0.86rem; }
 .approvals-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-.approvals-list .approval { display: grid; grid-template-columns: minmax(8rem, auto) minmax(6rem, auto) 1fr; gap: 0.6rem; align-items: baseline; background: #0b1220; border: 1px solid #24324a; border-left-width: 3px; border-radius: 8px; padding: 0.5rem 0.7rem; }
+.approvals-list .approval { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; background: #0b1220; border: 1px solid #24324a; border-left-width: 3px; border-radius: 8px; padding: 0.5rem 0.7rem; }
 .approvals-list .approval.is-high { border-left-color: #F59E0B; }
+.approvals-list .approval.is-overdue { border-color: #F87171; border-left-color: #F87171; }
+.approval-overdue { color: #F87171; font-weight: 700; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.03em; }
+.approval-kind { min-width: 8rem; }
+.approval-detail { flex: 1 1 14rem; }
 .approval-kind { font-weight: 700; color: #e6edf7; font-family: DejaVu Sans Mono, monospace; font-size: 0.86rem; }
 .approval-risk { color: #9bb3c7; font-size: 0.8rem; }
 .approval-detail { color: #9bb3c7; font-size: 0.8rem; }

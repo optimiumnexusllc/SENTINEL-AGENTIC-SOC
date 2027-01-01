@@ -7,6 +7,17 @@ import {
   type PendingApproval,
   type PendingApprovalsSummary,
 } from './pending-approvals';
+import { floorAgeHours, summarizeApprovalSla, type ApprovalSla } from '../dashboard/approval-sla';
+
+export interface PendingApprovalView extends PendingApproval {
+  ageHours: number;
+}
+
+export interface PendingApprovalsResult {
+  items: PendingApprovalView[];
+  summary: PendingApprovalsSummary;
+  sla: ApprovalSla;
+}
 
 export interface RunRow {
   id: string;
@@ -114,11 +125,15 @@ export class SoarService {
    * low, puis anciennete). Scopee au tenant par RLS (les deux tables sont sous
    * politique). Retourne la liste ET son resume pour la tuile analyste.
    */
-  async pendingApprovals(tenant: string): Promise<{ items: PendingApproval[]; summary: PendingApprovalsSummary }> {
+  async pendingApprovals(tenant: string): Promise<PendingApprovalsResult> {
+    const nowMs = Date.now();
     return this.db.withTenantRead(tenant, async (c) => {
       const res = await c.query<PendingApproval>(PENDING_SQL);
-      const items = res.rows;
-      return { items, summary: summarizePendingApprovals(items) };
+      const rows = res.rows;
+      // Age calcule cote serveur (horloge unique) -> pas de derive d'horloge cliente.
+      const items = rows.map((r) => ({ ...r, ageHours: floorAgeHours(r.createdAt, nowMs) }));
+      const sla = summarizeApprovalSla(rows, nowMs);
+      return { items, summary: summarizePendingApprovals(rows), sla };
     });
   }
 

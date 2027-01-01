@@ -9,6 +9,7 @@ import { setupOidc, type OidcHarness } from './helpers/oidc-test';
 const TENANT_A = '88888888-8888-8888-8888-888888888888';
 const TENANT_B = '99999999-9999-9999-9999-999999999999';
 const LEVEL_S1 = 12;
+const DEFAULT_THRESHOLD_HOURS = 24;
 
 function ransomwareAlert(agentId: string, level: number): object {
   return { agent: { id: agentId }, rule: { id: '100100', level, description: 'ransomware', groups: ['ransomware'] } };
@@ -77,6 +78,10 @@ describe('SOAR — file d’approbation 4-eyes (transverse)', () => {
     expect(items.find((i) => i.actionKind === 'open_ticket')).toBeUndefined();
     expect(res.body.summary.highRisk).toBeGreaterThanOrEqual(1);
     expect(res.body.summary.total).toBe(items.length);
+    // Bloc SLA present (seuil par defaut) et age par action expose (horloge serveur).
+    expect(res.body.sla.thresholdHours).toBe(DEFAULT_THRESHOLD_HOURS);
+    expect(res.body.sla.pending).toBe(items.length);
+    expect(typeof res.body.items[0].ageHours).toBe('number');
   });
 
   it('isole par tenant : B ne voit pas la file de A', async () => {

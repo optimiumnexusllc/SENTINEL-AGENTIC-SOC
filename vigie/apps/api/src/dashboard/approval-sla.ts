@@ -26,6 +26,13 @@ function ageHours(createdAt: Date, nowMs: number): number {
   return (nowMs - createdAt.getTime()) / MS_PER_HOUR;
 }
 
+/** Age en heures entieres (plancher) pour l'affichage par action. Meme horloge serveur. */
+export function floorAgeHours(createdAt: Date, nowMs: number): number {
+  return Math.floor(ageHours(createdAt, nowMs));
+}
+
+export { DEFAULT_THRESHOLD_HOURS };
+
 /**
  * Resume l'attente de la file : nombre en attente, age de la plus ancienne
  * (heures entieres, null si file vide) et nombre au-dela du seuil d'approbation.

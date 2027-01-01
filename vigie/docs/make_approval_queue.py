@@ -24,20 +24,25 @@ def t(x, y, c, s, size=12, mono=False, weight="400", anchor="start"):
             f'text-anchor="{anchor}" font-family="{fam}">{esc(s)}</text>')
 
 
+RED = "#F87171"
+# (kind, risk, detail, high, overdue)
 rows = [
-    ("isolate_host", "risque eleve", "Rancongiciel - INC-2043 - 01/01 11:02", True),
-    ("disable_account", "risque eleve", "Campagne persistante - INC-2041 - 01/01 10:48", True),
-    ("block_ip", "risque faible", "Intrusion reseau - INC-2039 - 01/01 10:20", False),
+    ("isolate_host", "risque eleve", "Rancongiciel - INC-2043 - en attente depuis 30 h", True, True),
+    ("disable_account", "risque eleve", "Campagne persistante - INC-2041 - en attente depuis 6 h", True, False),
+    ("block_ip", "risque faible", "Intrusion reseau - INC-2039 - en attente depuis 2 h", False, False),
 ]
 ry = 214
 body = ""
-for kind, risk, detail, high in rows:
-    lc = AMBER if high else "#24324a"
-    body += box(60, ry, 1060, 58, "#24324a", "#0b1220", 1)
+for kind, risk, detail, high, overdue in rows:
+    lc = RED if overdue else (AMBER if high else "#24324a")
+    bc = RED if overdue else "#24324a"
+    body += box(60, ry, 1060, 58, bc, "#0b1220", 1)
     body += f'<rect x="60" y="{ry}" width="3" height="58" fill="{lc}"/>'
     body += t(80, ry + 24, INK, kind, 13, True, "700")
     body += t(80, ry + 44, SUB, risk, 10.5)
-    body += t(360, ry + 36, SUB, detail, 11)
+    if overdue:
+        body += t(300, ry + 26, RED, "HORS DELAI", 10, False, "700")
+    body += t(430, ry + 36, SUB, detail, 11)
     ry += 68
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
@@ -49,11 +54,11 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {box(40, 118, 1080, 320, CYAN)}
 {t(60, 144, CYAN, "File d'approbation 4-eyes -- 3", 13, False, "700")}
 {t(60, 178, AMBER, "2 a risque eleve", 12, False, "700")}
-{t(200, 178, SUB, " - 1 a risque faible", 12)}
+{t(200, 178, SUB, " - 1 a risque faible - la plus ancienne depuis 30 h - 1 au-dela de 24 h", 12)}
 {body}
 
 {box(40, 448, 1080, 14, "#0b1220", "#0b1220")}
-{t(40, 462, SUB, "Aucune action declenchee ici : la tuile informe, la decision reste sur la route dediee (role responder, idempotent). Risque en toutes lettres (WCAG). Portail 232. v4.38.52.", 10)}
+{t(40, 462, SUB, "Aucune action declenchee ici : la tuile informe, la decision reste sur la route dediee (role responder). Age et SLA du serveur (horloge unique). Hors-delai en toutes lettres (WCAG). Portail 233. v4.38.55.", 10)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "approval_queue.png")
