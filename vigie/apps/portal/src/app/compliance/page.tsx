@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { getComplianceMatrix, getOpenDeadlines, getNis2Measures, getDoraMeasures, getFrameworksSummary } from '@/lib/api';
+import { getComplianceMatrix, getOpenDeadlines, getNis2Measures, getDoraMeasures, getCraMeasures, getFrameworksSummary } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import type { ComplianceMatrix, OpenDeadlines, FrameworkCoverage, FrameworksSummary } from '@/lib/types';
 import { ComplianceMatrixView } from '@/components/ComplianceMatrixView';
@@ -42,6 +42,7 @@ export default async function CompliancePage(): Promise<ReactElement> {
   // Couvertures NIS2 (art. 21.2) et DORA (chap. II), capacité produit statique ; 403 masque le volet.
   let nis2: FrameworkCoverage | null = null;
   let dora: FrameworkCoverage | null = null;
+  let cra: FrameworkCoverage | null = null;
   try {
     nis2 = await getNis2Measures(token);
   } catch {
@@ -51,6 +52,11 @@ export default async function CompliancePage(): Promise<ReactElement> {
     dora = await getDoraMeasures(token);
   } catch {
     dora = null;
+  }
+  try {
+    cra = await getCraMeasures(token);
+  } catch {
+    cra = null;
   }
 
   // Les échéances dépendent de regtimer : un 503 est signalé sans casser la page.
@@ -91,6 +97,7 @@ export default async function CompliancePage(): Promise<ReactElement> {
       {fwSummary && <FrameworksSummaryPanel summary={fwSummary} />}
       {nis2 && <MeasuresCoveragePanel coverage={nis2} />}
       {dora && <MeasuresCoveragePanel coverage={dora} />}
+      {cra && <MeasuresCoveragePanel coverage={cra} />}
 
       <h2>Échéances en cours</h2>
       {deadlinesError ? (

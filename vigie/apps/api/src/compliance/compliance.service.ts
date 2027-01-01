@@ -9,6 +9,7 @@ import { timestampQuery } from './tsa';
 import { archiveConfigFromEnv, archivePut } from './archive';
 import { nis2MeasuresCoverage } from './nis2-measures';
 import { doraMeasuresCoverage } from './dora-measures';
+import { craMeasuresCoverage } from './cra-measures';
 import type { FrameworkCoverage, MeasureStatus } from './measures-coverage';
 
 // Libellés FR des statuts de couverture, pour le relevé PDF (ASCII, pas d'accent exotique).
@@ -258,6 +259,7 @@ export class ComplianceService {
     const coverageSections: PdfBlock[] = [
       ...coverageBlocks(nis2MeasuresCoverage()),
       ...coverageBlocks(doraMeasuresCoverage()),
+      ...coverageBlocks(craMeasuresCoverage()),
     ];
     const footer: PdfBlock[] = [
       { kind: 'spacer' },

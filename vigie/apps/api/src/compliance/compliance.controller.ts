@@ -5,6 +5,7 @@ import { ComplianceService, type ComplianceMatrix, type IssuanceReceipt } from '
 import type { Seal } from './seal';
 import { nis2MeasuresCoverage } from './nis2-measures';
 import { doraMeasuresCoverage } from './dora-measures';
+import { craMeasuresCoverage } from './cra-measures';
 import type { FrameworkCoverage } from './measures-coverage';
 import { frameworksSummary, type FrameworksSummary } from './frameworks-summary';
 
@@ -47,7 +48,15 @@ export class ComplianceController {
     return doraMeasuresCoverage();
   }
 
-  // Synthèse multi-cadres (NIS2 + DORA) : taux par cadre, total consolidé et mesures
+  // Couverture des exigences essentielles CRA (Annexe I) par les contrôles du produit —
+  // capacité produit (statique). Réservée admin/plateforme.
+  @Get('cra-measures')
+  craMeasures(@Req() req: AuthedRequest): FrameworkCoverage {
+    requireComplianceRead(req);
+    return craMeasuresCoverage();
+  }
+
+  // Synthèse multi-cadres (NIS2 + DORA + CRA) : taux par cadre, total consolidé et mesures
   // partielles à combler en priorité. Capacité produit (statique). Réservée admin/plateforme.
   @Get('frameworks-summary')
   frameworksSummary(@Req() req: AuthedRequest): FrameworksSummary {

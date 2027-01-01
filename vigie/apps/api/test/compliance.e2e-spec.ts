@@ -118,11 +118,20 @@ describe('Matrice de conformité in-produit (dérivée du profil déclaré)', ()
     expect(res.status).toBe(HttpStatus.FORBIDDEN);
   });
 
-  it('expose la synthèse multi-cadres (NIS2 + DORA) : total consolidé et priorités', async () => {
-    const TWO_FRAMEWORKS = 2;
+  it('expose la couverture CRA (Annexe I, exigences essentielles) citée EUR-Lex', async () => {
+    const res = await srv().get('/v1/compliance/cra-measures').set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    expect(res.body.framework).toBe('CRA');
+    expect(res.body.url).toContain('eli/reg/2024/2847');
+    const total = res.body.summary.covered + res.body.summary.partial + res.body.summary.out_of_scope;
+    expect(total).toBe(res.body.summary.total);
+  });
+
+  it('expose la synthèse multi-cadres (NIS2 + DORA + CRA) : total consolidé et priorités', async () => {
+    const THREE_FRAMEWORKS = 3;
     const res = await srv().get('/v1/compliance/frameworks-summary').set('Authorization', `Bearer ${await token(TENANT_DECL, ['admin'])}`);
     expect(res.status).toBe(HttpStatus.OK);
-    expect(res.body.frameworks).toHaveLength(TWO_FRAMEWORKS);
+    expect(res.body.frameworks).toHaveLength(THREE_FRAMEWORKS);
     const sum = res.body.overall;
     expect(sum.covered + sum.partial + sum.out_of_scope).toBe(sum.total);
     expect(res.body.priorities).toHaveLength(sum.partial);

@@ -4,7 +4,7 @@
 import os
 import cairosvg
 
-W, H = 1180, 560
+W, H = 1180, 620
 BG, PANEL, INK, SUB = "#0b1220", "#111a2e", "#e6edf7", "#9bb3c7"
 CYAN, GREEN, AMBER, GREY, VIOLET = "#22D3EE", "#22C55E", "#F59E0B", "#5b6b7a", "#A78BFA"
 MONO = "DejaVu Sans Mono,monospace"
@@ -28,6 +28,7 @@ def t(x, y, c, s, size=12, mono=False, weight="400", anchor="start"):
 frameworks = [
     ("NIS2", "art. 21(2)", 4, 5, 1, 10, 40),
     ("DORA", "chap. II", 5, 3, 0, 8, 63),
+    ("CRA", "Annexe I", 6, 4, 1, 11, 55),
 ]
 rows = ""
 y = 210
@@ -48,13 +49,16 @@ prios = [
     "NIS2 21(2)(d) Chaine d'appro.", "NIS2 21(2)(h) Cryptographie",
     "NIS2 21(2)(j) MFA / comms", "DORA art. 9 Protection",
     "DORA art. 11 Reponse/reprise", "DORA art. 12 Sauvegarde",
+    "CRA I.2(a) Sans vuln exploitable", "CRA I.2(f) Integrite",
+    "CRA I.2(k) Reduction d'impact", "CRA II.1 SBOM / identification",
 ]
 pr = ""
-py = 396
+py = 456
+rows_per_col = 4
 for i, p in enumerate(prios):
-    col_x = 70 if i < 4 else 600
-    row_y = py + (i % 4) * 26
-    pr += t(col_x, row_y, SUB, f"- {p}", 10.5, True)
+    col_x = 70 + (i // rows_per_col) * 370
+    row_y = py + (i % rows_per_col) * 24
+    pr += t(col_x, row_y, SUB, f"- {p}", 9.8, True)
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter,Segoe UI,sans-serif">
 <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="{CYAN}"/><stop offset="1" stop-color="{GREEN}"/></linearGradient></defs>
@@ -64,18 +68,18 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 
 {box(40, 96, 1100, 54, VIOLET)}
 {t(62, 124, VIOLET, "GET /compliance/frameworks-summary", 13.5, True, "700")}
-{t(430, 124, INK, "Global : 9 couverts · 8 partiels · 1 hors perimetre, sur 18 mesures (2 cadres)", 12, False, "700")}
+{t(430, 124, INK, "Global : 15 couverts · 12 partiels · 2 hors perimetre, sur 29 mesures (3 cadres)", 12, False, "700")}
 {t(62, 142, SUB, "Capacite produit (statique), meme source que les couvertures detaillees. Reserve admin/plateforme.", 9.5)}
 
-{box(40, 168, 1100, 144, "#24324a")}
+{box(40, 168, 1100, 202, "#24324a")}
 {rows}
 
-{box(40, 330, 1100, 150, AMBER)}
-{t(62, 358, AMBER, "A combler en priorite — mesures PARTIELLES (les gains les plus proches)", 12.5, False, "700")}
+{box(40, 388, 1100, 152, AMBER)}
+{t(62, 416, AMBER, "A combler en priorite — mesures PARTIELLES (les gains les plus proches)", 12.5, False, "700")}
 {pr}
 
-{t(40, 516, SUB, "Ni les couvertes ni les hors-perimetre : seules les partielles sont des priorites actionnables. Tracabilite technique — ni certification ni avis juridique.", 10)}
-{t(40, 536, SUB, "Non-regression : API 461, RLS 19, portail 223. v4.38.47.", 10)}
+{t(40, 576, SUB, "Ni les couvertes ni les hors-perimetre : seules les partielles sont des priorites actionnables. Tracabilite technique — ni certification ni avis juridique.", 10)}
+{t(40, 596, SUB, "Non-regression : API 465, RLS 19, portail 223. v4.38.48.", 10)}
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "frameworks_summary.png")

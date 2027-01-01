@@ -1934,6 +1934,44 @@ paths:
                       out_of_scope: { type: integer }
                       total:        { type: integer }
         '403': { $ref: '#/components/responses/Problem' }
+  /compliance/cra-measures:
+    get:
+      summary: Couverture des exigences essentielles CRA (Annexe I) par le produit
+      description: >
+        Le CRA (Cyber Resilience Act) s'applique au produit lui-meme. Relie les exigences
+        de securite essentielles (Annexe I, Partie I proprietes du produit ; Partie II
+        traitement des vulnerabilites) aux controles d'ingenierie livres, avec un statut
+        honnete. Capacite produit (statique). Texte verifie via EUR-Lex (CELEX 32024R2847).
+        Role admin ou plateforme.
+      responses:
+        '200':
+          description: Couverture des exigences essentielles CRA
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  framework: { type: string }
+                  article:   { type: string }
+                  url:       { type: string, format: uri }
+                  measures:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        ref:     { type: string, description: "reference de l'exigence (ex. I.2(d), II.3)" }
+                        title:   { type: string }
+                        status:  { type: string, enum: [covered, partial, out_of_scope] }
+                        controls: { type: array, items: { type: string } }
+                        note:    { type: string }
+                  summary:
+                    type: object
+                    properties:
+                      covered:      { type: integer }
+                      partial:      { type: integer }
+                      out_of_scope: { type: integer }
+                      total:        { type: integer }
+        '403': { $ref: '#/components/responses/Problem' }
   /compliance/frameworks-summary:
     get:
       summary: Synthese multi-cadres de couverture (NIS2 + DORA)

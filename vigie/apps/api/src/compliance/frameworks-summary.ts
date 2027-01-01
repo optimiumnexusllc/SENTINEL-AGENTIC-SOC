@@ -6,6 +6,7 @@
 
 import { nis2MeasuresCoverage } from './nis2-measures';
 import { doraMeasuresCoverage } from './dora-measures';
+import { craMeasuresCoverage } from './cra-measures';
 import type { FrameworkCoverage } from './measures-coverage';
 
 const PARTIAL = 'partial';
@@ -60,7 +61,11 @@ function prioritiesOf(cov: FrameworkCoverage): readonly PriorityMeasure[] {
 
 /** Synthese consolidee des cadres couverts (NIS2 art. 21.2 + DORA chap. II). */
 export function frameworksSummary(): FrameworksSummary {
-  const coverages: readonly FrameworkCoverage[] = [nis2MeasuresCoverage(), doraMeasuresCoverage()];
+  const coverages: readonly FrameworkCoverage[] = [
+    nis2MeasuresCoverage(),
+    doraMeasuresCoverage(),
+    craMeasuresCoverage(),
+  ];
   const frameworks = coverages.map(row);
   const overall = frameworks.reduce(
     (acc, f) => ({

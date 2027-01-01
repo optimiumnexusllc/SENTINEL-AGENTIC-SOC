@@ -307,6 +307,12 @@ export async function getDoraMeasures(token: string): Promise<FrameworkCoverage>
   return (await res.json()) as FrameworkCoverage;
 }
 
+export async function getCraMeasures(token: string): Promise<FrameworkCoverage> {
+  const res = await fetch(`${apiBase()}/v1/compliance/cra-measures`, { headers: authHeaders(token), cache: 'no-store' });
+  if (!isOk(res.status)) throw new Error(`API couverture CRA a répondu ${res.status}`);
+  return (await res.json()) as FrameworkCoverage;
+}
+
 export async function getFrameworksSummary(token: string): Promise<FrameworksSummary> {
   const res = await fetch(`${apiBase()}/v1/compliance/frameworks-summary`, { headers: authHeaders(token), cache: 'no-store' });
   if (!isOk(res.status)) throw new Error(`API synthèse conformité a répondu ${res.status}`);

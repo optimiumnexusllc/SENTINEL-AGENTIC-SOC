@@ -12,6 +12,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { ComplianceMatrix } from './compliance.service';
 import { nis2MeasuresCoverage } from './nis2-measures';
 import { doraMeasuresCoverage } from './dora-measures';
+import { craMeasuresCoverage } from './cra-measures';
 import { canonicalCoverage } from './measures-coverage';
 
 /** Représentation canonique, stable et sans horodatage, du contenu scellé. Les couvertures
@@ -32,6 +33,7 @@ export function canonicalContent(matrix: ComplianceMatrix, tenant: string): stri
     `regimes:\n${regimes}`,
     canonicalCoverage(nis2MeasuresCoverage()),
     canonicalCoverage(doraMeasuresCoverage()),
+    canonicalCoverage(craMeasuresCoverage()),
   ].join('\n');
 }
 
