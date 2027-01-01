@@ -6,6 +6,7 @@ import { resolutionMinutesFor } from '../incidents/incident-lifecycle';
 import { SoarService } from '../soar/soar.service';
 import { normalizeDetection, detectionIdempotencyKey, type DetectionEnvelope } from './detection.adapter';
 import { summarizeAttackPersistence, type PersistenceDetection } from '../dashboard/attack-persistence';
+import { summarizeAttackBreadth, type BreadthDetection } from '../dashboard/attack-breadth';
 import { parseDetectionRef } from '../dashboard/detections';
 
 export interface DetectionIngestResult {
@@ -96,6 +97,10 @@ export class DetectionIngestService {
     // prolonge une chaîne au-delà du seuil de durée, la réponse « campagne persistante »
     // s'arme. Contrôle déterministe partagé avec le scorecard et la tuile analyste.
     const persistentChains = await this.tenantPersistentChains(c);
+    // Largeur d'attaque du tenant APRÈS insertion : si ce constat porte une entité à >= 3
+    // techniques distinctes, la réponse « campagne multi-techniques » s'arme. Même contrôle
+    // déterministe (attack-breadth) que l'endpoint et la tuile analyste (source unique).
+    const multiStageEntities = await this.tenantMultiStageEntities(c);
     await this.soar.persistOnClient(c, tenantId, {
       kind: 'incident',
       ref: finding.ref,
@@ -107,9 +112,25 @@ export class DetectionIngestService {
         ruleGroups: finding.ruleGroups,
         agentId: null,
         persistentChains,
+        multiStageEntities,
       },
     });
     return id;
+  }
+
+  /** Nombre d'entités sous campagne multi-techniques du tenant sur le client RLS courant.
+   * Même contrôle déterministe (attack-breadth) que l'endpoint et la tuile analyste. */
+  private async tenantMultiStageEntities(c: PoolClient): Promise<number> {
+    const rows = (
+      await c.query<{ ref: string; aware_at: Date | null }>(
+        `SELECT ref, aware_at FROM incident WHERE ref LIKE 'SENTINEL-%'`,
+      )
+    ).rows;
+    const detections: BreadthDetection[] = rows.map((row) => {
+      const parsed = parseDetectionRef(row.ref);
+      return { mitre: parsed.mitre, sourceIp: parsed.sourceIp, aware_at: row.aware_at === null ? null : row.aware_at.toISOString() };
+    });
+    return summarizeAttackBreadth(detections).count;
   }
 
   /** Nombre de chaînes d'attaque persistantes du tenant sur le client RLS courant. Même

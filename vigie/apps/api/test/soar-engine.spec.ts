@@ -150,4 +150,27 @@ describe('moteur SOAR', () => {
     const absent = evaluate(ctx({ kind: 'incident', severity: 'S2', agentId: 'ag-7' }));
     expect(absent.map((p) => p.id)).not.toContain('pb-persistent-campaign');
   });
+
+  it('déclenche la réponse « campagne multi-techniques » dès qu’une entité franchit le seuil de largeur', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S3', multiStageEntities: 1, agentId: 'ag-7' }));
+    expect(pbs.map((p) => p.id)).toContain('pb-multi-stage-campaign');
+    expect(action(pbs, 'pb-multi-stage-campaign', 'escalate')?.decision).toBe('needs_approval');
+    expect(action(pbs, 'pb-multi-stage-campaign', 'isolate_host')?.decision).toBe('needs_approval');
+    expect(action(pbs, 'pb-multi-stage-campaign', 'open_ticket')?.decision).toBe('auto');
+    expect(action(pbs, 'pb-multi-stage-campaign', 'notify_csirt')?.decision).toBe('auto');
+  });
+
+  it('bloque le confinement multi-techniques sans agent enrôlé (le code vérifie)', () => {
+    const pbs = evaluate(ctx({ kind: 'incident', severity: 'S3', multiStageEntities: 1, agentId: null }));
+    const isolate = action(pbs, 'pb-multi-stage-campaign', 'isolate_host');
+    expect(isolate?.decision).toBe('blocked');
+    expect(isolate?.guardReason).toContain('agent');
+  });
+
+  it('n’arme pas la réponse « campagne multi-techniques » sans entité multi-étapes', () => {
+    const none = evaluate(ctx({ kind: 'incident', severity: 'S2', multiStageEntities: 0, agentId: 'ag-7' }));
+    expect(none.map((p) => p.id)).not.toContain('pb-multi-stage-campaign');
+    const absent = evaluate(ctx({ kind: 'incident', severity: 'S2', agentId: 'ag-7' }));
+    expect(absent.map((p) => p.id)).not.toContain('pb-multi-stage-campaign');
+  });
 });

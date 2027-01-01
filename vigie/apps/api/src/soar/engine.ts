@@ -19,6 +19,10 @@ export interface FindingContext {
   // déterministe attack-persistence). > 0 ⇒ campagne soutenue en cours : déclenche la
   // réponse dédiée. Absent/0 pour un constat isolé.
   persistentChains?: number;
+  // Nombre d'entités sous campagne MULTI-TECHNIQUES du tenant au moment du constat (contrôle
+  // déterministe attack-breadth). > 0 ⇒ attaque multi-étapes en largeur : déclenche la
+  // réponse dédiée. Absent/0 sinon.
+  multiStageEntities?: number;
 }
 
 export interface GuardResult {
@@ -67,6 +71,7 @@ export interface EvaluatedPlaybook {
 
 const SEVERE = new Set(['S1', 'S2']);
 const NO_PERSISTENCE = 0;
+const NO_MULTI_STAGE = 0;
 // Jetons de la chaîne « attaque sur identifiants » : force brute (T1110 et ses
 // sous-techniques .001/.003/.004) et comptes valides / compromission (T1078).
 const BRUTE_FORCE_PREFIX = 'T1110';
@@ -189,6 +194,20 @@ const CATALOG: PlaybookSpec[] = [
       { kind: 'notify_csirt', description: 'Notifier le CSIRT (campagne active soutenue)', risk: 'low' },
       { kind: 'escalate', description: 'Escalader au responsable sécurité (campagne soutenue)', risk: 'high' },
       { kind: 'isolate_host', description: 'Isoler l’hôte de la chaîne active (confinement)', risk: 'high', guard: requireAgent },
+    ],
+  },
+  {
+    id: 'pb-multi-stage-campaign',
+    title: 'Campagne multi-techniques (attaque multi-étapes)',
+    // Déclenché par le drapeau de largeur (agrégat tenant attack-breadth), non par un groupe
+    // de règle : pas de respondsTo. Une même entité frappée par plusieurs techniques distinctes
+    // est une attaque multi-étapes — corrélation et confinement, sous garde 4-eyes / agent.
+    trigger: (c) => c.kind === 'incident' && (c.multiStageEntities ?? NO_MULTI_STAGE) > NO_MULTI_STAGE,
+    actions: [
+      { kind: 'open_ticket', description: 'Ouvrir un dossier de campagne multi-techniques', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT (attaque multi-étapes sur une entité)', risk: 'low' },
+      { kind: 'escalate', description: 'Escalader au responsable sécurité (attaque multi-étapes)', risk: 'high' },
+      { kind: 'isolate_host', description: 'Isoler l’hôte ciblé par plusieurs techniques', risk: 'high', guard: requireAgent },
     ],
   },
   {
