@@ -114,4 +114,31 @@ describe('SOAR — file d’approbation 4-eyes (transverse)', () => {
     const still: PendingItem[] = after.body.items;
     expect(still.find((i) => i.actionId === id.actionId)).toBeUndefined();
   });
+
+  it('décision idempotente par état : rejouer approuver est sûr, décider l’inverse est un conflit', async () => {
+    // Tenant B : file vierge (aucune ingestion avant), l'action isolate_host y est donc
+    // bien proposee et non deja consommee par un test precedent.
+    await ingestRansomware('pa-b', TENANT_B);
+    const queue = await srv()
+      .get('/v1/playbook-runs/pending-approvals')
+      .set('Authorization', `Bearer ${await token(TENANT_B, ['analyst'])}`);
+    const target = (queue.body.items as PendingItem[]).find((i) => i.actionKind === 'isolate_host');
+    expect(target).toBeDefined();
+    const id = target as PendingItem;
+    const approve = (): request.Test =>
+      srv().post(`/v1/playbook-runs/${id.runId}/actions/${id.actionId}/approve`);
+    const reject = (): request.Test =>
+      srv().post(`/v1/playbook-runs/${id.runId}/actions/${id.actionId}/reject`);
+    const bearer = async (): Promise<string> => `Bearer ${await token(TENANT_B, ['responder'])}`;
+
+    const first = await approve().set('Authorization', await bearer());
+    expect(first.status).toBe(HttpStatus.CREATED);
+    // Rejouer la MEME décision : sûr, aucun double effet (replayed -> meme etat renvoye).
+    const replay = await approve().set('Authorization', await bearer());
+    expect(replay.status).toBe(HttpStatus.CREATED);
+    expect(replay.body.state).toBe(first.body.state);
+    // Décider dans l'AUTRE sens apres coup : conflit, pas de bascule silencieuse.
+    const flip = await reject().set('Authorization', await bearer());
+    expect(flip.status).toBe(HttpStatus.CONFLICT);
+  });
 });

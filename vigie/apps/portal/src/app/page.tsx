@@ -3,6 +3,7 @@ import { getDashboardSummary, getWorklist, getScorecard, getOpenNotifications, g
 import { getAccessToken } from '@/lib/session';
 import { auth } from '@/auth';
 import { approveFromQueueAction, rejectFromQueueAction } from './actions';
+import { approvalFeedback, isApprovalOk } from '@/lib/approval-feedback';
 import { KpiTiles } from '@/components/KpiTiles';
 import { WorklistPanel } from '@/components/WorklistPanel';
 import { PostureTile } from '@/components/PostureTile';
@@ -21,11 +22,6 @@ import type { Worklist, Scorecard, Notification, DetectionsView, AttackPersisten
 export const dynamic = 'force-dynamic';
 
 const RESPONDER = 'responder';
-const APPROVAL_FEEDBACK: Record<string, string> = {
-  ok: 'Décision enregistrée.',
-  forbidden: 'Rôle « responder » requis pour décider.',
-  not_found: 'Action introuvable ou déjà décidée.',
-};
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ approval?: string }> }): Promise<ReactElement> {
   const token = await getAccessToken();
@@ -131,7 +127,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const session = await auth();
   const canDecide = session?.roles?.includes(RESPONDER) ?? false;
   const approvalParam = (await searchParams).approval;
-  const approvalFeedback = approvalParam ? (APPROVAL_FEEDBACK[approvalParam] ?? null) : null;
+  const approvalMessage = approvalParam ? approvalFeedback(approvalParam) : null;
   return (
     <section>
       <h1>Tableau de bord</h1>
@@ -151,9 +147,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <DataSourceCoveragePanel />
       {detections && detections.detections.length > 0 && <AttackCoveragePanel detections={detections.detections} />}
       {persistence && <ActiveCampaignsPanel persistence={persistence} />}
-      {approvalFeedback && (
-        <p role="status" className={approvalParam === 'ok' ? 'banner banner-ok' : 'banner banner-warn'}>
-          {approvalFeedback}
+      {approvalMessage && (
+        <p role="status" className={approvalParam && isApprovalOk(approvalParam) ? 'banner banner-ok' : 'banner banner-warn'}>
+          {approvalMessage}
         </p>
       )}
       {approvals && (
