@@ -1099,6 +1099,67 @@ def chain_persistence(detections):
     return rows
 
 
+def _host_of(env):
+    """Hote d'une enveloppe : raw.host en priorite, sinon device.hostname. None sinon."""
+    raw = env.get("raw") if isinstance(env.get("raw"), dict) else {}
+    host = raw.get("host")
+    if host:
+        return host
+    device = env.get("device") if isinstance(env.get("device"), dict) else {}
+    return device.get("hostname")
+
+
+_KILL_CHAIN_MIN_STAGES = 3
+
+
+def kill_chain_progression(detections, min_stages=_KILL_CHAIN_MIN_STAGES):
+    """Mesure la LARGEUR d'une attaque, en complement de chain_persistence qui en mesure
+    la DUREE : pour chaque (tenant, hote), le nombre de TACTIQUES ATT&CK distinctes
+    observees et les techniques associees. Un hote qui cumule plusieurs tactiques
+    distinctes (acces -> elevation -> lateralisation -> impact...) est une campagne
+    MULTI-ETAPES en cours, au-dela d'une seule chaine. Deterministe, sans re-correler.
+    Les enveloppes sans tactique ou sans hote sont ignorees. Trie par nombre d'etapes
+    decroissant puis activite la plus recente."""
+    acc = {}
+    for env in detections:
+        if not isinstance(env, dict):
+            continue
+        finding = env.get("finding") or {}
+        tactic = finding.get("tactic")
+        host = _host_of(env)
+        if not tactic or not host:
+            continue
+        raw = env.get("raw") if isinstance(env.get("raw"), dict) else {}
+        key = (env.get("tenant"), host)
+        cur = acc.get(key)
+        if cur is None:
+            cur = acc[key] = {"tenant": env.get("tenant"), "host": host, "tactics": {},
+                              "first_seen": None, "last_seen": None, "count": 0}
+        cur["count"] += 1
+        techs = cur["tactics"].setdefault(tactic, set())
+        mitre = finding.get("mitre")
+        if mitre:
+            techs.add(mitre)
+        first, last = raw.get("first_seen"), raw.get("last_seen")
+        if isinstance(first, int):
+            cur["first_seen"] = first if cur["first_seen"] is None else min(cur["first_seen"], first)
+        if isinstance(last, int):
+            cur["last_seen"] = last if cur["last_seen"] is None else max(cur["last_seen"], last)
+    rows = []
+    for v in acc.values():
+        tactics = sorted(v["tactics"])
+        techniques = sorted({m for s in v["tactics"].values() for m in s})
+        span = None
+        if isinstance(v["first_seen"], int) and isinstance(v["last_seen"], int):
+            span = (v["last_seen"] - v["first_seen"]) // _MS
+        rows.append({"tenant": v["tenant"], "host": v["host"], "tactics": tactics,
+                     "techniques": techniques, "stage_count": len(tactics), "count": v["count"],
+                     "multi_stage": len(tactics) >= min_stages, "first_seen": v["first_seen"],
+                     "last_seen": v["last_seen"], "span_seconds": span})
+    rows.sort(key=lambda r: (r["stage_count"], r["last_seen"] or 0), reverse=True)
+    return rows
+
+
 def _main(argv=None):
     """CLI : lit des enveloppes normalisees (JSONL sur fichier ou '-') et imprime les
     detections derivees (une par ligne)."""

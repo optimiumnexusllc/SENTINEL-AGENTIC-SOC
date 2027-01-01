@@ -756,5 +756,78 @@ class TestTemporalBoundsAndPersistence(unittest.TestCase):
         self.assertEqual({r["tenant"] for r in summary}, {"corpa", "corpb"})
 
 
+def _detection(tenant, host, tactic, mitre, first_ms, last_ms):
+    """Enveloppe de detection minimale pour kill_chain_progression (tactique + hote + bornes)."""
+    env = _envelope(
+        "alert", severity_id=8, time=None, message=f"{tactic} sur {host}", feature="test",
+        tenant=tenant, raw={"host": host, "first_seen": first_ms, "last_seen": last_ms},
+        mitre=mitre, tactic=tactic, rule_id="test",
+        device={"hostname": host, "uid": None, "ip": None})
+    return env
+
+
+class TestKillChainProgression(unittest.TestCase):
+    """kill_chain_progression mesure la LARGEUR (tactiques distinctes par hote), complement
+    de chain_persistence (duree). Trois tactiques distinctes sur un meme hote = campagne
+    multi-etapes."""
+
+    def test_multi_stage_host_flagged(self):
+        evs = [
+            _detection("corp", "srv1", "TA0001", "T1078", BASE_MS, BASE_MS),
+            _detection("corp", "srv1", "TA0004", "T1068", BASE_MS + SEC, BASE_MS + SEC),
+            _detection("corp", "srv1", "TA0008", "T1021", BASE_MS + 2 * SEC, BASE_MS + 2 * SEC),
+        ]
+        rows = corr.kill_chain_progression(evs)
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["stage_count"], 3)
+        self.assertTrue(row["multi_stage"])
+        self.assertEqual(row["tactics"], ["TA0001", "TA0004", "TA0008"])
+        self.assertEqual(row["techniques"], ["T1021", "T1068", "T1078"])
+        self.assertEqual(row["span_seconds"], 2)
+
+    def test_two_tactics_below_threshold(self):
+        evs = [
+            _detection("corp", "srv2", "TA0001", "T1078", BASE_MS, BASE_MS),
+            _detection("corp", "srv2", "TA0004", "T1068", BASE_MS + SEC, BASE_MS + SEC),
+        ]
+        rows = corr.kill_chain_progression(evs)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["stage_count"], 2)
+        self.assertFalse(rows[0]["multi_stage"])
+
+    def test_repeated_same_tactic_counts_once(self):
+        # Deux declenchements de la MEME tactique sur l'hote ne comptent qu'une etape.
+        evs = [
+            _detection("corp", "srv3", "TA0006", "T1110", BASE_MS, BASE_MS),
+            _detection("corp", "srv3", "TA0006", "T1003", BASE_MS + SEC, BASE_MS + SEC),
+        ]
+        rows = corr.kill_chain_progression(evs)
+        self.assertEqual(rows[0]["stage_count"], 1)
+        self.assertEqual(rows[0]["count"], 2)
+        self.assertEqual(rows[0]["techniques"], ["T1003", "T1110"])
+
+    def test_separates_tenants_same_host_name(self):
+        evs = [
+            _detection("ta", "host", "TA0001", "T1078", BASE_MS, BASE_MS),
+            _detection("ta", "host", "TA0004", "T1068", BASE_MS, BASE_MS),
+            _detection("ta", "host", "TA0008", "T1021", BASE_MS, BASE_MS),
+            _detection("tb", "host", "TA0001", "T1078", BASE_MS, BASE_MS),
+        ]
+        rows = corr.kill_chain_progression(evs)
+        by = {(r["tenant"], r["host"]): r for r in rows}
+        self.assertEqual(by[("ta", "host")]["stage_count"], 3)
+        self.assertEqual(by[("tb", "host")]["stage_count"], 1)
+
+    def test_ignores_envelopes_without_tactic_or_host(self):
+        no_tactic = _envelope("alert", severity_id=4, time=None, message="x", feature="test",
+                              tenant="corp", raw={"host": "srvx"}, mitre=None, tactic=None,
+                              rule_id="test", device={"hostname": "srvx", "uid": None, "ip": None})
+        no_host = _envelope("alert", severity_id=4, time=None, message="x", feature="test",
+                            tenant="corp", raw={}, mitre="T1078", tactic="TA0001",
+                            rule_id="test", device={"hostname": None, "uid": None, "ip": None})
+        self.assertEqual(corr.kill_chain_progression([no_tactic, no_host]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
