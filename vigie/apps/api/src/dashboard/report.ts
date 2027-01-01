@@ -12,6 +12,7 @@ import type { SlaSummary } from '../vulnerabilities/sla';
 import type { LifecycleSummary } from '../incidents/incident-lifecycle';
 import type { RemediationSummary } from '../vulnerabilities/remediation';
 import type { AttackPersistence } from './attack-persistence';
+import type { AttackBreadth } from './attack-breadth';
 import { summarizeApprovalSla, type ApprovalForSla, type ApprovalSla } from './approval-sla';
 
 const MONTHS_IN_YEAR = 12;
@@ -47,6 +48,8 @@ export interface ReportInput {
   readonly postureHistory?: readonly NetworkPostureEvent[];
   // Campagnes d'attaque persistantes (contrôle déterministe) ; pour la ligne « Menace ».
   readonly attackPersistence?: AttackPersistence | null;
+  // Campagnes multi-techniques par entité (largeur d'attaque) ; pour la ligne « Menace (largeur) ».
+  readonly attackBreadth?: AttackBreadth | null;
   // Actions à effet en attente d'approbation 4-eyes ; pour la ligne « Gouvernance ».
   readonly pendingApprovals?: readonly ApprovalForSla[];
 }
@@ -105,6 +108,18 @@ function threatLine(persistence: AttackPersistence | null): string | null {
   return `Menace : ${head} — compromission possible en cours, à investiguer.`;
 }
 
+// Ligne « Menace (largeur) » : une entité frappée par plusieurs techniques distinctes est
+// une campagne multi-techniques. Complément de la persistance (durée) ; null si aucune.
+function breadthLine(breadth: AttackBreadth | null): string | null {
+  if (breadth === null || breadth.count === NO_THREAT) return null;
+  const top = breadth.campaigns[0];
+  const head =
+    breadth.count === SINGLE_THREAT
+      ? `entité ${top.entity} visée par ${top.stageCount} techniques distinctes`
+      : `${breadth.count} entités sous campagne multi-techniques (la plus large : ${top.entity}, ${top.stageCount} techniques)`;
+  return `Menace (largeur) : ${head} — attaque multi-étapes, à corréler.`;
+}
+
 // Ligne « Gouvernance » : l'arriéré d'approbation 4-eyes retarde la réponse réelle.
 // Nomme le nombre en attente, la plus ancienne, et ce qui dépasse le seuil. null si file vide.
 function approvalLine(sla: ApprovalSla | null): string | null {
@@ -140,6 +155,10 @@ function buildSummary(input: ReportInput, nowMs: number): string[] {
   // la direction — avant même l'exposition structurelle.
   const threat = threatLine(input.attackPersistence ?? null);
   if (threat !== null) lines.push(threat);
+  // Largeur : une même entité frappée par plusieurs techniques — attaque multi-étapes, lue
+  // juste après la menace persistante (durée) pour donner les deux faces à la direction.
+  const breadth = breadthLine(input.attackBreadth ?? null);
+  if (breadth !== null) lines.push(breadth);
   // Gouvernance : l'arriéré d'approbation 4-eyes est un frein opérationnel à la réponse —
   // juste après la menace, avant l'exposition structurelle.
   const approval = approvalLine(summarizeApprovalSla(input.pendingApprovals ?? [], nowMs));

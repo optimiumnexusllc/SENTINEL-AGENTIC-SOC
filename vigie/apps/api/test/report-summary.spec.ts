@@ -106,4 +106,38 @@ describe('synthèse narrative — menace (campagne persistante)', () => {
     const empty = buildExecutiveReport({ ...reportInput(null), attackPersistence: { count: 0, chains: [] } }, NOW);
     expect(matches(empty.summary, 'Menace :')).toBe(false);
   });
+
+  const campaign = (entity: string, stageCount: number) => ({
+    entity, techniques: [], stageCount, count: stageCount, multiStage: true,
+    first_seen: '2026-05-01T00:00:00.000Z', last_seen: '2026-05-30T00:00:00.000Z', span_days: DETECTION_COUNT,
+  });
+
+  it('nomme la campagne multi-techniques (largeur) dans la narrative direction', () => {
+    const STAGES = 3;
+    const report = buildExecutiveReport(
+      { ...reportInput(null), attackBreadth: { count: 1, campaigns: [campaign('203.0.113.5', STAGES)] } },
+      NOW,
+    );
+    expect(matches(report.summary, 'Menace (largeur) : entité 203.0.113.5 visée par 3 techniques distinctes')).toBe(true);
+    expect(matches(report.summary, 'attaque multi-étapes')).toBe(true);
+  });
+
+  it('agrège plusieurs campagnes multi-techniques en nommant la plus large', () => {
+    const STAGES_A = 4;
+    const STAGES_B = 3;
+    const report = buildExecutiveReport(
+      {
+        ...reportInput(null),
+        attackBreadth: { count: TWO_CAMPAIGNS, campaigns: [campaign('203.0.113.9', STAGES_A), campaign('203.0.113.5', STAGES_B)] },
+      },
+      NOW,
+    );
+    expect(matches(report.summary, '2 entités sous campagne multi-techniques (la plus large : 203.0.113.9, 4 techniques)')).toBe(true);
+  });
+
+  it('aucune ligne « Menace (largeur) » sans campagne multi-techniques', () => {
+    expect(matches(buildExecutiveReport(reportInput(null), NOW).summary, 'Menace (largeur) :')).toBe(false);
+    const empty = buildExecutiveReport({ ...reportInput(null), attackBreadth: { count: 0, campaigns: [] } }, NOW);
+    expect(matches(empty.summary, 'Menace (largeur) :')).toBe(false);
+  });
 });

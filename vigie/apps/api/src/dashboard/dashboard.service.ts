@@ -325,6 +325,17 @@ export class DashboardService {
       )
     ).rows;
     const attackPersistence = await this.persistenceOn(c, nowMs);
+    // Largeur d'attaque (campagnes multi-techniques par entité), pour la ligne « Menace (largeur) ».
+    // Même source SENTINEL et même contrôle (summarizeAttackBreadth) que l'endpoint attack-breadth.
+    const breadthRows = (
+      await c.query<{ ref: string; aware_at: Date | null }>(`SELECT ref, aware_at FROM incident WHERE ref LIKE 'SENTINEL-%'`)
+    ).rows;
+    const attackBreadth = summarizeAttackBreadth(
+      breadthRows.map((r) => {
+        const parsed = parseDetectionRef(r.ref);
+        return { mitre: parsed.mitre, sourceIp: parsed.sourceIp, aware_at: r.aware_at === null ? null : r.aware_at.toISOString() };
+      }),
+    );
     // File 4-eyes : risque + ancienneté des actions encore en attente (pour la ligne
     // « Gouvernance »). Même source que l'endpoint pending-approvals (scope RLS).
     const pendingApprovals = (
@@ -345,6 +356,7 @@ export class DashboardService {
         networkAdminSurface: input.networkAdminSurface,
         postureHistory,
         attackPersistence,
+        attackBreadth,
         pendingApprovals,
       },
       nowMs,

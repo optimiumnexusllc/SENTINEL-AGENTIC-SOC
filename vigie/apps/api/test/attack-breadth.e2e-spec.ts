@@ -77,4 +77,16 @@ describe('Largeur d’attaque — campagnes multi-techniques (bout en bout)', ()
     expect(res.status).toBe(HttpStatus.OK);
     expect(res.body.count).toBe(0);
   });
+
+  it('remonte la largeur dans la synthèse du rapport exécutif', async () => {
+    const token = await oidc.sign({ sub: 'u', tenant: TENANT_A, roles: ['analyst'] });
+    const res = await request(app.getHttpServer())
+      .get('/v1/dashboard/report')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(HttpStatus.OK);
+    const line = res.body.summary.some(
+      (l: string) => l.includes('Menace (largeur)') && l.includes('203.0.113.5'),
+    );
+    expect(line).toBe(true);
+  });
 });
