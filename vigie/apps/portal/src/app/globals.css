@@ -599,3 +599,12 @@ body {
 .attack-priority { margin: 0.3rem 0 0.6rem; color: #F59E0B; font-size: 0.86rem; }
 .attack-chain .tactic.is-priority { outline: 2px dashed #F59E0B; outline-offset: 1px; }
 .fw-priorities .fw-prio-path { color: #22C55E; }
+
+.maturity-panel { margin-top: 1rem; }
+.maturity-stats { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.maturity-stats li { background: #0b1220; border: 1px solid #24324a; border-radius: 8px; padding: 0.5rem 0.8rem; min-width: 7rem; }
+.maturity-stats li.is-gap { border-color: #F59E0B; }
+.maturity-stats .maturity-val { display: block; font-size: 1.3rem; font-weight: 700; color: #22D3EE; font-variant-numeric: tabular-nums; }
+.maturity-stats .maturity-lbl { display: block; font-size: 0.78rem; color: #9bb3c7; }
+.maturity-priority { margin: 0.5rem 0 0; color: #F59E0B; font-size: 0.86rem; }
+.maturity-blind { margin: 0.2rem 0 0; color: #9bb3c7; font-size: 0.82rem; }

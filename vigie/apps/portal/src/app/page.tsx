@@ -8,6 +8,7 @@ import { ScorecardBadge } from '@/components/ScorecardBadge';
 import { NotificationsPanel } from '@/components/NotificationsPanel';
 import { DetectionsPanel } from '@/components/DetectionsPanel';
 import { AttackCoveragePanel } from '@/components/AttackCoveragePanel';
+import { DetectionMaturityPanel } from '@/components/DetectionMaturityPanel';
 import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
 import { ActiveCampaignsPanel } from '@/components/ActiveCampaignsPanel';
 import { PostureHistory } from '@/components/PostureHistory';
@@ -121,6 +122,7 @@ export default async function HomePage(): Promise<ReactElement> {
         {degraded && ` — ${posture.findings.join(' · ')}`}
       </p>
       {worklist && <WorklistPanel worklist={worklist} />}
+      <DetectionMaturityPanel />
       {detections && detections.detections.length > 0 && <AttackCoveragePanel detections={detections.detections} />}
       {persistence && <ActiveCampaignsPanel persistence={persistence} />}
       <CorrelationChainsPanel detections={detections ? detections.detections : []} />
