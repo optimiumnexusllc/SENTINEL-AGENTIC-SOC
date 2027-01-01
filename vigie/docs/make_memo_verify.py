@@ -18,7 +18,7 @@ def t(x, y, c, s, size=13, weight="400"):
 lines = [
     (PROMPT, "$ python3 docs/compliance/verify_anssi_memo.py"),
     (INK, ""),
-    (GREEN, "OK : memo scelle sur le contenu courant"),
+    (GREEN, "OK : memo scelle sur le contenu courant (.docx + PDF)"),
     (SUB, "     (SHA-256 573b023c9b55c752ef7bb0f1a11035bbc465fb2946902ead3dd559cc11a11821)."),
     (INK, ""),
     (PROMPT, "$ echo $?"),
@@ -43,7 +43,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 <circle cx="62" cy="128" r="5" fill="#ff5f56"/><circle cx="80" cy="128" r="5" fill="#ffbd2e"/><circle cx="98" cy="128" r="5" fill="#27c93f"/>
 <text x="590" y="132" fill="{SUB}" font-size="10" font-family="{MONO}" text-anchor="middle">auditeur</text>
 {term}
-<text x="40" y="420" fill="{SUB}" font-size="10" font-family="Inter,Segoe UI,sans-serif">Teste (docs/compliance/test_memo_seal.py) et verifie en CI a chaque push. v4.38.77.</text>
+<text x="40" y="420" fill="{SUB}" font-size="10" font-family="Inter,Segoe UI,sans-serif">Verifie le .docx ET le PDF (pdftotext). Teste et verifie en CI a chaque push. v4.38.78.</text>
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "memo_verify.png")

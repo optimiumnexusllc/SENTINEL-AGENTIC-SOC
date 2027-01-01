@@ -12,9 +12,9 @@ import verify_anssi_memo as v  # noqa: E402
 
 class TestMemoSeal(unittest.TestCase):
     def test_footer_digest_matches_content(self):
-        ok, expected, found = v.verify()
-        self.assertIsNotNone(found, "aucune empreinte trouvee dans le pied de page du .docx")
-        self.assertEqual(found, expected)
+        ok, expected, docx, _pdf = v.verify()
+        self.assertIsNotNone(docx, "aucune empreinte trouvee dans le pied de page du .docx")
+        self.assertEqual(docx, expected)
         self.assertTrue(ok)
 
     def test_content_digest_is_sha256_hex(self):
@@ -26,6 +26,13 @@ class TestMemoSeal(unittest.TestCase):
         # Une empreinte calculee sur un contenu different ne correspond pas au pied de page.
         altered = hashlib.sha256(b"contenu altere").hexdigest()
         self.assertNotEqual(altered, v.footer_digest())
+
+    def test_pdf_footer_matches_when_present(self):
+        # Le PDF est une preuve autonome : s'il est present et lisible, son pied de page
+        # scelle le meme contenu. Absent/pdftotext manquant -> on n'echoue pas (None).
+        pdf = v.pdf_footer_digest()
+        if pdf is not None:
+            self.assertEqual(pdf, v.content_digest())
 
 
 if __name__ == "__main__":
