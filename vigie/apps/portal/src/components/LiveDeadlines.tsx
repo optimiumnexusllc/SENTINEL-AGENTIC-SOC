@@ -2,11 +2,30 @@
 
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
-import type { OpenDeadlines } from '@/lib/types';
+import type { OpenDeadlines, DeadlineSummary } from '@/lib/types';
 import { remainingLabel, stateOf, type CountdownState } from '@/lib/countdown';
 import { formatDate } from '@/lib/format';
 
 const TICK_MS = 1_000; // compte à rebours vivant, à la seconde
+const NONE = 0;
+
+// Bandeau de synthèse transverse (serveur, déterministe) : prochaine échéance + arriéré.
+// Le tableau garde le compte à rebours vivant ; ce bandeau répond « quoi d'abord ? ».
+function summaryLine(summary: DeadlineSummary): string {
+  const next = summary.next;
+  const head =
+    next === null
+      ? 'Aucune échéance à venir'
+      : `Prochaine : ${next.regime_label} / ${next.step}` +
+        (next.remaining_h === null ? '' : ` dans ${next.remaining_h} h`);
+  return `${head} · ${summary.overdue} dépassée(s), ${summary.due_soon} imminente(s)`;
+}
+
+function bannerState(summary: DeadlineSummary): CountdownState {
+  if (summary.overdue > NONE) return 'overdue';
+  if (summary.due_soon > NONE) return 'due_soon';
+  return 'upcoming';
+}
 
 const STATE_LABEL: Record<CountdownState, string> = {
   overdue: 'En retard',
@@ -33,11 +52,24 @@ export function LiveDeadlines({ data }: { data: OpenDeadlines }): ReactElement {
     .map((p) => ({ p, state: stateOf(p.deadline as string, now) }))
     .sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state));
 
+  const banner = (
+    <p role="status" className={`deadline-summary deadline-${bannerState(data.summary)}`}>
+      {summaryLine(data.summary)}
+    </p>
+  );
+
   if (rows.length === 0) {
-    return <p role="status">Aucune échéance réglementaire en cours ({data.open_incidents} incident(s) ouvert(s)).</p>;
+    return (
+      <>
+        {banner}
+        <p role="status">Aucune échéance réglementaire en cours ({data.open_incidents} incident(s) ouvert(s)).</p>
+      </>
+    );
   }
 
   return (
+    <>
+    {banner}
     <table className="data-table">
       <caption>Échéances en cours ({data.open_incidents} incident(s) ouvert(s)) — compte à rebours vivant</caption>
       <thead>
@@ -63,5 +95,6 @@ export function LiveDeadlines({ data }: { data: OpenDeadlines }): ReactElement {
         ))}
       </tbody>
     </table>
+    </>
   );
 }

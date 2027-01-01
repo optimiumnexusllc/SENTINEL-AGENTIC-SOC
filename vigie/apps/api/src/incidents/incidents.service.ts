@@ -4,6 +4,7 @@ import { RegTimerClient } from '../regtimer/regtimer.client';
 import type { IncidentFacts, RegAssessment, RegRegime, RegStepStatus } from '../regtimer/regtimer.types';
 import { summarizeIncidentSla, type IncidentSlaSummary } from './incident-sla';
 import { summarizeLifecycle, type LifecycleSummary } from './incident-lifecycle';
+import { summarizeDeadlines, type DeadlineSummary } from './deadline-summary';
 
 interface IncidentSlaDbRow {
   ack_due: Date | null;
@@ -81,6 +82,7 @@ export interface OpenDeadlines {
   generated_at: string;
   open_incidents: number;
   pending: PendingDeadline[];
+  summary: DeadlineSummary;
 }
 
 // Un incident « grave » au sens CRA/NIS2/DORA : bandes de sévérité hautes (§10).
@@ -306,7 +308,12 @@ export class IncidentsService {
         return (a.remaining_h ?? Number.MAX_SAFE_INTEGER) - (b.remaining_h ?? Number.MAX_SAFE_INTEGER);
       });
 
-    return { generated_at: new Date().toISOString(), open_incidents: prepared.incidents.length, pending };
+    return {
+      generated_at: new Date().toISOString(),
+      open_incidents: prepared.incidents.length,
+      pending,
+      summary: summarizeDeadlines(pending),
+    };
   }
 
   // Faits + délégation regtimer pour un incident donné (partagé par les deux vues).

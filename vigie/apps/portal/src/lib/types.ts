@@ -387,10 +387,26 @@ export interface PendingDeadline {
   remaining_h?: number;
 }
 
+export interface DeadlineNext {
+  regime_label: string;
+  step: string;
+  remaining_h: number | null;
+  deadline: string | null;
+  incident_ref: string;
+}
+
+export interface DeadlineSummary {
+  overdue: number;
+  due_soon: number;
+  upcoming: number;
+  next: DeadlineNext | null;
+}
+
 export interface OpenDeadlines {
   generated_at: string;
   open_incidents: number;
   pending: PendingDeadline[];
+  summary: DeadlineSummary;
 }
 
 export interface TenantComplianceRow {

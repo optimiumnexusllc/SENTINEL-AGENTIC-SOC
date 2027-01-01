@@ -4,9 +4,10 @@ import { LiveDeadlines } from '@/components/LiveDeadlines';
 import type { OpenDeadlines } from '@/lib/types';
 
 const OPEN_COUNT = 2;
+const EMPTY_SUMMARY = { overdue: 0, due_soon: 0, upcoming: 0, next: null };
 
-function data(pending: OpenDeadlines['pending']): OpenDeadlines {
-  return { generated_at: '2026-06-01T10:00:00Z', open_incidents: OPEN_COUNT, pending };
+function data(pending: OpenDeadlines['pending'], summary: OpenDeadlines['summary'] = EMPTY_SUMMARY): OpenDeadlines {
+  return { generated_at: '2026-06-01T10:00:00Z', open_incidents: OPEN_COUNT, pending, summary };
 }
 
 describe('LiveDeadlines', () => {
@@ -61,6 +62,28 @@ describe('LiveDeadlines', () => {
         ])}
       />,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Aucune échéance');
+    const statuses = screen.getAllByRole('status');
+    expect(statuses.some((el) => el.textContent?.includes('Aucune échéance réglementaire en cours'))).toBe(true);
+  });
+
+  it('affiche la synthèse transverse (prochaine échéance + arriéré) en tête', () => {
+    const REMAINING_H = 3;
+    render(
+      <LiveDeadlines
+        data={data(
+          [
+            {
+              incident_ref: 'WZ-1', regime_id: 'NIS2', regime_label: 'NIS2 art. 23', regime_ref: 'NIS2:art_23',
+              step: 'early_warning', description: 'Alerte', deadline: '2999-01-01T00:00:00Z', state: 'due_soon', remaining_h: REMAINING_H,
+            },
+          ],
+          { overdue: 1, due_soon: 1, upcoming: 0, next: { regime_label: 'NIS2 art. 23', step: 'early_warning', remaining_h: REMAINING_H, deadline: '2999-01-01T00:00:00Z', incident_ref: 'WZ-1' } },
+        )}
+      />,
+    );
+    const hasNext = (txt: string): boolean => txt.includes('Prochaine : NIS2 art. 23 / early_warning dans 3 h');
+    expect(screen.getByText(hasNext)).toBeTruthy();
+    const hasBacklog = (txt: string): boolean => txt.includes('1 dépassée(s), 1 imminente(s)');
+    expect(screen.getByText(hasBacklog)).toBeTruthy();
   });
 });

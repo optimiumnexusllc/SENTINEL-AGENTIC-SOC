@@ -645,3 +645,8 @@ body {
 .breadth-entity { min-width: 9rem; font-weight: 700; color: #e6edf7; font-family: DejaVu Sans Mono, monospace; font-size: 0.86rem; }
 .breadth-detail { color: #9bb3c7; font-size: 0.82rem; }
 .breadth-techniques { flex: 1 1 100%; color: #9bb3c7; font-size: 0.8rem; font-family: DejaVu Sans Mono, monospace; }
+
+.deadline-summary { border-radius: 8px; padding: 0.5rem 0.8rem; margin: 0 0 0.6rem; font-size: 0.9rem; font-weight: 600; border: 1px solid #24324a; }
+.deadline-summary.deadline-overdue { border-color: #F87171; color: #F87171; }
+.deadline-summary.deadline-due_soon { border-color: #F59E0B; color: #F59E0B; }
+.deadline-summary.deadline-upcoming { border-color: #24324a; color: #9bb3c7; }
