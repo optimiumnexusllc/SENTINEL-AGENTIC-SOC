@@ -1,0 +1,16 @@
+{
+  "generated_by": "content/export_maturity.py",
+  "source": "content/sentinel_detections.py",
+  "score": 93,
+  "grade": "A",
+  "axes": {
+    "breadth": 0.929,
+    "depth": 1.0,
+    "resilience": 0.77
+  },
+  "weights": {
+    "breadth": 0.4,
+    "depth": 0.4,
+    "resilience": 0.2
+  }
+}

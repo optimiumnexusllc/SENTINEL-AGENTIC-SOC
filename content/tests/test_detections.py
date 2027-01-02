@@ -88,6 +88,15 @@ class TestCatalogIntegrity(unittest.TestCase):
         for s in cov["by_source"]:
             self.assertIn(s["source"], text)
 
+    def test_maturity_export_matches(self):
+        import export_maturity as exp
+        data = exp.build()
+        m = det.maturity_index()
+        self.assertEqual(data["score"], m["score"])
+        self.assertEqual(data["grade"], m["grade"])
+        self.assertEqual(data["axes"], m["axes"])
+        self.assertEqual(data["weights"], m["weights"])
+
     def test_quality_export_matches(self):
         import export_quality as exp
         data = exp.build()
