@@ -34,6 +34,16 @@ class TestMemoSeal(unittest.TestCase):
         if pdf is not None:
             self.assertEqual(pdf, v.content_digest())
 
+    def test_sha256_manifest_matches_content(self):
+        # Le manifeste sha256sum standard scelle le meme contenu (verifiable par `sha256sum -c`).
+        manifest = os.path.join(os.path.dirname(os.path.abspath(__file__)), "memo-anssi-vigie.sha256")
+        self.assertTrue(os.path.exists(manifest), "manifeste sha256 absent")
+        with open(manifest, encoding="utf-8") as f:
+            line = f.read().strip()
+        digest, _, name = line.partition("  ")
+        self.assertEqual(name, "compliance-measures.json")
+        self.assertEqual(digest, v.content_digest())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,8 +25,21 @@ CYAN = RGBColor(0x0E, 0x6B, 0x7C)
 GREY = RGBColor(0x55, 0x5F, 0x6C)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(HERE, "memo-anssi-vigie.docx")
 MEASURES_JSON = os.path.join(HERE, "compliance-measures.json")
+MANIFEST = os.path.join(HERE, "memo-anssi-vigie.sha256")
+VERSION_FILE = os.path.join(REPO, "VERSION")
+
+
+def _platform_version():
+    """Millesime de plateforme (fichier VERSION). Affiche en pied de page pour tracer le
+    millesime exact du memo, SANS entrer dans l'empreinte (qui reste le contenu de conformite)."""
+    try:
+        with open(VERSION_FILE, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return "?"
 
 STATUS_FR = {"covered": "Couvert", "partial": "Partiel", "out_of_scope": "Hors périmètre"}
 
@@ -122,15 +135,27 @@ def _content_digest():
 
 
 def _seal_footer(doc, digest):
-    """Pose l'empreinte en pied de page (toutes les pages) : preuve opposable autonome.
-    Toute alteration des catalogues change le JSON, donc l'empreinte."""
+    """Pose l'empreinte + le millesime en pied de page (toutes les pages) : preuve opposable
+    autonome. Le millesime (VERSION) trace le document ; l'empreinte scelle le contenu."""
     footer = doc.sections[0].footer
     p = footer.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     mark = "compliance-measures.json absent" if digest is None else f"SHA-256 {digest}"
-    run = p.add_run(f"OPTIMIUM NEXUS LLC — Empreinte du contenu de conformite : {mark}")
+    run = p.add_run(
+        f"OPTIMIUM NEXUS LLC — Vigie v{_platform_version()} — "
+        f"Empreinte du contenu de conformite : {mark}")
     run.font.size = Pt(7.5)
     run.font.color.rgb = GREY
+
+
+def _write_manifest(digest):
+    """Ecrit un manifeste sha256sum standard : l'auditeur verifie le contenu de conformite
+    par `sha256sum -c memo-anssi-vigie.sha256` dans docs/compliance/. None si pas de digest."""
+    if digest is None:
+        return None
+    with open(MANIFEST, "w", encoding="utf-8") as f:
+        f.write(f"{digest}  compliance-measures.json\n")
+    return MANIFEST
 
 
 def build():
@@ -256,5 +281,7 @@ if __name__ == "__main__":
     path = build()
     print("wrote", path)
     print("content digest", _content_digest())
+    manifest = _write_manifest(_content_digest())
+    print("wrote", manifest if manifest else "(manifeste non genere)")
     pdf = _to_pdf(path)
     print("wrote", pdf if pdf else "(PDF non genere : soffice absent)")
