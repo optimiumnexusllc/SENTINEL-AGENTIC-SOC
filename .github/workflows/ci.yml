@@ -161,6 +161,11 @@ jobs:
         run: |
           python3 -m py_compile scale/*.py
           python3 -m unittest discover -s scale/tests -v
+          # Contrat CLI `sentinel-scale chains` : sortie humaine greppable + JSON = export exact.
+          NO_COLOR=1 python3 -I scale/sentinel_scale.py chains | grep -q "Chaines de correlation XDR" \
+            || { echo "sentinel-scale chains : sortie humaine inattendue"; exit 1; }
+          python3 -I scale/sentinel_scale.py chains --json | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['count'] == len(d['chains']) and any(c['id']=='discovery' for c in d['chains']), d" \
+            || { echo "sentinel-scale chains : JSON invalide"; exit 1; }
 
       - name: Content pack — modules compile & tests
         run: |

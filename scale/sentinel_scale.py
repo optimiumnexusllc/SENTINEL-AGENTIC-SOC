@@ -7,6 +7,7 @@ depuis /etc/sentinel-soc/scale.env + sentinel-soc.conf).
 
 Commandes :
   status                      carte des capacites (couche, backend, etat)
+  chains                      inventaire des chaines de correlation XDR (meme source que le portail)
   bus stats                   topics, offsets, taille, lag, DLQ
   bus tail <topic> [-n N]     derniers N enregistrements d'un topic
   bus replay <topic> [...]    rejeu (par temps/offset, ou depuis une DLQ)
@@ -33,6 +34,7 @@ import sentinel_bus  # noqa: E402
 import sentinel_connectors  # noqa: E402
 import sentinel_correlate  # noqa: E402
 import sentinel_bench  # noqa: E402
+import export_correlation_chains  # noqa: E402
 
 C = {"r": "\033[0m", "b": "\033[1m", "dim": "\033[2m", "g": "\033[32m",
      "y": "\033[33m", "c": "\033[36m", "red": "\033[31m"}
@@ -76,6 +78,36 @@ def cmd_status(args):
           f"dans /etc/sentinel-soc/scale.env (SCALE_ENABLED=true requis).{C['r']}")
     if args.json:
         print(json.dumps(rows, default=str))
+
+
+# ------------------------------------------------------------------- chains
+_SEV_TAG = {
+    "critical": f"{C['red']}critique{C['r']}",
+    "high": f"{C['y']}elevee{C['r']}",
+    "medium": f"{C['c']}moyenne{C['r']}",
+}
+
+
+def cmd_chains(args):
+    """Inventaire des chaines de correlation XDR du moteur Scale, ordonne selon la
+    kill-chain ATT&CK. Meme source que le portail (export_correlation_chains.build) :
+    aucune derive possible entre la console et la vue analyste."""
+    data = export_correlation_chains.build()
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return
+    print(f"{C['b']}SENTINEL-AGENTIC-SOC — Chaines de correlation XDR{C['r']} "
+          f"({data['count']})\n")
+    for c in data["chains"]:
+        sev = _SEV_TAG.get(c["severity"], c["severity"])
+        techs = ", ".join(c["techniques"])
+        print(f"  {C['c']}{c['tactic']} {c['tactic_label']:<22}{C['r']} "
+              f"{c['label']:<34} {C['dim']}{c['technique']:<8}{C['r']} "
+              f"rule_id={c['rule_id']:<22} {sev}")
+        if techs != c["technique"]:
+            print(f"      {C['dim']}techniques : {techs}{C['r']}")
+    print(f"\n{C['dim']}Source unique : moteur Scale (sentinel_correlate.CORRELATION_CHAINS), "
+          f"exporte vers le portail. Le bus derive une detection par salve, cloisonnee par tenant.{C['r']}")
 
 
 # ------------------------------------------------------------------- bus
@@ -271,6 +303,10 @@ def build_parser():
     s = sub.add_parser("status", help="carte des capacites activables")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_status)
+
+    ch = sub.add_parser("chains", help="inventaire des chaines de correlation XDR (meme source que le portail)")
+    ch.add_argument("--json", action="store_true")
+    ch.set_defaults(func=cmd_chains)
 
     bus = sub.add_parser("bus", help="operations sur le bus semantique")
     bsub = bus.add_subparsers(dest="bcmd", required=True)

@@ -17,6 +17,7 @@ TACTIC_ORDER = (
 TACTIC_LABELS = {
     "TA0003": "Persistance", "TA0004": "Elevation de privileges",
     "TA0005": "Evasion defensive", "TA0006": "Acces aux identifiants",
+    "TA0007": "Decouverte",
     "TA0008": "Deplacement lateral", "TA0010": "Exfiltration", "TA0040": "Impact",
 }
 

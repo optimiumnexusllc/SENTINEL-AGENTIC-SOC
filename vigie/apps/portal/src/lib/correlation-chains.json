@@ -63,7 +63,7 @@
       ],
       "rule_id": "discovery",
       "tactic": "TA0007",
-      "tactic_label": "TA0007",
+      "tactic_label": "Decouverte",
       "severity": "medium"
     },
     {
