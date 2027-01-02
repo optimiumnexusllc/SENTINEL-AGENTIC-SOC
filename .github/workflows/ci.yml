@@ -201,7 +201,7 @@ jobs:
             || { echo "sentinel-soc maturity : sortie humaine inattendue"; exit 1; }
           python3 -I content/sentinel_detections.py digest --human | grep -q "Posture de detection — synthese" \
             || { echo "sentinel-soc digest : sortie humaine inattendue"; exit 1; }
-          python3 -I content/sentinel_detections.py digest | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['maturity']['grade'] and d['techniques_total']>0 and isinstance(d['headline_risks'],list), d" \
+          python3 -I content/sentinel_detections.py digest | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['maturity']['grade'] and d['techniques_total']>0 and isinstance(d['headline_risks'],list) and isinstance(d['validation']['available'],bool), d" \
             || { echo "sentinel-soc digest : JSON invalide"; exit 1; }
           # Posture de validation BAS : le chemin --human repond meme sans depot Atomic (degradation honnete).
           # Execute depuis content/ pour que le module charge le catalogue de detection (import frere).

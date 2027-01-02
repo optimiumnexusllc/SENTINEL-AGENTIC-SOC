@@ -26,6 +26,7 @@ lines = [
     (INK, "  Tactiques couvertes     : 13/14  (aveugles : TA0042)"),
     (INK, "  Completude de detection : 100%  (sans reponse : 0)"),
     (INK, "  Sources de collecte     : 10  (plus critique : process (source unique de 17))"),
+    (SUB, "  Validation BAS          : indisponible (depot Atomic absent ou vide)"),
     (AMBER, "  Risques en tete :"),
     (RED, "    - [high] 1 tactique(s) aveugle(s) : TA0042 Developpement de ressources"),
     (RED, "    - [high] process est source unique de 17 technique(s)"),
@@ -49,7 +50,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewB
 {term}
 
 <text x="40" y="518" fill="{INK}" font-size="12" font-weight="700" font-family="Inter,Segoe UI,sans-serif">Composition honnete, pas une note de facade</text>
-<text x="40" y="540" fill="{SUB}" font-size="11" font-family="Inter,Segoe UI,sans-serif">digest() compose coverage + datasources + quality + maturity (fonctions pures, memes chiffres que chaque commande). Les risques (tactique aveugle, source unique, SPOF) sont DERIVES des faits, jamais masques. Content 96 tests ; contrat CLI en CI. v4.38.90.</text>
+<text x="40" y="540" fill="{SUB}" font-size="11" font-family="Inter,Segoe UI,sans-serif">digest() compose coverage + datasources + quality + maturity + validation BAS (fonctions pures, memes chiffres). Validation absente -> indisponible, aucun faux chiffre (degradation honnete). Content 98 tests ; contrat CLI en CI. v4.38.91.</text>
 </svg>'''
 
 out = os.path.join(os.path.dirname(__file__), "screenshots", "digest_cli.png")

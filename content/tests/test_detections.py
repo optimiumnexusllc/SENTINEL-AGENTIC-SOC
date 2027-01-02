@@ -298,5 +298,54 @@ class TestDigest(unittest.TestCase):
         self.assertIn(f"note {det.maturity_index()['grade']}", text)
 
 
+class TestDigestValidation(unittest.TestCase):
+    """Angle validation BAS du digest : degradation honnete si le depot Atomic est absent,
+    chiffres reels sinon."""
+
+    def setUp(self):
+        self._prev = os.environ.get("ATOMIC_DIR")
+
+    def tearDown(self):
+        if self._prev is None:
+            os.environ.pop("ATOMIC_DIR", None)
+        else:
+            os.environ["ATOMIC_DIR"] = self._prev
+
+    def test_validation_degrades_honestly_when_absent(self):
+        os.environ["ATOMIC_DIR"] = "/nonexistent-atomic-dir"
+        d = det.digest()
+        self.assertFalse(d["validation"]["available"])
+        self.assertTrue(d["validation"]["reason"])
+        # Aucun chiffre invente, aucun risque 'unvalidated' si on ne peut pas evaluer.
+        self.assertNotIn("validated_count", d["validation"])
+        self.assertNotIn("unvalidated", {r["kind"] for r in d["headline_risks"]})
+        text = det.format_digest(d)
+        self.assertIn("Validation BAS", text)
+        self.assertIn("indisponible", text)
+
+    def test_validation_available_with_repo(self):
+        import tempfile
+        tmp = tempfile.mkdtemp(prefix="atomic_")
+        os.makedirs(os.path.join(tmp, "T1087"), exist_ok=True)
+        with open(os.path.join(tmp, "T1087", "T1087.yaml"), "w", encoding="utf-8") as fh:
+            fh.write("attack_technique: T1087\ndisplay_name: Account Discovery\n"
+                     "atomic_tests:\n  - name: whoami\n    supported_platforms: [windows]\n")
+        os.environ["ATOMIC_DIR"] = tmp
+        try:
+            d = det.digest()
+            self.assertTrue(d["validation"]["available"])
+            self.assertEqual(d["validation"]["detections_total"], len(det.rules()))
+            self.assertGreaterEqual(d["validation"]["validated_count"], 1)
+            self.assertTrue(0.0 <= d["validation"]["validation_ratio"] <= 1.0)
+            # Des detections non prouvees -> un risque medium 'unvalidated' honnete.
+            unproven = d["validation"]["detections_total"] - d["validation"]["validated_count"]
+            has_unvalidated = "unvalidated" in {r["kind"] for r in d["headline_risks"]}
+            self.assertEqual(has_unvalidated, unproven > 0)
+            self.assertIn("prouvables", det.format_digest(d))
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

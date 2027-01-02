@@ -385,11 +385,37 @@ def format_maturity(m):
     ])
 
 
+_ATOMIC_DEFAULT_DIR = "/opt/atomic-red-team/atomics"
+
+
+def _validation_posture(atomics_dir=None):
+    """Angle validation BAS pour le digest (detection <-> emulation Atomic Red Team). DEGRADATION
+    HONNETE : si le depot Atomic est absent, vide ou illisible, renvoie available=False avec une
+    raison, sans inventer de chiffre (CLAUDE.md §4). Sinon, ratio de detections prouvables."""
+    path = atomics_dir or os.environ.get("ATOMIC_DIR") or _ATOMIC_DEFAULT_DIR
+    try:
+        import sentinel_atomic
+        cat = sentinel_atomic.load_catalog(path)
+        if not cat:
+            return {"available": False, "reason": "depot Atomic absent ou vide"}
+        det_techs = [r["technique"] for r in rules()]
+        val = sentinel_atomic.detection_validation(det_techs, cat)
+        return {
+            "available": True,
+            "detections_total": val["detections_total"],
+            "validated_count": val["validated_count"],
+            "validation_ratio": val["validation_ratio"],
+        }
+    except Exception as exc:  # degradation honnete, jamais un faux chiffre
+        return {"available": False, "reason": f"validation indisponible ({type(exc).__name__})"}
+
+
 def digest(pbs=None):
     """Synthese operateur en un ecran : compose les postures deja calculees (couverture ATT&CK,
-    sources de collecte, qualite de detection, indice de maturite) et degage les RISQUES EN TETE
-    de facon deterministe. Pur, sans E/S. Ne masque rien : tactiques aveugles, source unique et
-    points de defaillance uniques sont remontes explicitement (honnetete, CLAUDE.md §4)."""
+    sources de collecte, qualite de detection, indice de maturite, validation BAS) et degage les
+    RISQUES EN TETE de facon deterministe. Pur hors lecture optionnelle du depot Atomic. Ne masque
+    rien : tactiques aveugles, source unique et points de defaillance uniques sont remontes
+    explicitement (honnetete, CLAUDE.md §4) ; la validation BAS degrade honnetement si absente."""
     loaded = pbs if pbs is not None else playbooks.load_all()
     cov = coverage(loaded)
     ds = data_source_coverage()
@@ -412,6 +438,12 @@ def digest(pbs=None):
     if spof:
         risks.append({"kind": "spof_sources", "severity": "medium",
                       "text": f"{len(spof)} source(s) a point de defaillance unique"})
+    val = _validation_posture()
+    if val["available"]:
+        unproven = val["detections_total"] - val["validated_count"]
+        if unproven > 0:
+            risks.append({"kind": "unvalidated", "severity": "medium",
+                          "text": f"{unproven} detection(s) non prouvee(s) par un test BAS"})
     return {
         "techniques_total": cov["techniques_total"],
         "tactics": {"covered": cov["tactics_covered"], "total": cov["tactics_total"], "blind": blind},
@@ -419,6 +451,7 @@ def digest(pbs=None):
         "detection_only": q["detection_only"],
         "data_sources": {"total": ds["sources_total"], "most_critical": crit, "spof_count": len(spof)},
         "maturity": {"score": m["score"], "grade": m["grade"], "axes": m["axes"]},
+        "validation": val,
         "headline_risks": risks,
     }
 
@@ -441,6 +474,13 @@ def format_digest(d):
         f"  Sources de collecte     : {d['data_sources']['total']}"
         f"  (plus critique : {crit_txt})",
     ]
+    val = d.get("validation", {})
+    if val.get("available"):
+        vpct = round(val["validation_ratio"] * 100)
+        lines.append(f"  Validation BAS          : {val['validated_count']}/{val['detections_total']}"
+                     f" prouvables ({vpct}%)")
+    else:
+        lines.append(f"  Validation BAS          : indisponible ({val.get('reason', 'n/d')})")
     if d["headline_risks"]:
         lines.append("  Risques en tete :")
         for r in d["headline_risks"]:
