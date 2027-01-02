@@ -291,6 +291,58 @@ def data_source_coverage():
     }
 
 
+def detection_quality(pbs=None):
+    """Mesure la COMPLETUDE de chaque detection (au-dela de son existence) : une detection
+    est COMPLETE si elle a au moins une source de donnees ET un playbook de reponse (detecter
+    + repondre). Trois categories honnetes, sans rien masquer :
+      - complete            : source + playbook (detection actionnable de bout en bout)
+      - detection_only      : source mais AUCUN playbook (on voit, on ne repond pas auto)
+      - sourceless          : aucune source de donnees (collecte non definie)
+    Retourne les comptes, le ratio de completude (0..1) et les techniques a outiller.
+    Deterministe ; le mapping playbook est DERIVE (source unique sentinel_playbooks)."""
+    loaded = pbs if pbs is not None else playbooks.load_all()
+    complete, detection_only, sourceless = [], [], []
+    for r in rules():
+        has_source = len(r["data_sources"]) > 0
+        has_pb = bool(playbooks.match(alert_groups=[r["rule_group"]],
+                                      mitre_ids=[r["technique"]], playbooks=loaded))
+        entry = {"technique": r["technique"], "name": r["name"], "tactic": r["tactic"]}
+        if not has_source:
+            sourceless.append(entry)
+        elif has_pb:
+            complete.append(entry)
+        else:
+            detection_only.append(entry)
+    total = len(_CATALOG)
+    ratio = round(len(complete) / total, 3) if total else 0.0
+    return {
+        "techniques_total": total,
+        "complete": len(complete),
+        "detection_only": len(detection_only),
+        "sourceless": len(sourceless),
+        "completeness_ratio": ratio,
+        "detection_only_techniques": sorted(detection_only, key=lambda g: g["technique"]),
+        "sourceless_techniques": sorted(sourceless, key=lambda g: g["technique"]),
+    }
+
+
+def format_quality(q):
+    """Rend la completude de detection en texte lisible (sentinel-soc quality). Pur : prend
+    le dict de detection_quality(). Montre les detections incompletes, sans les masquer."""
+    pct = round(q["completeness_ratio"] * 100)
+    lines = [
+        "Completude de detection (source + playbook)",
+        f"  Techniques au catalogue    : {q['techniques_total']}",
+        f"  Completes (source+reponse)  : {q['complete']} ({pct}%)",
+        f"  Detection sans reponse      : {q['detection_only']}",
+        f"  Sans source de donnees      : {q['sourceless']}",
+    ]
+    if q["detection_only_techniques"]:
+        sample = ", ".join(g["technique"] for g in q["detection_only_techniques"][:8])
+        lines.append(f"  A doter d'un playbook       : {sample}")
+    return "\n".join(lines)
+
+
 def format_data_sources(cov):
     """Rend la couverture par source de donnees en texte lisible (sentinel-soc datasources).
     Pur : prend le dict de data_source_coverage() et retourne des lignes. Montre les points
@@ -379,6 +431,13 @@ if __name__ == "__main__":
             print(format_data_sources(_ds))
         else:
             print(json.dumps(_ds, ensure_ascii=False, indent=2))
+        raise SystemExit(0)
+    if _cmd == "quality":
+        _q = detection_quality()
+        if "--human" in sys.argv[2:]:
+            print(format_quality(_q))
+        else:
+            print(json.dumps(_q, ensure_ascii=False, indent=2))
         raise SystemExit(0)
     _cov = coverage()
     if "--human" in sys.argv[2:]:

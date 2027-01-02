@@ -98,6 +98,21 @@ class TestCatalogIntegrity(unittest.TestCase):
         self.assertEqual(data["summary"]["most_critical"], cov["most_critical"])
         self.assertEqual(len(data["by_source"]), cov["sources_total"])
 
+    def test_detection_quality_partitions_catalogue(self):
+        q = det.detection_quality()
+        # Les trois categories partitionnent le catalogue (rien d'oublie, rien de double).
+        self.assertEqual(q["complete"] + q["detection_only"] + q["sourceless"], q["techniques_total"])
+        self.assertEqual(q["techniques_total"], len(det.rules()))
+        # Invariant du catalogue livre : 0 detection sans reponse, 0 sans source -> 100% complet.
+        self.assertEqual(q["detection_only"], 0)
+        self.assertEqual(q["sourceless"], 0)
+        self.assertEqual(q["completeness_ratio"], 1.0)
+
+    def test_format_quality_human_readable(self):
+        text = det.format_quality(det.detection_quality())
+        self.assertIn("Completude de detection", text)
+        self.assertIn("(100%)", text)
+
     def test_every_tactic_known(self):
         for r in det.rules():
             self.assertIn(r["tactic"], det.TACTICS)

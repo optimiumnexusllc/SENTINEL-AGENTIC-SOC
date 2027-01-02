@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.79"
+readonly SENTINEL_VERSION="4.38.80"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15856,6 +15856,12 @@ cmd_datasources() {
   python3 "$det" datasources --human || die "calcul de couverture par source de donnees en echec"
 }
 
+cmd_quality() {
+  local det="$SENTINEL_ROOT/content/sentinel_detections.py"
+  [[ -f "$det" ]] || die "pack de contenu absent ($det) — 'sudo sentinel-soc modules'"
+  python3 "$det" quality --human || die "calcul de la completude de detection en echec"
+}
+
 cmd_validation() {
   local atomic="$SENTINEL_ROOT/content/sentinel_atomic.py"
   [[ -f "$atomic" ]] || die "pack de contenu absent ($atomic) — 'sudo sentinel-soc modules'"
@@ -17945,6 +17951,7 @@ Commandes :
   scan-now           lance un scan Trivy immediat
   coverage           posture de detection-engineering ATT&CK (couverture, lacunes, tactiques aveugles)
   datasources        couverture par source de donnees (techniques par source, points de defaillance uniques)
+  quality            completude de detection (detections avec source ET playbook de reponse)
   validation         posture de validation BAS (detections prouvables par un test d'emulation Atomic)
   soar               (re)installe le moteur SOAR agentic (reponse orchestree)
   firewall           reapplique le pare-feu (UFW) selon ADMIN_CIDR (SSH 22 + API 55000)
@@ -18092,6 +18099,7 @@ main() {
     scan-now) cmd_scan_now ;;
     coverage) cmd_coverage ;;
     datasources) cmd_datasources ;;
+    quality) cmd_quality ;;
     validation) cmd_validation ;;
     soar-list)     _soar_cli list ;;
     soar-approve)  _soar_cli approve "${args[1]:-}" "${args[2]:-}" ;;
