@@ -1,0 +1,110 @@
+{
+  "_comment": "Contrat de parite coverage() (Python/console) <-> buildChainCoverage (TS/portail). Memes detections + now_ms => memes compteurs. Genere par export_correlation_chains.coverage.",
+  "now_ms": 1700000000000,
+  "detections": [
+    {
+      "mitre": "T1110.001",
+      "ts_ms": 1699913600000
+    },
+    {
+      "mitre": "T1110",
+      "ts_ms": 1699136000000
+    },
+    {
+      "mitre": "T1078",
+      "ts_ms": null
+    },
+    {
+      "mitre": "T1087",
+      "ts_ms": 1699827200000
+    },
+    {
+      "mitre": "T1087",
+      "ts_ms": 1698272000000
+    },
+    {
+      "mitre": "T1087",
+      "ts_ms": 1694816000000
+    },
+    {
+      "mitre": "T1562",
+      "ts_ms": null
+    },
+    {
+      "mitre": "T1041",
+      "ts_ms": 1700086400000
+    },
+    {
+      "mitre": "T1053",
+      "ts_ms": 1699740800000
+    },
+    {
+      "mitre": "T1486",
+      "ts_ms": 1665440000000
+    },
+    {
+      "mitre": null,
+      "ts_ms": 1700000000000
+    },
+    {
+      "mitre": "T9999",
+      "ts_ms": 1700000000000
+    }
+  ],
+  "expected": {
+    "foothold": {
+      "count": 1,
+      "count7d": 1,
+      "count30d": 1,
+      "active": true
+    },
+    "privilege_chain": {
+      "count": 0,
+      "count7d": 0,
+      "count30d": 0,
+      "active": false
+    },
+    "defense_evasion": {
+      "count": 1,
+      "count7d": 0,
+      "count30d": 0,
+      "active": true
+    },
+    "credential": {
+      "count": 3,
+      "count7d": 1,
+      "count30d": 2,
+      "active": true
+    },
+    "discovery": {
+      "count": 3,
+      "count7d": 1,
+      "count30d": 2,
+      "active": true
+    },
+    "lateral_movement": {
+      "count": 0,
+      "count7d": 0,
+      "count30d": 0,
+      "active": false
+    },
+    "exfiltration": {
+      "count": 1,
+      "count7d": 0,
+      "count30d": 0,
+      "active": true
+    },
+    "ransomware": {
+      "count": 1,
+      "count7d": 0,
+      "count30d": 0,
+      "active": true
+    },
+    "restoration_inhibition": {
+      "count": 0,
+      "count7d": 0,
+      "count30d": 0,
+      "active": false
+    }
+  }
+}
