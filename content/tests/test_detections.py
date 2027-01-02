@@ -108,6 +108,24 @@ class TestCatalogIntegrity(unittest.TestCase):
         self.assertEqual(data["summary"]["most_critical"], cov["most_critical"])
         self.assertEqual(len(data["by_source"]), cov["sources_total"])
 
+    def test_maturity_index_aggregates_axes(self):
+        m = det.maturity_index()
+        # Score borne, lettre coherente, trois axes dans [0,1].
+        self.assertTrue(0 <= m["score"] <= 100)
+        self.assertIn(m["grade"], {"A", "B", "C", "D", "F"})
+        for name in ("breadth", "depth", "resilience"):
+            self.assertTrue(0.0 <= m["axes"][name] <= 1.0)
+        # Le score = somme ponderee des axes *100 (explicable, pas une boite noire).
+        expected = round(sum(m["weights"][n] * m["axes"][n] for n in m["axes"]) * 100)
+        self.assertEqual(m["score"], expected)
+        # Les poids somment a 1 (moyenne ponderee honnete).
+        self.assertAlmostEqual(sum(m["weights"].values()), 1.0, places=6)
+
+    def test_format_maturity_human_readable(self):
+        text = det.format_maturity(det.maturity_index())
+        self.assertIn("Indice de maturite de detection", text)
+        self.assertIn("note", text)
+
     def test_detection_quality_partitions_catalogue(self):
         q = det.detection_quality()
         # Les trois categories partitionnent le catalogue (rien d'oublie, rien de double).

@@ -177,6 +177,8 @@ jobs:
             || { echo "sentinel-soc datasources : JSON invalide"; exit 1; }
           python3 -I content/sentinel_detections.py quality --human | grep -q "Completude de detection" \
             || { echo "sentinel-soc quality : sortie humaine inattendue"; exit 1; }
+          python3 -I content/sentinel_detections.py maturity --human | grep -q "Indice de maturite de detection" \
+            || { echo "sentinel-soc maturity : sortie humaine inattendue"; exit 1; }
           # Posture de validation BAS : le chemin --human repond meme sans depot Atomic (degradation honnete).
           # Execute depuis content/ pour que le module charge le catalogue de detection (import frere).
           ( cd content && python3 sentinel_atomic.py /nonexistent-atomics --human ) | grep -q "Detections au catalogue" \

@@ -343,6 +343,48 @@ def format_quality(q):
     return "\n".join(lines)
 
 
+# Indice de maturite SOC : trois axes deterministes, ponderes. Les poids somment a 1.
+_MATURITY_WEIGHTS = (("breadth", 0.4), ("depth", 0.4), ("resilience", 0.2))
+# Seuils de lettre (score minimal), alignes sur l'esprit de la scorecard Vigie.
+_MATURITY_GRADES = ((90, "A"), (80, "B"), (70, "C"), (60, "D"), (0, "F"))
+
+
+def maturity_index(pbs=None):
+    """Indice de maturite de detection (0..100) + lettre, agrege DETERMINISTE de trois axes :
+      - breadth    : part des tactiques ATT&CK couvertes (coverage)
+      - depth      : part des detections actionnables de bout en bout (detection_quality)
+      - resilience : 1 - exposition au point de collecte le plus critique (data_source_coverage)
+    Chaque axe dans [0,1], pondere (_MATURITY_WEIGHTS), puis *100 arrondi. Pur, sans E/S ;
+    les composantes sont montrees pour que le score soit explicable, jamais une boite noire."""
+    loaded = pbs if pbs is not None else playbooks.load_all()
+    cov = coverage(loaded)
+    q = detection_quality(loaded)
+    ds = data_source_coverage()
+    total = cov["techniques_total"] or 1
+    breadth = cov["tactics_covered"] / cov["tactics_total"] if cov["tactics_total"] else 0.0
+    depth = q["complete"] / total
+    worst = ds["most_critical"]["sole_source"] if ds["most_critical"] else 0
+    resilience = 1 - (worst / total)
+    axes = {"breadth": round(breadth, 3), "depth": round(depth, 3), "resilience": round(resilience, 3)}
+    score_frac = sum(weight * axes[name] for name, weight in _MATURITY_WEIGHTS)
+    score = round(score_frac * 100)
+    grade = next(letter for threshold, letter in _MATURITY_GRADES if score >= threshold)
+    return {"score": score, "grade": grade, "axes": axes,
+            "weights": {name: weight for name, weight in _MATURITY_WEIGHTS}}
+
+
+def format_maturity(m):
+    """Rend l'indice de maturite en texte lisible (sentinel-soc maturity). Pur : prend le dict
+    de maturity_index(). Montre chaque axe pondere pour que le score soit explicable."""
+    a, w = m["axes"], m["weights"]
+    return "\n".join([
+        f"Indice de maturite de detection : {m['score']}/100 (note {m['grade']})",
+        f"  Couverture des tactiques (x{w['breadth']})   : {round(a['breadth'] * 100)}%",
+        f"  Detection actionnable   (x{w['depth']})   : {round(a['depth'] * 100)}%",
+        f"  Resilience de collecte  (x{w['resilience']})   : {round(a['resilience'] * 100)}%",
+    ])
+
+
 def format_data_sources(cov):
     """Rend la couverture par source de donnees en texte lisible (sentinel-soc datasources).
     Pur : prend le dict de data_source_coverage() et retourne des lignes. Montre les points
@@ -438,6 +480,13 @@ if __name__ == "__main__":
             print(format_quality(_q))
         else:
             print(json.dumps(_q, ensure_ascii=False, indent=2))
+        raise SystemExit(0)
+    if _cmd == "maturity":
+        _m = maturity_index()
+        if "--human" in sys.argv[2:]:
+            print(format_maturity(_m))
+        else:
+            print(json.dumps(_m, ensure_ascii=False, indent=2))
         raise SystemExit(0)
     _cov = coverage()
     if "--human" in sys.argv[2:]:
