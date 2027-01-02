@@ -88,26 +88,72 @@ _SEV_TAG = {
 }
 
 
+def _load_detections(path):
+    """Lit un JSONL de detections (enveloppes Scale) depuis un fichier ou '-' (stdin).
+    Ignore les lignes vides ; une ligne JSON invalide interrompt avec une erreur claire."""
+    stream = sys.stdin if path == "-" else open(path, encoding="utf-8")
+    try:
+        out = []
+        for num, line in enumerate(stream, start=1):
+            if not line.strip():
+                continue
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError as exc:
+                raise SystemExit(f"detections : ligne {num} JSON invalide : {exc}")
+        return out
+    finally:
+        if stream is not sys.stdin:
+            stream.close()
+
+
+def _count_label(c):
+    if c["count"] == 0:
+        return "—"
+    return f"{c['count']} (7j {c['count7d']} · 30j {c['count30d']})"
+
+
 def cmd_chains(args):
     """Inventaire des chaines de correlation XDR du moteur Scale, ordonne selon la
     kill-chain ATT&CK. Meme source que le portail (export_correlation_chains.build) :
-    aucune derive possible entre la console et la vue analyste."""
-    data = export_correlation_chains.build()
+    aucune derive possible entre la console et la vue analyste. Avec --detections, superpose
+    la couverture OBSERVEE d'un tenant (memes semantiques que buildChainCoverage du portail)."""
+    if args.detections is not None:
+        dets = _load_detections(args.detections)
+        data = export_correlation_chains.coverage(dets, tenant=args.tenant)
+    else:
+        data = export_correlation_chains.build()
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
         return
-    print(f"{C['b']}SENTINEL-AGENTIC-SOC — Chaines de correlation XDR{C['r']} "
-          f"({data['count']})\n")
+    observed = data.get("observed", False)
+    if observed:
+        scope = f" · tenant {data['tenant']}" if data.get("tenant") else ""
+        print(f"{C['b']}SENTINEL-AGENTIC-SOC — Couverture detection XDR{C['r']} "
+              f"({data['active_count']} active(s) sur {data['count']}{scope})\n")
+    else:
+        print(f"{C['b']}SENTINEL-AGENTIC-SOC — Chaines de correlation XDR{C['r']} "
+              f"({data['count']})\n")
     for c in data["chains"]:
         sev = _SEV_TAG.get(c["severity"], c["severity"])
         techs = ", ".join(c["techniques"])
-        print(f"  {C['c']}{c['tactic']} {c['tactic_label']:<22}{C['r']} "
-              f"{c['label']:<34} {C['dim']}{c['technique']:<8}{C['r']} "
-              f"rule_id={c['rule_id']:<22} {sev}")
+        if observed:
+            mark = f"{C['g']}●{C['r']}" if c["active"] else f"{C['dim']}○{C['r']}"
+            print(f"  {mark} {C['c']}{c['tactic']} {c['tactic_label']:<22}{C['r']} "
+                  f"{c['label']:<34} {C['dim']}{c['technique']:<8}{C['r']} "
+                  f"{sev:<22} {_count_label(c)}")
+        else:
+            print(f"  {C['c']}{c['tactic']} {c['tactic_label']:<22}{C['r']} "
+                  f"{c['label']:<34} {C['dim']}{c['technique']:<8}{C['r']} "
+                  f"rule_id={c['rule_id']:<22} {sev}")
         if techs != c["technique"]:
             print(f"      {C['dim']}techniques : {techs}{C['r']}")
-    print(f"\n{C['dim']}Source unique : moteur Scale (sentinel_correlate.CORRELATION_CHAINS), "
-          f"exporte vers le portail. Le bus derive une detection par salve, cloisonnee par tenant.{C['r']}")
+    if observed:
+        print(f"\n{C['dim']}● active  ○ inactive · une detection compte pour la chaine de sa "
+              f"technique parente ; sans horodatage -> au total mais dans aucune fenetre (honnetete).{C['r']}")
+    else:
+        print(f"\n{C['dim']}Source unique : moteur Scale (sentinel_correlate.CORRELATION_CHAINS), "
+              f"exporte vers le portail. Le bus derive une detection par salve, cloisonnee par tenant.{C['r']}")
 
 
 # ------------------------------------------------------------------- bus
@@ -306,6 +352,8 @@ def build_parser():
 
     ch = sub.add_parser("chains", help="inventaire des chaines de correlation XDR (meme source que le portail)")
     ch.add_argument("--json", action="store_true")
+    ch.add_argument("--detections", help="JSONL de detections (fichier ou -) : superpose la couverture observee")
+    ch.add_argument("--tenant", help="filtre/etiquette le tenant pour la couverture observee")
     ch.set_defaults(func=cmd_chains)
 
     bus = sub.add_parser("bus", help="operations sur le bus semantique")

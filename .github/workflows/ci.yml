@@ -166,6 +166,10 @@ jobs:
             || { echo "sentinel-scale chains : sortie humaine inattendue"; exit 1; }
           python3 -I scale/sentinel_scale.py chains --json | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['count'] == len(d['chains']) and any(c['id']=='discovery' for c in d['chains']), d" \
             || { echo "sentinel-scale chains : JSON invalide"; exit 1; }
+          # Mode couverture observee : une detection T1087 active la chaine discovery (cloisonnee par tenant).
+          printf '{"finding":{"mitre":"T1087"},"tenant":"corp"}\n' | python3 -I scale/sentinel_scale.py chains --detections - --tenant corp --json \
+            | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['observed'] and d['tenant']=='corp' and d['active_count']==1, d" \
+            || { echo "sentinel-scale chains --detections : couverture observee invalide"; exit 1; }
 
       - name: Content pack — modules compile & tests
         run: |

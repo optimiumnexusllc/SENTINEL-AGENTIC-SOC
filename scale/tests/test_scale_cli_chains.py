@@ -16,6 +16,8 @@ import sentinel_scale as cli  # noqa: E402
 class _Args:
     def __init__(self, json=False):
         self.json = json
+        self.detections = None
+        self.tenant = None
 
 
 def _run(json_mode):
@@ -61,3 +63,108 @@ class TestScaleChainsCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+_DAY_MS = 86_400_000
+
+
+def _det(mitre, tenant="corp", time_ms=None):
+    """Enveloppe de detection minimale (forme Scale : finding.mitre + time + tenant)."""
+    d = {"finding": {"mitre": mitre}, "tenant": tenant}
+    if time_ms is not None:
+        d["time"] = time_ms
+    return d
+
+
+class TestChainCoverage(unittest.TestCase):
+    """Fonction pure coverage() : memes semantiques que buildChainCoverage du portail."""
+
+    def _row(self, data, chain_id):
+        return next(c for c in data["chains"] if c["id"] == chain_id)
+
+    def test_structure_mirrors_build_plus_counts(self):
+        data = exp.coverage([], now_ms=1_000_000)
+        self.assertTrue(data["observed"])
+        self.assertEqual(data["count"], exp.build()["count"])
+        self.assertEqual(data["active_count"], 0)
+        for c in data["chains"]:
+            self.assertEqual(c["count"], 0)
+            self.assertFalse(c["active"])
+
+    def test_subtechnique_folds_onto_parent(self):
+        # T1110.001 doit compter pour la chaine credential (qui couvre T1110).
+        data = exp.coverage([_det("T1110.001"), _det("T1110.003"), _det("T1078")], now_ms=1_000_000)
+        self.assertEqual(self._row(data, "credential")["count"], 3)
+        self.assertTrue(self._row(data, "credential")["active"])
+
+    def test_windows_by_timestamp(self):
+        now = 1_000 * _DAY_MS
+        dets = [
+            _det("T1087", time_ms=now - 1 * _DAY_MS),    # 1 j : dans 7 et 30
+            _det("T1087", time_ms=now - 20 * _DAY_MS),   # 20 j : dans 30 seulement
+            _det("T1087", time_ms=now - 60 * _DAY_MS),   # 60 j : ni l'un ni l'autre
+        ]
+        row = self._row(exp.coverage(dets, now_ms=now), "discovery")
+        self.assertEqual(row["count"], 3)
+        self.assertEqual(row["count7d"], 1)
+        self.assertEqual(row["count30d"], 2)
+
+    def test_no_timestamp_counts_total_only(self):
+        row = self._row(exp.coverage([_det("T1087")], now_ms=1_000_000), "discovery")
+        self.assertEqual(row["count"], 1)
+        self.assertEqual(row["count7d"], 0)
+        self.assertEqual(row["count30d"], 0)
+
+    def test_future_detection_inflates_no_window(self):
+        now = 1_000 * _DAY_MS
+        row = self._row(exp.coverage([_det("T1087", time_ms=now + _DAY_MS)], now_ms=now), "discovery")
+        self.assertEqual(row["count"], 1)
+        self.assertEqual(row["count7d"], 0)
+        self.assertEqual(row["count30d"], 0)
+
+    def test_tenant_filter(self):
+        dets = [_det("T1087", tenant="corp"), _det("T1087", tenant="other")]
+        data = exp.coverage(dets, tenant="corp", now_ms=1_000_000)
+        self.assertEqual(self._row(data, "discovery")["count"], 1)
+        self.assertEqual(data["tenant"], "corp")
+
+    def test_detection_without_mitre_ignored(self):
+        data = exp.coverage([{"finding": {"mitre": None}, "tenant": "corp"}, {"tenant": "corp"}], now_ms=1_000_000)
+        self.assertEqual(data["active_count"], 0)
+
+    def test_counts_are_disjoint(self):
+        data = exp.coverage([_det("T1562"), _det("T1041")], now_ms=1_000_000)
+        self.assertEqual(self._row(data, "defense_evasion")["count"], 1)
+        self.assertEqual(self._row(data, "exfiltration")["count"], 1)
+        self.assertEqual(data["active_count"], 2)
+
+
+class TestScaleChainsCliCoverage(unittest.TestCase):
+    def _run_detections(self, dets, tenant=None, json_mode=False):
+        import json
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as fh:
+            for d in dets:
+                fh.write(json.dumps(d) + "\n")
+            path = fh.name
+        args = _Args(json=json_mode)
+        args.detections = path
+        args.tenant = tenant
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.cmd_chains(args)
+        os.unlink(path)
+        return buf.getvalue()
+
+    def test_human_coverage_header_and_marker(self):
+        text = self._run_detections([_det("T1087")], tenant="corp")
+        self.assertIn("Couverture detection XDR", text)
+        self.assertIn("tenant corp", text)
+        self.assertIn("●", text)  # au moins une chaine active
+
+    def test_json_coverage_has_counts(self):
+        import json
+        out = json.loads(self._run_detections([_det("T1087")], json_mode=True))
+        self.assertTrue(out["observed"])
+        disc = next(c for c in out["chains"] if c["id"] == "discovery")
+        self.assertEqual(disc["count"], 1)
