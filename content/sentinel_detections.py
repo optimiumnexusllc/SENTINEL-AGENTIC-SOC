@@ -462,6 +462,93 @@ def digest(pbs=None, include_validation=True):
     return out
 
 
+_SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+_SCORE_FULL = 100
+
+
+def remediation_plan(pbs=None):
+    """Derive de la posture un PLAN DE REMEDIATION priorise et, quand c'est honnetement calculable,
+    CHIFFRE. Chaque item relie une lacune reelle (tactique aveugle, detection sans reponse, source
+    unique, point de defaillance unique) a une action concrete et a l'axe de maturite qu'elle
+    leverait. Le gain de note n'est chiffre que pour la largeur et la profondeur (effet direct et
+    borne sur l'axe) ; pour la resilience il reste qualitatif -- aucun chiffre invente (§4)."""
+    loaded = pbs if pbs is not None else playbooks.load_all()
+    cov = coverage(loaded)
+    ds = data_source_coverage()
+    q = detection_quality(loaded)
+    m = maturity_index(loaded)
+    w = m["weights"]
+    total_tac = cov["tactics_total"]
+    total_tech = cov["techniques_total"]
+    plan = []
+    if cov["blind_tactics"]:
+        names = ", ".join(f"{tac} {TACTICS.get(tac, tac)}" for tac in cov["blind_tactics"])
+        gain = round(w["breadth"] * (len(cov["blind_tactics"]) / total_tac) * _SCORE_FULL, 1)
+        plan.append({
+            "priority": "high", "kind": "cover_blind_tactic", "axis": "breadth",
+            "action": f"Ajouter au moins une detection couvrant : {names}",
+            "rationale": f"{len(cov['blind_tactics'])} tactique(s) ATT&CK sans aucune detection (angle mort).",
+            "score_gain": gain,
+        })
+    if q["detection_only"] > 0:
+        gain = round(w["depth"] * (q["detection_only"] / total_tech) * _SCORE_FULL, 1)
+        plan.append({
+            "priority": "high", "kind": "add_response", "axis": "depth",
+            "action": f"Doter d'un playbook de reponse les {q['detection_only']} detection(s) sans reponse",
+            "rationale": "Une detection sans reponse est vue mais pas traitee (profondeur incomplete).",
+            "score_gain": gain,
+        })
+    crit = ds["most_critical"]
+    if crit and crit["sole_source"] > 0:
+        plan.append({
+            "priority": "high", "kind": "diversify_critical_source", "axis": "resilience",
+            "action": f"Diversifier la collecte de '{crit['source']}' : ajouter une source corroborante "
+                      f"pour ses {crit['sole_source']} technique(s) en source unique",
+            "rationale": f"Si '{crit['source']}' cesse d'etre collecte, {crit['sole_source']} technique(s) "
+                         f"deviennent aveugles.",
+            "score_gain": None,
+        })
+    spof = ds["spof_sources"]
+    if spof:
+        plan.append({
+            "priority": "medium", "kind": "reduce_spof", "axis": "resilience",
+            "action": f"Ajouter une source redondante pour les {len(spof)} source(s) a point de "
+                      f"defaillance unique",
+            "rationale": "Chaque source a point unique est un maillon de collecte non redonde.",
+            "score_gain": None,
+        })
+    plan.sort(key=lambda it: (_SEVERITY_RANK.get(it["priority"], 9),
+                              -(it["score_gain"] if it["score_gain"] is not None else -1)))
+    quantified = sum(it["score_gain"] for it in plan if it["score_gain"] is not None)
+    potential = min(_SCORE_FULL, round(m["score"] + quantified, 1))
+    return {
+        "current_score": m["score"],
+        "grade": m["grade"],
+        "quantified_gain": round(quantified, 1),
+        "potential_score": potential,
+        "plan": plan,
+    }
+
+
+def format_remediation(r):
+    """Rend le plan de remediation en texte lisible (sentinel-soc remediate). Pur : prend le dict
+    de remediation_plan(). Note courante et potentielle en tete, puis les actions priorisees."""
+    lines = [
+        "Plan de remediation de posture",
+        f"  Note courante   : {r['current_score']}/100 (note {r['grade']})",
+        f"  Gain chiffrable : +{r['quantified_gain']} -> {r['potential_score']}/100"
+        " (largeur/profondeur ; resilience non chiffree)",
+        "  Actions priorisees :",
+    ]
+    if not r["plan"]:
+        lines.append("    (aucune — posture sans lacune residuelle)")
+    for idx, it in enumerate(r["plan"], start=1):
+        gain = f"+{it['score_gain']} pts" if it["score_gain"] is not None else "gain non chiffre"
+        lines.append(f"    {idx}. [{it['priority']}] ({it['axis']}, {gain}) {it['action']}")
+        lines.append(f"       -> {it['rationale']}")
+    return "\n".join(lines)
+
+
 def format_digest(d):
     """Rend la synthese de posture en un ecran lisible (sentinel-soc digest). Pur : prend le dict
     de digest(). Met la note globale en tete, puis les chiffres cles, puis les risques en tete."""
@@ -605,6 +692,13 @@ if __name__ == "__main__":
             print(format_digest(_d))
         else:
             print(json.dumps(_d, ensure_ascii=False, indent=2))
+        raise SystemExit(0)
+    if _cmd == "remediate":
+        _r = remediation_plan()
+        if "--human" in sys.argv[2:]:
+            print(format_remediation(_r))
+        else:
+            print(json.dumps(_r, ensure_ascii=False, indent=2))
         raise SystemExit(0)
     _cov = coverage()
     if "--human" in sys.argv[2:]:

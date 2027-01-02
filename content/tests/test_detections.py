@@ -347,5 +347,59 @@ class TestDigestValidation(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TestRemediationPlan(unittest.TestCase):
+    """Plan de remediation : derive des lacunes reelles, priorise, chiffre honnetement."""
+
+    def test_plan_items_map_to_real_gaps(self):
+        r = det.remediation_plan()
+        cov = det.coverage()
+        q = det.detection_quality()
+        ds = det.data_source_coverage()
+        kinds = {it["kind"] for it in r["plan"]}
+        self.assertEqual("cover_blind_tactic" in kinds, len(cov["blind_tactics"]) > 0)
+        self.assertEqual("add_response" in kinds, q["detection_only"] > 0)
+        self.assertEqual("diversify_critical_source" in kinds,
+                         bool(ds["most_critical"]) and ds["most_critical"]["sole_source"] > 0)
+        self.assertEqual("reduce_spof" in kinds, len(ds["spof_sources"]) > 0)
+
+    def test_quantified_gain_only_breadth_depth(self):
+        # Seuls largeur/profondeur portent un gain chiffre ; la resilience reste qualitative.
+        r = det.remediation_plan()
+        for it in r["plan"]:
+            if it["axis"] in ("breadth", "depth"):
+                self.assertIsNotNone(it["score_gain"])
+                self.assertGreater(it["score_gain"], 0)
+            else:
+                self.assertIsNone(it["score_gain"])
+
+    def test_potential_score_is_current_plus_quantified(self):
+        r = det.remediation_plan()
+        expected = min(100, round(r["current_score"] + r["quantified_gain"], 1))
+        self.assertEqual(r["potential_score"], expected)
+        self.assertGreaterEqual(r["potential_score"], r["current_score"])
+        self.assertLessEqual(r["potential_score"], 100)
+
+    def test_plan_sorted_high_before_medium(self):
+        r = det.remediation_plan()
+        ranks = [0 if it["priority"] == "high" else 1 if it["priority"] == "medium" else 2
+                 for it in r["plan"]]
+        self.assertEqual(ranks, sorted(ranks))
+
+    def test_breadth_gain_matches_weight_formula(self):
+        # Gain largeur = poids_breadth * (tactiques aveugles / total) * 100 (explicable).
+        r = det.remediation_plan()
+        cov = det.coverage()
+        m = det.maturity_index()
+        if cov["blind_tactics"]:
+            item = next(it for it in r["plan"] if it["kind"] == "cover_blind_tactic")
+            expected = round(m["weights"]["breadth"] * (len(cov["blind_tactics"]) / cov["tactics_total"]) * 100, 1)
+            self.assertEqual(item["score_gain"], expected)
+
+    def test_format_remediation_human_readable(self):
+        text = det.format_remediation(det.remediation_plan())
+        self.assertIn("Plan de remediation de posture", text)
+        self.assertIn("Note courante", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -203,6 +203,10 @@ jobs:
             || { echo "sentinel-soc digest : sortie humaine inattendue"; exit 1; }
           python3 -I content/sentinel_detections.py digest | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['maturity']['grade'] and d['techniques_total']>0 and isinstance(d['headline_risks'],list) and isinstance(d['validation']['available'],bool), d" \
             || { echo "sentinel-soc digest : JSON invalide"; exit 1; }
+          python3 -I content/sentinel_detections.py remediate --human | grep -q "Plan de remediation de posture" \
+            || { echo "sentinel-soc remediate : sortie humaine inattendue"; exit 1; }
+          python3 -I content/sentinel_detections.py remediate | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['potential_score']>=d['current_score'] and isinstance(d['plan'],list) and all(i['priority'] in ('high','medium','low') for i in d['plan']), d" \
+            || { echo "sentinel-soc remediate : JSON invalide"; exit 1; }
           # Posture de validation BAS : le chemin --human repond meme sans depot Atomic (degradation honnete).
           # Execute depuis content/ pour que le module charge le catalogue de detection (import frere).
           ( cd content && python3 sentinel_atomic.py /nonexistent-atomics --human ) | grep -q "Detections au catalogue" \
