@@ -385,6 +385,71 @@ def format_maturity(m):
     ])
 
 
+def digest(pbs=None):
+    """Synthese operateur en un ecran : compose les postures deja calculees (couverture ATT&CK,
+    sources de collecte, qualite de detection, indice de maturite) et degage les RISQUES EN TETE
+    de facon deterministe. Pur, sans E/S. Ne masque rien : tactiques aveugles, source unique et
+    points de defaillance uniques sont remontes explicitement (honnetete, CLAUDE.md §4)."""
+    loaded = pbs if pbs is not None else playbooks.load_all()
+    cov = coverage(loaded)
+    ds = data_source_coverage()
+    q = detection_quality(loaded)
+    m = maturity_index(loaded)
+    blind = cov["blind_tactics"]
+    crit = ds["most_critical"]
+    spof = ds["spof_sources"]
+    risks = []
+    if blind:
+        names = ", ".join(f"{tac} {TACTICS.get(tac, tac)}" for tac in blind)
+        risks.append({"kind": "blind_tactic", "severity": "high",
+                      "text": f"{len(blind)} tactique(s) aveugle(s) : {names}"})
+    if crit and crit["sole_source"] > 0:
+        risks.append({"kind": "sole_source", "severity": "high",
+                      "text": f"{crit['source']} est source unique de {crit['sole_source']} technique(s)"})
+    if q["detection_only"] > 0:
+        risks.append({"kind": "detection_only", "severity": "medium",
+                      "text": f"{q['detection_only']} technique(s) detectee(s) sans reponse"})
+    if spof:
+        risks.append({"kind": "spof_sources", "severity": "medium",
+                      "text": f"{len(spof)} source(s) a point de defaillance unique"})
+    return {
+        "techniques_total": cov["techniques_total"],
+        "tactics": {"covered": cov["tactics_covered"], "total": cov["tactics_total"], "blind": blind},
+        "completeness_ratio": q["completeness_ratio"],
+        "detection_only": q["detection_only"],
+        "data_sources": {"total": ds["sources_total"], "most_critical": crit, "spof_count": len(spof)},
+        "maturity": {"score": m["score"], "grade": m["grade"], "axes": m["axes"]},
+        "headline_risks": risks,
+    }
+
+
+def format_digest(d):
+    """Rend la synthese de posture en un ecran lisible (sentinel-soc digest). Pur : prend le dict
+    de digest(). Met la note globale en tete, puis les chiffres cles, puis les risques en tete."""
+    tac = d["tactics"]
+    crit = d["data_sources"]["most_critical"]
+    crit_txt = (f"{crit['source']} (source unique de {crit['sole_source']})"
+                if crit else "n/d")
+    lines = [
+        "Posture de detection — synthese",
+        f"  Note globale            : {d['maturity']['score']}/100 (note {d['maturity']['grade']})",
+        f"  Techniques au catalogue : {d['techniques_total']}",
+        f"  Tactiques couvertes     : {tac['covered']}/{tac['total']}"
+        + (f"  (aveugles : {', '.join(tac['blind'])})" if tac["blind"] else ""),
+        f"  Completude de detection : {round(d['completeness_ratio'] * 100)}%"
+        f"  (sans reponse : {d['detection_only']})",
+        f"  Sources de collecte     : {d['data_sources']['total']}"
+        f"  (plus critique : {crit_txt})",
+    ]
+    if d["headline_risks"]:
+        lines.append("  Risques en tete :")
+        for r in d["headline_risks"]:
+            lines.append(f"    - [{r['severity']}] {r['text']}")
+    else:
+        lines.append("  Risques en tete : aucun")
+    return "\n".join(lines)
+
+
 def format_data_sources(cov):
     """Rend la couverture par source de donnees en texte lisible (sentinel-soc datasources).
     Pur : prend le dict de data_source_coverage() et retourne des lignes. Montre les points
@@ -487,6 +552,13 @@ if __name__ == "__main__":
             print(format_maturity(_m))
         else:
             print(json.dumps(_m, ensure_ascii=False, indent=2))
+        raise SystemExit(0)
+    if _cmd == "digest":
+        _d = digest()
+        if "--human" in sys.argv[2:]:
+            print(format_digest(_d))
+        else:
+            print(json.dumps(_d, ensure_ascii=False, indent=2))
         raise SystemExit(0)
     _cov = coverage()
     if "--human" in sys.argv[2:]:

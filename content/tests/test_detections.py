@@ -253,6 +253,50 @@ class TestEnrich(unittest.TestCase):
         self.assertTrue(d["covered"])
         self.assertIn("pb-recon-discovery", [p["id"] for p in d["playbooks"]])
 
+class TestDigest(unittest.TestCase):
+    """Synthese de posture (sentinel-soc digest) : composition deterministe et honnete des
+    postures deja calculees, sans divergence avec leurs sources."""
+
+    def test_digest_composes_component_postures(self):
+        d = det.digest()
+        cov = det.coverage()
+        q = det.detection_quality()
+        ds = det.data_source_coverage()
+        m = det.maturity_index()
+        self.assertEqual(d["techniques_total"], cov["techniques_total"])
+        self.assertEqual(d["tactics"]["covered"], cov["tactics_covered"])
+        self.assertEqual(d["tactics"]["total"], cov["tactics_total"])
+        self.assertEqual(d["tactics"]["blind"], cov["blind_tactics"])
+        self.assertEqual(d["completeness_ratio"], q["completeness_ratio"])
+        self.assertEqual(d["detection_only"], q["detection_only"])
+        self.assertEqual(d["data_sources"]["total"], ds["sources_total"])
+        self.assertEqual(d["maturity"]["grade"], m["grade"])
+        self.assertEqual(d["maturity"]["score"], m["score"])
+
+    def test_headline_risks_are_honest(self):
+        # Chaque risque remonte doit correspondre a un fait reel des postures sources.
+        d = det.digest()
+        kinds = {r["kind"] for r in d["headline_risks"]}
+        cov = det.coverage()
+        ds = det.data_source_coverage()
+        q = det.detection_quality()
+        self.assertEqual("blind_tactic" in kinds, len(cov["blind_tactics"]) > 0)
+        self.assertEqual("sole_source" in kinds,
+                         bool(ds["most_critical"]) and ds["most_critical"]["sole_source"] > 0)
+        self.assertEqual("detection_only" in kinds, q["detection_only"] > 0)
+        self.assertEqual("spof_sources" in kinds, len(ds["spof_sources"]) > 0)
+        # Chaque risque porte une severite connue et un texte non vide.
+        for r in d["headline_risks"]:
+            self.assertIn(r["severity"], {"high", "medium"})
+            self.assertTrue(r["text"])
+
+    def test_format_digest_human_readable(self):
+        text = det.format_digest(det.digest())
+        self.assertIn("Posture de detection — synthese", text)
+        self.assertIn("Note globale", text)
+        # La note globale affichee est celle de l'indice de maturite (meme source).
+        self.assertIn(f"note {det.maturity_index()['grade']}", text)
+
 
 if __name__ == "__main__":
     unittest.main()
