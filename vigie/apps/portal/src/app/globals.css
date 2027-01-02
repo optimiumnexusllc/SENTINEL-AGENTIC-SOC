@@ -682,3 +682,17 @@ body {
 .posture-risk-medium .posture-risk-sev { color: #0b1220; background: #F59E0B; }
 .posture-risk-text { color: #e6edf7; font-size: 0.86rem; }
 .posture-no-risk { margin: 0.5rem 0 0; color: #22C55E; font-size: 0.86rem; }
+
+.remediation-panel { margin-top: 1rem; border: 1px solid #24324a; border-radius: 10px; padding: 0.9rem 1rem; background: #0d1526; }
+.remediation-panel h2 { margin: 0; font-size: 1.05rem; color: #e6edf7; }
+.remediation-panel h2 strong { color: #22C55E; font-variant-numeric: tabular-nums; }
+.remediation-list { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; counter-reset: rem; }
+.remediation-item { border-left: 3px solid #24324a; padding: 0.1rem 0 0.1rem 0.8rem; }
+.remediation-item.remediation-high { border-left-color: #F87171; }
+.remediation-item.remediation-medium { border-left-color: #F59E0B; }
+.remediation-head { display: flex; gap: 0.6rem; align-items: baseline; }
+.remediation-prio { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; color: #e6edf7; }
+.remediation-gain { font-size: 0.76rem; color: #22D3EE; font-variant-numeric: tabular-nums; }
+.remediation-action { margin: 0.2rem 0 0; color: #e6edf7; font-size: 0.9rem; }
+.remediation-why { margin: 0.15rem 0 0; color: #9bb3c7; font-size: 0.8rem; }
+.remediation-none { margin: 0.5rem 0 0; color: #22C55E; font-size: 0.86rem; }

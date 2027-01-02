@@ -1,0 +1,34 @@
+{
+  "generated_by": "content/export_remediation.py",
+  "source": "content/sentinel_detections.py",
+  "current_score": 93,
+  "grade": "A",
+  "quantified_gain": 2.9,
+  "potential_score": 95.9,
+  "plan": [
+    {
+      "priority": "high",
+      "kind": "cover_blind_tactic",
+      "axis": "breadth",
+      "action": "Ajouter au moins une detection couvrant : TA0042 Developpement de ressources",
+      "rationale": "1 tactique(s) ATT&CK sans aucune detection (angle mort).",
+      "score_gain": 2.9
+    },
+    {
+      "priority": "high",
+      "kind": "diversify_critical_source",
+      "axis": "resilience",
+      "action": "Diversifier la collecte de 'process' : ajouter une source corroborante pour ses 17 technique(s) en source unique",
+      "rationale": "Si 'process' cesse d'etre collecte, 17 technique(s) deviennent aveugles.",
+      "score_gain": null
+    },
+    {
+      "priority": "medium",
+      "kind": "reduce_spof",
+      "axis": "resilience",
+      "action": "Ajouter une source redondante pour les 8 source(s) a point de defaillance unique",
+      "rationale": "Chaque source a point unique est un maillon de collecte non redonde.",
+      "score_gain": null
+    }
+  ]
+}
