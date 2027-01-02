@@ -1,0 +1,48 @@
+{
+  "generated_by": "content/export_digest.py",
+  "source": "content/sentinel_detections.py",
+  "techniques_total": 74,
+  "tactics": {
+    "covered": 13,
+    "total": 14,
+    "blind": [
+      "TA0042"
+    ]
+  },
+  "completeness_ratio": 1.0,
+  "detection_only": 0,
+  "data_sources": {
+    "total": 10,
+    "spof_count": 8,
+    "most_critical": {
+      "source": "process",
+      "sole_source": 17
+    }
+  },
+  "maturity": {
+    "score": 93,
+    "grade": "A",
+    "axes": {
+      "breadth": 0.929,
+      "depth": 1.0,
+      "resilience": 0.77
+    }
+  },
+  "headline_risks": [
+    {
+      "kind": "blind_tactic",
+      "severity": "high",
+      "text": "1 tactique(s) aveugle(s) : TA0042 Developpement de ressources"
+    },
+    {
+      "kind": "sole_source",
+      "severity": "high",
+      "text": "process est source unique de 17 technique(s)"
+    },
+    {
+      "kind": "spof_sources",
+      "severity": "medium",
+      "text": "8 source(s) a point de defaillance unique"
+    }
+  ]
+}

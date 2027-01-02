@@ -410,12 +410,16 @@ def _validation_posture(atomics_dir=None):
         return {"available": False, "reason": f"validation indisponible ({type(exc).__name__})"}
 
 
-def digest(pbs=None):
+def digest(pbs=None, include_validation=True):
     """Synthese operateur en un ecran : compose les postures deja calculees (couverture ATT&CK,
     sources de collecte, qualite de detection, indice de maturite, validation BAS) et degage les
     RISQUES EN TETE de facon deterministe. Pur hors lecture optionnelle du depot Atomic. Ne masque
     rien : tactiques aveugles, source unique et points de defaillance uniques sont remontes
-    explicitement (honnetete, CLAUDE.md §4) ; la validation BAS degrade honnetement si absente."""
+    explicitement (honnetete, CLAUDE.md §4) ; la validation BAS degrade honnetement si absente.
+
+    include_validation=False omet l'angle validation BAS (runtime operateur, dependant du depot
+    Atomic) : utilise pour l'EXPORT SSOT vers le portail, qui doit etre deterministe et
+    independant de l'environnement de build."""
     loaded = pbs if pbs is not None else playbooks.load_all()
     cov = coverage(loaded)
     ds = data_source_coverage()
@@ -438,22 +442,24 @@ def digest(pbs=None):
     if spof:
         risks.append({"kind": "spof_sources", "severity": "medium",
                       "text": f"{len(spof)} source(s) a point de defaillance unique"})
-    val = _validation_posture()
-    if val["available"]:
+    val = _validation_posture() if include_validation else None
+    if val and val["available"]:
         unproven = val["detections_total"] - val["validated_count"]
         if unproven > 0:
             risks.append({"kind": "unvalidated", "severity": "medium",
                           "text": f"{unproven} detection(s) non prouvee(s) par un test BAS"})
-    return {
+    out = {
         "techniques_total": cov["techniques_total"],
         "tactics": {"covered": cov["tactics_covered"], "total": cov["tactics_total"], "blind": blind},
         "completeness_ratio": q["completeness_ratio"],
         "detection_only": q["detection_only"],
         "data_sources": {"total": ds["sources_total"], "most_critical": crit, "spof_count": len(spof)},
         "maturity": {"score": m["score"], "grade": m["grade"], "axes": m["axes"]},
-        "validation": val,
         "headline_risks": risks,
     }
+    if include_validation:
+        out["validation"] = val
+    return out
 
 
 def format_digest(d):

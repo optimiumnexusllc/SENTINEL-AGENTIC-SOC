@@ -668,3 +668,17 @@ body {
 .maturity-bar { background: #0b1220; border: 1px solid #24324a; border-radius: 6px; height: 14px; overflow: hidden; }
 .maturity-bar-fill { display: block; height: 100%; background: #22D3EE; }
 .maturity-axis-pct { color: #22D3EE; font-weight: 700; font-size: 0.86rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+.posture-digest-panel { margin-top: 1rem; border: 1px solid #24324a; border-radius: 10px; padding: 0.9rem 1rem; background: #0d1526; }
+.posture-digest-panel h2 { margin: 0; font-size: 1.05rem; color: #e6edf7; }
+.posture-digest-panel h3 { margin: 0.7rem 0 0.3rem; font-size: 0.82rem; color: #9bb3c7; text-transform: uppercase; letter-spacing: 0.03em; }
+.posture-facts { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; }
+.posture-facts li { color: #9bb3c7; font-size: 0.86rem; }
+.posture-facts strong { color: #22D3EE; font-variant-numeric: tabular-nums; }
+.posture-risks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.posture-risk { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.6rem; align-items: baseline; }
+.posture-risk-sev { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; padding: 0.1rem 0.4rem; border-radius: 6px; text-align: center; }
+.posture-risk-high .posture-risk-sev { color: #0b1220; background: #F87171; }
+.posture-risk-medium .posture-risk-sev { color: #0b1220; background: #F59E0B; }
+.posture-risk-text { color: #e6edf7; font-size: 0.86rem; }
+.posture-no-risk { margin: 0.5rem 0 0; color: #22C55E; font-size: 0.86rem; }

@@ -15,6 +15,7 @@ import { DetectionMaturityPanel } from '@/components/DetectionMaturityPanel';
 import { DataSourceCoveragePanel } from '@/components/DataSourceCoveragePanel';
 import { DetectionQualityPanel } from '@/components/DetectionQualityPanel';
 import { MaturityIndexPanel } from '@/components/MaturityIndexPanel';
+import { PostureDigestPanel } from '@/components/PostureDigestPanel';
 import { CorrelationChainsPanel } from '@/components/CorrelationChainsPanel';
 import { ActiveCampaignsPanel } from '@/components/ActiveCampaignsPanel';
 import { MultiStageCampaignsPanel } from '@/components/MultiStageCampaignsPanel';
@@ -162,6 +163,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         {degraded && ` — ${posture.findings.join(' · ')}`}
       </p>
       {worklist && <WorklistPanel worklist={worklist} />}
+      <PostureDigestPanel />
       <MaturityIndexPanel />
       <DetectionMaturityPanel />
       <DataSourceCoveragePanel />
