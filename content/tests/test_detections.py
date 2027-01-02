@@ -451,5 +451,71 @@ class TestRemediationTarget(unittest.TestCase):
         self.assertIn("ATTEINTE", det.format_remediation_target(det.remediation_to_target(90)))
 
 
+class TestPostureHistory(unittest.TestCase):
+    """Historisation et tendance de la posture : instantane horodate, journal append-only,
+    tendance honnete (>= 2 points)."""
+
+    def setUp(self):
+        import tempfile
+        self._dir = tempfile.mkdtemp(prefix="posture_")
+        self._log = os.path.join(self._dir, "posture.jsonl")
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self._dir, ignore_errors=True)
+
+    def test_snapshot_is_deterministic_and_timestamped(self):
+        s1 = det.posture_snapshot(now_ms=1000)
+        s2 = det.posture_snapshot(now_ms=1000)
+        self.assertEqual(s1, s2)  # memes chiffres pour le meme instant (pas de validation runtime)
+        self.assertEqual(s1["ts_ms"], 1000)
+        for key in ("score", "grade", "axes", "techniques_total", "risk_count"):
+            self.assertIn(key, s1)
+
+    def test_append_and_read_roundtrip(self):
+        det.append_posture_log(self._log, det.posture_snapshot(now_ms=1))
+        det.append_posture_log(self._log, det.posture_snapshot(now_ms=2))
+        entries = det.read_posture_log(self._log)
+        self.assertEqual(len(entries), 2)
+        self.assertEqual([e["ts_ms"] for e in entries], [1, 2])
+
+    def test_read_missing_log_is_empty(self):
+        self.assertEqual(det.read_posture_log(os.path.join(self._dir, "nope.jsonl")), [])
+
+    def test_read_skips_invalid_lines(self):
+        import json
+        with open(self._log, "w", encoding="utf-8") as fh:
+            fh.write("not json\n\n")
+            fh.write(json.dumps(det.posture_snapshot(now_ms=5)) + "\n")
+        self.assertEqual(len(det.read_posture_log(self._log)), 1)
+
+    def test_trend_needs_two_points(self):
+        self.assertFalse(det.posture_trend([])["available"])
+        self.assertFalse(det.posture_trend([det.posture_snapshot(now_ms=1)])["available"])
+
+    def test_trend_direction_and_ordering(self):
+        a = det.posture_snapshot(now_ms=200); a["score"] = 90; a["grade"] = "A"
+        b = det.posture_snapshot(now_ms=100); b["score"] = 85; b["grade"] = "B"
+        # Donne dans le desordre : le tri par horodatage doit remettre b (100) avant a (200).
+        t = det.posture_trend([a, b])
+        self.assertTrue(t["available"])
+        self.assertEqual(t["first"]["score"], 85)
+        self.assertEqual(t["last"]["score"], 90)
+        self.assertEqual(t["score_delta"], 5)
+        self.assertEqual(t["direction"], "hausse")
+        self.assertTrue(t["grade_changed"])
+        self.assertEqual(t["min_score"], 85)
+        self.assertEqual(t["max_score"], 90)
+
+    def test_trend_flat_and_down(self):
+        def snap(ms, score):
+            s = det.posture_snapshot(now_ms=ms); s["score"] = score; return s
+        self.assertEqual(det.posture_trend([snap(1, 90), snap(2, 90)])["direction"], "stable")
+        self.assertEqual(det.posture_trend([snap(1, 90), snap(2, 80)])["direction"], "baisse")
+
+    def test_format_trend_honest_when_insufficient(self):
+        self.assertIn("indisponible", det.format_posture_trend(det.posture_trend([])))
+
+
 if __name__ == "__main__":
     unittest.main()

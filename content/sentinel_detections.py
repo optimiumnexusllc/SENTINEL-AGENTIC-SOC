@@ -17,6 +17,7 @@ DERIVE des playbooks livres (sentinel_playbooks), jamais recopie : source unique
 import json
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -622,6 +623,110 @@ def format_remediation(r):
     return "\n".join(lines)
 
 
+_DEFAULT_POSTURE_LOG = "/var/lib/sentinel/posture-log.jsonl"
+
+
+def posture_snapshot(pbs=None, now_ms=None):
+    """Instantane compact et HORODATE de la posture de detection, pour historisation. Pur (le temps
+    est injectable). Ne retient que des chiffres deterministes (pas la validation BAS runtime)."""
+    d = digest(pbs, include_validation=False)
+    ts = now_ms if now_ms is not None else int(time.time() * 1000)
+    return {
+        "ts_ms": ts,
+        "score": d["maturity"]["score"],
+        "grade": d["maturity"]["grade"],
+        "axes": d["maturity"]["axes"],
+        "techniques_total": d["techniques_total"],
+        "tactics_covered": d["tactics"]["covered"],
+        "tactics_total": d["tactics"]["total"],
+        "risk_count": len(d["headline_risks"]),
+    }
+
+
+def append_posture_log(path, snapshot):
+    """Ajoute un instantane au journal de posture (JSONL append-only). Cree le dossier parent au
+    besoin. Renvoie le chemin absolu ecrit."""
+    target = os.path.abspath(path)
+    parent = os.path.dirname(target)
+    if parent and not os.path.isdir(parent):
+        os.makedirs(parent, exist_ok=True)
+    with open(target, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(snapshot, ensure_ascii=False) + "\n")
+    return target
+
+
+def read_posture_log(path):
+    """Lit le journal de posture (JSONL). Fichier absent -> []. Lignes vides/illisibles ignorees
+    (degradation honnete : on ne fabrique pas d'historique)."""
+    target = os.path.abspath(path)
+    if not os.path.isfile(target):
+        return []
+    out = []
+    with open(target, encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(rec, dict) and "ts_ms" in rec and "score" in rec:
+                out.append(rec)
+    return out
+
+
+def posture_trend(entries):
+    """Tendance de la posture a partir d'une liste d'instantanes. Pur. Une tendance exige AU MOINS
+    deux points -> sinon available False avec raison (aucune fausse tendance, CLAUDE.md §4). Les
+    points sont ordonnes par horodatage avant calcul."""
+    if not entries or len(entries) < 2:
+        return {"available": False, "points": len(entries or []),
+                "reason": "au moins deux instantanes requis pour une tendance"}
+    ordered = sorted(entries, key=lambda e: e["ts_ms"])
+    first, last = ordered[0], ordered[-1]
+    delta = round(last["score"] - first["score"], 1)
+    if delta > 0:
+        direction = "hausse"
+    elif delta < 0:
+        direction = "baisse"
+    else:
+        direction = "stable"
+    scores = [e["score"] for e in ordered]
+    return {
+        "available": True,
+        "points": len(ordered),
+        "first": {"ts_ms": first["ts_ms"], "score": first["score"], "grade": first["grade"]},
+        "last": {"ts_ms": last["ts_ms"], "score": last["score"], "grade": last["grade"]},
+        "score_delta": delta,
+        "direction": direction,
+        "min_score": min(scores),
+        "max_score": max(scores),
+        "grade_changed": first["grade"] != last["grade"],
+    }
+
+
+_TREND_ARROW = {"hausse": "^", "baisse": "v", "stable": "="}
+
+
+def format_posture_trend(t):
+    """Rend la tendance de posture en texte lisible (sentinel-soc posture-trend). Honnete si
+    l'historique est insuffisant."""
+    if not t["available"]:
+        return (f"Tendance de posture indisponible : {t['reason']} "
+                f"({t['points']} instantane(s) dans le journal).")
+    sign = "+" if t["score_delta"] > 0 else ""
+    arrow = _TREND_ARROW.get(t["direction"], "")
+    grade_note = (f" (note {t['first']['grade']} -> {t['last']['grade']})"
+                  if t["grade_changed"] else f" (note {t['last']['grade']})")
+    return "\n".join([
+        "Tendance de posture de detection",
+        f"  Points au journal : {t['points']}",
+        f"  Evolution         : {t['first']['score']} -> {t['last']['score']}/100 "
+        f"({sign}{t['score_delta']}) {arrow} {t['direction']}{grade_note}",
+        f"  Amplitude         : min {t['min_score']} · max {t['max_score']} /100",
+    ])
+
+
 def format_digest(d):
     """Rend la synthese de posture en un ecran lisible (sentinel-soc digest). Pur : prend le dict
     de digest(). Met la note globale en tete, puis les chiffres cles, puis les risques en tete."""
@@ -765,6 +870,27 @@ if __name__ == "__main__":
             print(format_digest(_d))
         else:
             print(json.dumps(_d, ensure_ascii=False, indent=2))
+        raise SystemExit(0)
+    if _cmd in ("posture-log", "posture-trend"):
+        _rest = sys.argv[2:]
+        _human = "--human" in _rest
+        _file = os.environ.get("POSTURE_LOG") or _DEFAULT_POSTURE_LOG
+        for _i, _a in enumerate(_rest):
+            if _a == "--file" and _i + 1 < len(_rest):
+                _file = _rest[_i + 1]
+            elif _a.startswith("--file="):
+                _file = _a.split("=", 1)[1]
+        if _cmd == "posture-log":
+            _snap = posture_snapshot()
+            _path = append_posture_log(_file, _snap)
+            if _human:
+                print(f"Instantane enregistre : {_snap['score']}/100 (note {_snap['grade']}), "
+                      f"{_snap['risk_count']} risque(s) -> {_path}")
+            else:
+                print(json.dumps({"written": _path, "snapshot": _snap}, ensure_ascii=False, indent=2))
+        else:
+            _tr = posture_trend(read_posture_log(_file))
+            print(format_posture_trend(_tr) if _human else json.dumps(_tr, ensure_ascii=False, indent=2))
         raise SystemExit(0)
     if _cmd == "remediate":
         _rest = sys.argv[2:]

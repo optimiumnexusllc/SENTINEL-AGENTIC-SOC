@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.95"
+readonly SENTINEL_VERSION="4.38.96"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15881,6 +15881,20 @@ cmd_remediate() {
   python3 "$det" remediate --human "${args[@]:1}" || die "calcul du plan de remediation en echec"
 }
 
+cmd_posture_log() {
+  local det="$SENTINEL_ROOT/content/sentinel_detections.py"
+  [[ -f "$det" ]] || die "pack de contenu absent ($det) — 'sudo sentinel-soc modules'"
+  POSTURE_LOG="${POSTURE_LOG:-$SENTINEL_ROOT/var/posture-log.jsonl}" \
+    python3 "$det" posture-log --human "${args[@]:1}" || die "historisation de la posture en echec"
+}
+
+cmd_posture_trend() {
+  local det="$SENTINEL_ROOT/content/sentinel_detections.py"
+  [[ -f "$det" ]] || die "pack de contenu absent ($det) — 'sudo sentinel-soc modules'"
+  POSTURE_LOG="${POSTURE_LOG:-$SENTINEL_ROOT/var/posture-log.jsonl}" \
+    python3 "$det" posture-trend --human "${args[@]:1}" || die "calcul de la tendance de posture en echec"
+}
+
 cmd_validation() {
   local atomic="$SENTINEL_ROOT/content/sentinel_atomic.py"
   [[ -f "$atomic" ]] || die "pack de contenu absent ($atomic) — 'sudo sentinel-soc modules'"
@@ -17974,6 +17988,8 @@ Commandes :
   maturity           indice de maturite SOC agrege (couverture, complétude, resilience)
   digest             synthese de posture en un ecran (note globale + risques en tete)
   remediate [--target N]  plan de remediation priorise et chiffre ; cible optionnelle (note visee)
+  posture-log        enregistre un instantane horodate de la posture (journal append-only)
+  posture-trend      tendance de la posture a partir du journal (evolution dans le temps)
   validation         posture de validation BAS (detections prouvables par un test d'emulation Atomic)
   soar               (re)installe le moteur SOAR agentic (reponse orchestree)
   firewall           reapplique le pare-feu (UFW) selon ADMIN_CIDR (SSH 22 + API 55000)
@@ -18125,6 +18141,8 @@ main() {
     maturity) cmd_maturity ;;
     digest) cmd_digest ;;
     remediate) cmd_remediate ;;
+    posture-log) cmd_posture_log ;;
+    posture-trend) cmd_posture_trend ;;
     validation) cmd_validation ;;
     soar-list)     _soar_cli list ;;
     soar-approve)  _soar_cli approve "${args[1]:-}" "${args[2]:-}" ;;
