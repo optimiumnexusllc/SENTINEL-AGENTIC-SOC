@@ -650,3 +650,12 @@ body {
 .deadline-summary.deadline-overdue { border-color: #F87171; color: #F87171; }
 .deadline-summary.deadline-due_soon { border-color: #F59E0B; color: #F59E0B; }
 .deadline-summary.deadline-upcoming { border-color: #24324a; color: #9bb3c7; }
+
+.quality-panel { margin-top: 1rem; }
+.quality-stats { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.quality-stats li { background: #0b1220; border: 1px solid #24324a; border-radius: 8px; padding: 0.5rem 0.8rem; min-width: 9rem; }
+.quality-stats li.is-gap { border-color: #F59E0B; }
+.quality-stats .quality-val { display: block; font-size: 1.3rem; font-weight: 700; color: #22D3EE; font-variant-numeric: tabular-nums; }
+.quality-stats .quality-lbl { display: block; font-size: 0.78rem; color: #9bb3c7; }
+.quality-gaps { margin: 0.5rem 0 0; color: #F59E0B; font-size: 0.84rem; }
+.quality-ok { margin: 0.5rem 0 0; color: #22C55E; font-size: 0.86rem; }

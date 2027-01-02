@@ -200,6 +200,12 @@ jobs:
           git diff --exit-code -- vigie/apps/portal/src/lib/attack-capability.json \
             || { echo "attack-capability.json desynchronise du catalogue : regenerer avec python3 -I content/export_attack_coverage.py"; exit 1; }
 
+      - name: Completude de detection — JSON synchronise avec le catalogue (anti-derive)
+        run: |
+          python3 -I content/export_quality.py
+          git diff --exit-code -- vigie/apps/portal/src/lib/detection-quality.json \
+            || { echo "detection-quality.json desynchronise du catalogue : regenerer avec python3 -I content/export_quality.py"; exit 1; }
+
       - name: Sources de collecte — couverture synchronisee avec le catalogue (anti-derive)
         run: |
           python3 -I content/export_datasources.py

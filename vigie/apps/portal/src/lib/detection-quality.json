@@ -1,0 +1,11 @@
+{
+  "generated_by": "content/export_quality.py",
+  "source": "content/sentinel_detections.py",
+  "techniques_total": 74,
+  "complete": 74,
+  "detection_only": 0,
+  "sourceless": 0,
+  "completeness_ratio": 1.0,
+  "detection_only_techniques": [],
+  "sourceless_techniques": []
+}

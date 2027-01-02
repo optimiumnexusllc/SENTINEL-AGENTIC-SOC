@@ -88,6 +88,16 @@ class TestCatalogIntegrity(unittest.TestCase):
         for s in cov["by_source"]:
             self.assertIn(s["source"], text)
 
+    def test_quality_export_matches(self):
+        import export_quality as exp
+        data = exp.build()
+        q = det.detection_quality()
+        self.assertEqual(data["techniques_total"], q["techniques_total"])
+        self.assertEqual(data["complete"], q["complete"])
+        self.assertEqual(data["detection_only"], q["detection_only"])
+        self.assertEqual(data["sourceless"], q["sourceless"])
+        self.assertEqual(data["completeness_ratio"], q["completeness_ratio"])
+
     def test_datasource_export_matches_coverage(self):
         import export_datasources as exp
         data = exp.build()
