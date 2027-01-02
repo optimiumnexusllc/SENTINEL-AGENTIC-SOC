@@ -168,3 +168,70 @@ class TestScaleChainsCliCoverage(unittest.TestCase):
         self.assertTrue(out["observed"])
         disc = next(c for c in out["chains"] if c["id"] == "discovery")
         self.assertEqual(disc["count"], 1)
+
+
+class TestScaleChainsFromBus(unittest.TestCase):
+    """`chains --from-bus --tenant` lit les detections publiees sur le bus (detections.<tenant>).
+    Cloisonne par tenant ; degradation honnete si le topic est vide."""
+
+    def setUp(self):
+        import tempfile
+        import sentinel_bus
+        self._dir = tempfile.mkdtemp(prefix="sc_bus_")
+        self._prev = os.environ.get("BUS_DIR")
+        os.environ["BUS_DIR"] = self._dir
+        self._bus = sentinel_bus.Bus(cfg={"BUS_DIR": self._dir, "BUS_BACKEND": "file"})
+
+    def tearDown(self):
+        import shutil
+        if self._prev is None:
+            os.environ.pop("BUS_DIR", None)
+        else:
+            os.environ["BUS_DIR"] = self._prev
+        shutil.rmtree(self._dir, ignore_errors=True)
+
+    def _publish(self, tenant, mitre, time_ms):
+        self._bus.publish("detections", {"finding": {"mitre": mitre}, "tenant": tenant, "time": time_ms},
+                          tenant=tenant)
+
+    def _run(self, tenant, json_mode=False):
+        args = _Args(json=json_mode)
+        args.from_bus = True
+        args.tenant = tenant
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.cmd_chains(args)
+        return buf.getvalue()
+
+    def test_reads_published_detections(self):
+        import json
+        self._publish("corp", "T1087", 1_700_000_000_000)
+        self._publish("corp", "T1562", 1_700_000_000_000)
+        out = json.loads(self._run("corp", json_mode=True))
+        self.assertTrue(out["from_bus"])
+        self.assertEqual(out["bus_records"], 2)
+        active = {c["id"] for c in out["chains"] if c["active"]}
+        self.assertEqual(active, {"discovery", "defense_evasion"})
+
+    def test_empty_topic_degrades_honestly(self):
+        import json
+        out = json.loads(self._run("ghost", json_mode=True))
+        self.assertTrue(out["from_bus"])
+        self.assertEqual(out["bus_records"], 0)
+        self.assertEqual(out["active_count"], 0)
+
+    def test_tenant_isolation_on_bus(self):
+        import json
+        self._publish("corp", "T1087", 1_700_000_000_000)
+        self._publish("other", "T1041", 1_700_000_000_000)
+        out = json.loads(self._run("corp", json_mode=True))
+        active = {c["id"] for c in out["chains"] if c["active"]}
+        self.assertEqual(active, {"discovery"})  # l'exfiltration d'other n'apparait pas
+
+    def test_missing_tenant_is_rejected(self):
+        args = _Args()
+        args.from_bus = True
+        args.tenant = None
+        with self.assertRaises(SystemExit):
+            with redirect_stdout(io.StringIO()):
+                cli.cmd_chains(args)

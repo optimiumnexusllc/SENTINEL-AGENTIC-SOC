@@ -7,7 +7,8 @@ depuis /etc/sentinel-soc/scale.env + sentinel-soc.conf).
 
 Commandes :
   status                      carte des capacites (couche, backend, etat)
-  chains                      inventaire des chaines de correlation XDR (meme source que le portail)
+  chains [--detections F]     inventaire des chaines XDR ; couverture observee (fichier)
+  chains --from-bus --tenant  couverture observee lue sur le bus (detections.<tenant>)
   bus stats                   topics, offsets, taille, lag, DLQ
   bus tail <topic> [-n N]     derniers N enregistrements d'un topic
   bus replay <topic> [...]    rejeu (par temps/offset, ou depuis une DLQ)
@@ -113,12 +114,34 @@ def _count_label(c):
     return f"{c['count']} (7j {c['count7d']} · 30j {c['count30d']})"
 
 
+def _read_bus_detections(tenant):
+    """Lit toutes les detections publiees sur le bus pour un tenant (topic
+    detections.<tenant>). Renvoie (liste d'enveloppes, nombre d'enregistrements). Topic
+    absent ou vide -> ([], 0) : degradation honnete (couverture a zero, pas d'erreur)."""
+    bus = _bus()
+    topic = sentinel_bus.topic_for("detections", tenant)
+    head = bus.backend.head(topic)
+    if head <= 0:
+        return [], 0
+    recs = bus.backend.read(topic, from_offset=0, max_records=head)
+    dets = [rec.get("v") for _off, rec in recs if isinstance(rec, dict)]
+    return [d for d in dets if isinstance(d, dict)], head
+
+
 def cmd_chains(args):
     """Inventaire des chaines de correlation XDR du moteur Scale, ordonne selon la
     kill-chain ATT&CK. Meme source que le portail (export_correlation_chains.build) :
     aucune derive possible entre la console et la vue analyste. Avec --detections, superpose
     la couverture OBSERVEE d'un tenant (memes semantiques que buildChainCoverage du portail)."""
-    if args.detections is not None:
+    bus_records = None
+    if getattr(args, "from_bus", False):
+        if not args.tenant:
+            raise SystemExit("chains --from-bus : --tenant <id> requis (topic detections.<tenant>)")
+        dets, bus_records = _read_bus_detections(args.tenant)
+        data = export_correlation_chains.coverage(dets, tenant=args.tenant)
+        data["from_bus"] = True
+        data["bus_records"] = bus_records
+    elif args.detections is not None:
         dets = _load_detections(args.detections)
         data = export_correlation_chains.coverage(dets, tenant=args.tenant)
     else:
@@ -149,6 +172,12 @@ def cmd_chains(args):
         if techs != c["technique"]:
             print(f"      {C['dim']}techniques : {techs}{C['r']}")
     if observed:
+        if data.get("from_bus"):
+            rec = data.get("bus_records", 0)
+            src = (f"lu sur le bus : {rec} detection(s) (topic detections.{data.get('tenant')})"
+                   if rec else f"bus vide pour ce tenant (topic detections.{data.get('tenant')}) — "
+                   f"couverture a zero, rien masque")
+            print(f"\n{C['dim']}Source : {src}.{C['r']}")
         print(f"\n{C['dim']}● active  ○ inactive · une detection compte pour la chaine de sa "
               f"technique parente ; sans horodatage -> au total mais dans aucune fenetre (honnetete).{C['r']}")
     else:
@@ -352,8 +381,11 @@ def build_parser():
 
     ch = sub.add_parser("chains", help="inventaire des chaines de correlation XDR (meme source que le portail)")
     ch.add_argument("--json", action="store_true")
-    ch.add_argument("--detections", help="JSONL de detections (fichier ou -) : superpose la couverture observee")
     ch.add_argument("--tenant", help="filtre/etiquette le tenant pour la couverture observee")
+    src = ch.add_mutually_exclusive_group()
+    src.add_argument("--detections", help="JSONL de detections (fichier ou -) : superpose la couverture observee")
+    src.add_argument("--from-bus", action="store_true",
+                     help="lit les detections du bus (topic detections.<tenant>) ; requiert --tenant")
     ch.set_defaults(func=cmd_chains)
 
     bus = sub.add_parser("bus", help="operations sur le bus semantique")
