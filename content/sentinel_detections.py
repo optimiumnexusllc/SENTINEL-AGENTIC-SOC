@@ -530,6 +530,79 @@ def remediation_plan(pbs=None):
     }
 
 
+def remediation_to_target(target, pbs=None):
+    """Retient le MINIMUM d'actions CHIFFRABLES (gain de note borne et direct) pour atteindre une
+    note visee, par selection gloutonne (plus gros gains d'abord). Les actions qualitatives
+    (resilience) ne comptent pas dans la cible : elles restent en APPUI, leviers complementaires
+    non garantis. Honnete si la cible n'est pas atteignable par les seules actions chiffrables :
+    aucune promesse de chiffre (CLAUDE.md §4)."""
+    if not isinstance(target, (int, float)) or isinstance(target, bool):
+        raise SystemExit("remediate --target : valeur numerique attendue (0-100)")
+    if target < 0 or target > _SCORE_FULL:
+        raise SystemExit("remediate --target : la cible doit etre entre 0 et 100")
+    base = remediation_plan(pbs)
+    current = base["current_score"]
+    plan = base["plan"]
+    quantified = sorted((it for it in plan if it["score_gain"] is not None),
+                        key=lambda it: -it["score_gain"])
+    max_quantified = min(_SCORE_FULL, round(current + sum(it["score_gain"] for it in quantified), 1))
+    already_met = current >= target
+    selected = []
+    acc = 0.0
+    if not already_met:
+        needed = target - current
+        for it in quantified:
+            if acc >= needed:
+                break
+            selected.append(it)
+            acc += it["score_gain"]
+    projected = min(_SCORE_FULL, round(current + acc, 1))
+    reachable = already_met or projected >= target
+    required_kinds = {it["kind"] for it in selected}
+    supporting = [it for it in plan if it["kind"] not in required_kinds]
+    return {
+        "target_score": target,
+        "current_score": current,
+        "grade": base["grade"],
+        "already_met": already_met,
+        "reachable": reachable,
+        "projected_score": projected,
+        "max_quantified_score": max_quantified,
+        "required": selected,
+        "supporting": supporting,
+    }
+
+
+def format_remediation_target(r):
+    """Rend le plan cible en texte lisible (sentinel-soc remediate --target N). Statut de la cible
+    en tete, puis actions requises (minimum chiffrable) et actions en appui."""
+    if r["already_met"]:
+        status = f"ATTEINTE (note courante {r['current_score']}/100)"
+    elif r["reachable"]:
+        status = f"ATTEIGNABLE — projection {r['projected_score']}/100"
+    else:
+        status = (f"NON ATTEIGNABLE par les actions chiffrables seules "
+                  f"(max +{round(r['max_quantified_score'] - r['current_score'], 1)} -> "
+                  f"{r['max_quantified_score']}/100)")
+    lines = [
+        f"Plan de remediation — cible {r['target_score']}/100",
+        f"  Note courante : {r['current_score']}/100 (note {r['grade']})",
+        f"  Cible         : {status}",
+    ]
+    lines.append("  Actions requises (minimum chiffrable) :")
+    if r["required"]:
+        for idx, it in enumerate(r["required"], start=1):
+            lines.append(f"    {idx}. [{it['priority']}] ({it['axis']}, +{it['score_gain']} pts) {it['action']}")
+    else:
+        lines.append("    (aucune — cible deja atteinte)")
+    if r["supporting"]:
+        lines.append("  Actions en appui (non comptees dans la cible) :")
+        for it in r["supporting"]:
+            gain = f"+{it['score_gain']} pts" if it["score_gain"] is not None else "gain non chiffre"
+            lines.append(f"    - [{it['priority']}] ({it['axis']}, {gain}) {it['action']}")
+    return "\n".join(lines)
+
+
 def format_remediation(r):
     """Rend le plan de remediation en texte lisible (sentinel-soc remediate). Pur : prend le dict
     de remediation_plan(). Note courante et potentielle en tete, puis les actions priorisees."""
@@ -694,11 +767,24 @@ if __name__ == "__main__":
             print(json.dumps(_d, ensure_ascii=False, indent=2))
         raise SystemExit(0)
     if _cmd == "remediate":
-        _r = remediation_plan()
-        if "--human" in sys.argv[2:]:
-            print(format_remediation(_r))
+        _rest = sys.argv[2:]
+        _human = "--human" in _rest
+        _target = None
+        for _i, _a in enumerate(_rest):
+            if _a == "--target" and _i + 1 < len(_rest):
+                _target = _rest[_i + 1]
+            elif _a.startswith("--target="):
+                _target = _a.split("=", 1)[1]
+        if _target is not None:
+            try:
+                _tval = float(_target)
+            except ValueError:
+                raise SystemExit("remediate --target : valeur numerique attendue (0-100)")
+            _r = remediation_to_target(_tval)
+            print(format_remediation_target(_r) if _human else json.dumps(_r, ensure_ascii=False, indent=2))
         else:
-            print(json.dumps(_r, ensure_ascii=False, indent=2))
+            _r = remediation_plan()
+            print(format_remediation(_r) if _human else json.dumps(_r, ensure_ascii=False, indent=2))
         raise SystemExit(0)
     _cov = coverage()
     if "--human" in sys.argv[2:]:

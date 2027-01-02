@@ -401,5 +401,55 @@ class TestRemediationPlan(unittest.TestCase):
         self.assertIn("Note courante", text)
 
 
+class TestRemediationTarget(unittest.TestCase):
+    """remediate --target : minimum d'actions chiffrables pour une note visee, honnete si
+    la cible n'est pas atteignable par les seules actions chiffrables."""
+
+    def test_already_met_target_needs_no_action(self):
+        r = det.remediation_to_target(90)
+        self.assertTrue(r["already_met"])
+        self.assertTrue(r["reachable"])
+        self.assertEqual(r["required"], [])
+        # Toutes les actions basculent en appui.
+        self.assertEqual(len(r["supporting"]), len(det.remediation_plan()["plan"]))
+
+    def test_reachable_target_selects_minimal_quantified(self):
+        r = det.remediation_to_target(95)
+        self.assertTrue(r["reachable"])
+        self.assertFalse(r["already_met"])
+        # Le gain chiffrable cumule des actions requises atteint la cible.
+        gain = sum(it["score_gain"] for it in r["required"])
+        self.assertGreaterEqual(r["current_score"] + gain, 95)
+        # Minimalite : retirer la derniere action requise ferait passer sous la cible.
+        self.assertTrue(all(it["score_gain"] is not None for it in r["required"]))
+        if r["required"]:
+            without_last = sum(it["score_gain"] for it in r["required"][:-1])
+            self.assertLess(r["current_score"] + without_last, 95)
+
+    def test_unreachable_target_is_honest(self):
+        r = det.remediation_to_target(96)
+        self.assertFalse(r["reachable"])
+        # On ne promet jamais la cible : la projection reste le max chiffrable.
+        self.assertLess(r["projected_score"], 96)
+        self.assertEqual(r["projected_score"], r["max_quantified_score"])
+
+    def test_required_are_all_quantified(self):
+        # Une action qualitative (resilience) ne compte jamais dans la cible.
+        r = det.remediation_to_target(95)
+        for it in r["required"]:
+            self.assertIsNotNone(it["score_gain"])
+            self.assertIn(it["axis"], ("breadth", "depth"))
+
+    def test_invalid_target_rejected(self):
+        for bad in (-1, 101, "x"):
+            with self.assertRaises(SystemExit):
+                det.remediation_to_target(bad)
+
+    def test_format_target_honest_status(self):
+        self.assertIn("NON ATTEIGNABLE", det.format_remediation_target(det.remediation_to_target(96)))
+        self.assertIn("ATTEIGNABLE", det.format_remediation_target(det.remediation_to_target(95)))
+        self.assertIn("ATTEINTE", det.format_remediation_target(det.remediation_to_target(90)))
+
+
 if __name__ == "__main__":
     unittest.main()

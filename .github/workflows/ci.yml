@@ -207,6 +207,10 @@ jobs:
             || { echo "sentinel-soc remediate : sortie humaine inattendue"; exit 1; }
           python3 -I content/sentinel_detections.py remediate | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['potential_score']>=d['current_score'] and isinstance(d['plan'],list) and all(i['priority'] in ('high','medium','low') for i in d['plan']), d" \
             || { echo "sentinel-soc remediate : JSON invalide"; exit 1; }
+          python3 -I content/sentinel_detections.py remediate --target 95 | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['target_score']==95 and isinstance(d['reachable'],bool) and isinstance(d['required'],list) and isinstance(d['supporting'],list) and d['projected_score']<=100, d" \
+            || { echo "sentinel-soc remediate --target : JSON invalide"; exit 1; }
+          python3 -I content/sentinel_detections.py remediate --target 96 --human | grep -q "NON ATTEIGNABLE" \
+            || { echo "sentinel-soc remediate --target : honnetete cible inatteignable attendue"; exit 1; }
           # Posture de validation BAS : le chemin --human repond meme sans depot Atomic (degradation honnete).
           # Execute depuis content/ pour que le module charge le catalogue de detection (import frere).
           ( cd content && python3 sentinel_atomic.py /nonexistent-atomics --human ) | grep -q "Detections au catalogue" \

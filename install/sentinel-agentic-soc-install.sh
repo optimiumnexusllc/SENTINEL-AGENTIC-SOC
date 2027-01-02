@@ -24,7 +24,7 @@ umask 027
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-readonly SENTINEL_VERSION="4.38.94"
+readonly SENTINEL_VERSION="4.38.95"
 readonly SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 
 # ------------------------------------------------------------------ layout
@@ -15877,7 +15877,8 @@ cmd_digest() {
 cmd_remediate() {
   local det="$SENTINEL_ROOT/content/sentinel_detections.py"
   [[ -f "$det" ]] || die "pack de contenu absent ($det) — 'sudo sentinel-soc modules'"
-  python3 "$det" remediate --human || die "calcul du plan de remediation en echec"
+  # Transmet les arguments optionnels (ex. --target 95) au pack de contenu.
+  python3 "$det" remediate --human "${args[@]:1}" || die "calcul du plan de remediation en echec"
 }
 
 cmd_validation() {
@@ -17972,7 +17973,7 @@ Commandes :
   quality            completude de detection (detections avec source ET playbook de reponse)
   maturity           indice de maturite SOC agrege (couverture, complétude, resilience)
   digest             synthese de posture en un ecran (note globale + risques en tete)
-  remediate          plan de remediation priorise et chiffre (leve la note)
+  remediate [--target N]  plan de remediation priorise et chiffre ; cible optionnelle (note visee)
   validation         posture de validation BAS (detections prouvables par un test d'emulation Atomic)
   soar               (re)installe le moteur SOAR agentic (reponse orchestree)
   firewall           reapplique le pare-feu (UFW) selon ADMIN_CIDR (SSH 22 + API 55000)
