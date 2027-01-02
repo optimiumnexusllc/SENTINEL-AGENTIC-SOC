@@ -10,10 +10,10 @@ import sentinel_correlate as sc  # noqa: E402
 
 
 class TestChainsCatalog(unittest.TestCase):
-    def test_eight_chains_unique_ids(self):
+    def test_nine_chains_unique_ids(self):
         ids = [c["id"] for c in sc.CORRELATION_CHAINS]
-        self.assertEqual(len(ids), 8)
-        self.assertEqual(len(set(ids)), 8)
+        self.assertEqual(len(ids), 9)
+        self.assertEqual(len(set(ids)), 9)
 
     def test_each_entry_well_formed(self):
         for c in sc.CORRELATION_CHAINS:
@@ -21,7 +21,7 @@ class TestChainsCatalog(unittest.TestCase):
                 self.assertIn(field, c)
             self.assertTrue(c["technique"].startswith("T1"))
             self.assertTrue(c["tactic"].startswith("TA00") or c["tactic"] == "TA0040")
-            self.assertIn(c["severity"], ("high", "critical"))
+            self.assertIn(c["severity"], ("medium", "high", "critical"))
             self.assertTrue(len(c["techniques"]) >= 1)
             self.assertIn(c["technique"], c["techniques"])  # la representative appartient a l'ensemble
 
@@ -47,6 +47,7 @@ class TestChainsCatalog(unittest.TestCase):
             ("exfiltration", sc._EXFIL), ("ransomware", sc._RANSOMWARE),
             ("restoration_inhibition", sc._RESTORE_INHIBIT),
             ("lateral_movement", sc._LATERAL), ("defense_evasion", sc._DEFENSE_EVASION),
+            ("discovery", sc._DISCOVERY),
         ):
             entry = by_id[cid]
             self.assertEqual(entry["technique"], const[0])
@@ -61,13 +62,13 @@ class TestChainsCatalog(unittest.TestCase):
         self.assertEqual(by_id["credential"]["technique"], sc.PARENT_TECHNIQUE)
 
     def test_catalog_covers_bus_wiring(self):
-        # Le bus execute CredentialAttackDetector + 7 detecteurs supplementaires = 8 chaines.
+        # Le bus execute CredentialAttackDetector + 8 detecteurs supplementaires = 9 chaines.
         # On verifie que chaque detecteur du bus a bien une entree de catalogue.
         import inspect
         src = inspect.getsource(sc.correlate_bus)
         for cls in ("ExfiltrationDetector", "RansomwareDetector", "RestorationInhibitionDetector",
                     "PrivilegeChainDetector", "LateralMovementDetector", "DefenseEvasionDetector",
-                    "FootholdDetector"):
+                    "FootholdDetector", "DiscoveryBurstDetector"):
             self.assertIn(cls, src)
         self.assertIn("CredentialAttackDetector", src)
 

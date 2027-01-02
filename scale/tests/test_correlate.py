@@ -831,3 +831,58 @@ class TestKillChainProgression(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _disc_cmd(tenant, host, command, ts):
+    """Enveloppe process/commande pour le detecteur de reconnaissance sur hote."""
+    env = _envelope(
+        "process", severity_id=3, time=None, message=command, feature="test",
+        tenant=tenant, raw={"command": command, "host": host},
+        mitre=None, tactic=None, rule_id="exec",
+        device={"hostname": host, "uid": None, "ip": None})
+    env["time_ms"] = ts
+    return env
+
+
+class TestDiscoveryBurst(unittest.TestCase):
+    """DiscoveryBurstDetector : >= 3 CATEGORIES distinctes de decouverte sur un meme hote dans
+    la fenetre -> detection T1087/TA0007. Categorie repetee ou hote different ne cumulent pas."""
+
+    def test_three_distinct_categories_trigger(self):
+        evs = [_disc_cmd("corp", "srv1", c, BASE_MS + i * SEC)
+               for i, c in enumerate(["whoami", "systeminfo", "ipconfig /all"])]
+        out = corr.correlate_discovery(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["finding"]["mitre"], "T1087")
+        self.assertEqual(out[0]["finding"]["tactic"], "TA0007")
+        self.assertEqual(out[0]["raw"]["categories"], ["comptes", "reseau", "systeme"])
+
+    def test_same_category_repeated_is_silent(self):
+        # Trois commandes de la MEME categorie (comptes) -> une seule categorie -> silencieux.
+        evs = [_disc_cmd("corp", "srv2", c, BASE_MS + i * SEC)
+               for i, c in enumerate(["whoami", "net user bob", "net localgroup admins"])]
+        self.assertEqual(corr.correlate_discovery(evs), [])
+
+    def test_two_categories_below_threshold(self):
+        evs = [_disc_cmd("corp", "srv3", c, BASE_MS + i * SEC)
+               for i, c in enumerate(["whoami", "ipconfig"])]
+        self.assertEqual(corr.correlate_discovery(evs), [])
+
+    def test_tenants_isolated_same_host_name(self):
+        evs = []
+        for i, c in enumerate(["whoami", "systeminfo", "netstat -an"]):
+            evs.append(_disc_cmd("ta", "host", c, BASE_MS + i * SEC))
+        evs.append(_disc_cmd("tb", "host", "whoami", BASE_MS))
+        out = corr.correlate_discovery(evs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["tenant"], "ta")
+
+    def test_window_expiry_prunes_old_categories(self):
+        # Categories etalees au-dela de la fenetre : jamais 3 en meme temps -> silencieux.
+        win = corr.DISCOVERY_WINDOW_SECONDS
+        evs = [
+            _disc_cmd("corp", "srv4", "whoami", BASE_MS),
+            _disc_cmd("corp", "srv4", "systeminfo", BASE_MS + (win + 10) * SEC),
+            _disc_cmd("corp", "srv4", "ipconfig", BASE_MS + 2 * (win + 10) * SEC),
+        ]
+        self.assertEqual(corr.correlate_discovery(evs), [])

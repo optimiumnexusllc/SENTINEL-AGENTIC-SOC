@@ -23,6 +23,13 @@
       ]
     },
     {
+      "id": "pb-discovery",
+      "title": "Reconnaissance sur hôte (cartographie avant la suite)",
+      "respondsTo": [
+        "discovery"
+      ]
+    },
+    {
       "id": "pb-exfiltration",
       "title": "Exfiltration de données",
       "respondsTo": [

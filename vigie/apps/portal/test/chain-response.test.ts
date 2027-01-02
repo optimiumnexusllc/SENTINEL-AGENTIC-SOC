@@ -18,6 +18,7 @@ describe('responseForChain', () => {
       ['privilege_chain', 'pb-privilege-escalation'],
       ['ransomware', 'pb-ransomware'],
       ['credential', 'pb-credential-access'],
+      ['discovery', 'pb-discovery'],
     ];
     cases.forEach(([chainId, playbookId]) => {
       expect(responseForChain(chain(chainId))?.id).toBe(playbookId);
@@ -28,7 +29,7 @@ describe('responseForChain', () => {
     expect(responseForChain(chain('restoration_inhibition'))?.id).toBe('pb-ransomware');
   });
 
-  it('les 8 chaînes ont désormais une réponse dédiée', () => {
+  it('les 9 chaînes ont désormais une réponse dédiée', () => {
     listCorrelationChains().forEach((c) => {
       expect(responseForChain(c)).not.toBeNull();
     });

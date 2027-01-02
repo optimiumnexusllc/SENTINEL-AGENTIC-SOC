@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "count": 8,
+  "count": 9,
   "chains": [
     {
       "id": "foothold",
@@ -53,6 +53,18 @@
       "tactic": "TA0006",
       "tactic_label": "Acces aux identifiants",
       "severity": "high"
+    },
+    {
+      "id": "discovery",
+      "label": "reconnaissance sur hote",
+      "technique": "T1087",
+      "techniques": [
+        "T1087"
+      ],
+      "rule_id": "discovery",
+      "tactic": "TA0007",
+      "tactic_label": "TA0007",
+      "severity": "medium"
     },
     {
       "id": "lateral_movement",

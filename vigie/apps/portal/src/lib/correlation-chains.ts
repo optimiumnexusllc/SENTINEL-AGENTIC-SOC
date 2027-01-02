@@ -10,7 +10,7 @@ import type { DetectionItem } from './types';
  * seule technique représentative), les ensembles étant disjoints. Pur et déterministe.
  */
 
-export type ChainSeverity = 'high' | 'critical';
+export type ChainSeverity = 'medium' | 'high' | 'critical';
 
 export interface CorrelationChain {
   id: string;
@@ -39,6 +39,13 @@ const DAYS_MONTH = 30;
 const WINDOW_7D = DAYS_WEEK * MS_PER_DAY;
 const WINDOW_30D = DAYS_MONTH * MS_PER_DAY;
 
+// Normalise la sévérité brute de l'export en une valeur du type fermé (défaut prudent : high).
+function toChainSeverity(raw: string): ChainSeverity {
+  if (raw === 'critical') return 'critical';
+  if (raw === 'medium') return 'medium';
+  return 'high';
+}
+
 const CHAINS: readonly CorrelationChain[] = chainsData.chains.map((c) => ({
   id: c.id,
   label: c.label,
@@ -47,7 +54,7 @@ const CHAINS: readonly CorrelationChain[] = chainsData.chains.map((c) => ({
   ruleId: c.rule_id,
   tactic: c.tactic,
   tacticLabel: c.tactic_label,
-  severity: c.severity === 'critical' ? 'critical' : 'high',
+  severity: toChainSeverity(c.severity),
 }));
 
 /** Les chaînes de corrélation, déjà ordonnées selon la kill-chain (amont → aval). */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { listCorrelationChains, chainCount, buildChainCoverage } from '@/lib/correlation-chains';
 import type { DetectionItem } from '@/lib/types';
 
-const EXPECTED_CHAINS = 8;
+const EXPECTED_CHAINS = 9;
 const TWO = 2;
 const THREE = 3;
 
@@ -14,7 +14,7 @@ function det(mitre: string | null): DetectionItem {
 }
 
 describe('correlation-chains', () => {
-  it('expose les 8 chaînes de corrélation', () => {
+  it('expose les 9 chaînes de corrélation', () => {
     expect(chainCount()).toBe(EXPECTED_CHAINS);
     expect(listCorrelationChains()).toHaveLength(EXPECTED_CHAINS);
   });
@@ -23,7 +23,7 @@ describe('correlation-chains', () => {
     listCorrelationChains().forEach((c) => {
       expect(c.technique.startsWith('T1')).toBe(true);
       expect(c.tactic.startsWith('TA')).toBe(true);
-      expect(['high', 'critical']).toContain(c.severity);
+      expect(['medium', 'high', 'critical']).toContain(c.severity);
       expect(c.label.length).toBeGreaterThan(0);
     });
   });

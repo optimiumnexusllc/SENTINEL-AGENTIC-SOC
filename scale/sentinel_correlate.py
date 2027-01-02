@@ -146,6 +146,39 @@ _LATERAL = ("T1021", "TA0008", "high", "deplacement lateral")
 DEFENSE_EVASION_WINDOW_SECONDS = 300
 DEFENSE_EVASION_MIN_ACTIONS = 2
 _DEFENSE_EVASION = ("T1562", "TA0005", "high", "alteration des defenses")
+
+# Rafale de reconnaissance sur hote : un operateur « mains sur le clavier » enchaine, sur un
+# MEME hote, plusieurs categories DISTINCTES de commandes de decouverte (comptes, systeme,
+# reseau, processus, partages/AD) dans une courte fenetre -- signature d'une reconnaissance
+# locale active (TA0007), au-dela d'une commande isolee d'administration. Reconnu par phrase
+# de commande ; on compte les CATEGORIES distinctes (deux commandes de la meme categorie ne
+# comptent qu'une), comme pour l'alteration des defenses.
+DISCOVERY_WINDOW_SECONDS = 300
+DISCOVERY_MIN_ACTIONS = 3
+_DISCOVERY = ("T1087", "TA0007", "medium", "reconnaissance sur hote")
+_DISCOVERY_ACTIONS = (
+    ("whoami", "comptes"),
+    ("net user", "comptes"),
+    ("net group", "comptes"),
+    ("net localgroup", "comptes"),
+    ("getent passwd", "comptes"),
+    ("systeminfo", "systeme"),
+    ("uname -a", "systeme"),
+    ("hostnamectl", "systeme"),
+    ("ipconfig", "reseau"),
+    ("ifconfig", "reseau"),
+    ("ip addr", "reseau"),
+    ("route print", "reseau"),
+    ("arp -a", "reseau"),
+    ("netstat", "connexions"),
+    ("ss -", "connexions"),
+    ("tasklist", "processus"),
+    ("ps aux", "processus"),
+    ("ps -ef", "processus"),
+    ("net view", "partages/ad"),
+    ("nltest", "partages/ad"),
+    ("dsquery", "partages/ad"),
+)
 _EVASION_ACTIONS = (
     ("ufw disable", "pare-feu ufw desactive"),
     ("netsh advfirewall set allprofiles state off", "pare-feu windows desactive"),
@@ -227,6 +260,8 @@ CORRELATION_CHAINS = (
      "rule_id": "ransomware", "techniques": (_RANSOMWARE[0],)},
     {"id": "restoration_inhibition", **_chain4(_RESTORE_INHIBIT),
      "rule_id": "ransomware", "techniques": (_RESTORE_INHIBIT[0],)},
+    {"id": "discovery", **_chain4(_DISCOVERY),
+     "rule_id": "discovery", "techniques": (_DISCOVERY[0],)},
 )
 
 
@@ -409,6 +444,26 @@ def _evasion_signal(env):
         return None
     tenant = str(env.get("tenant") or "default")
     return (tenant, host, int(ts), action)
+
+
+def _discovery_signal(env):
+    """(tenant, hote, ts_ms, categorie) si l'evenement porte une commande de DECOUVERTE,
+    en renvoyant la CATEGORIE distincte (comptes, systeme, reseau, connexions, processus,
+    partages/ad). Sinon None. Deux commandes d'une meme categorie ne comptent qu'une."""
+    if not isinstance(env, dict):
+        return None
+    ts = env.get("time_ms")
+    host = _host_value(env)
+    if ts is None or host is None:
+        return None
+    cmd = _command_text(env.get("raw"))
+    if not cmd:
+        return None
+    category = next((label for phrase, label in _DISCOVERY_ACTIONS if phrase in cmd), None)
+    if category is None:
+        return None
+    tenant = str(env.get("tenant") or "default")
+    return (tenant, host, int(ts), category)
 
 
 def _foothold_signal(env):
@@ -888,6 +943,60 @@ class DefenseEvasionDetector:
             observables=_dedupe_observables([("host", host)]))
 
 
+class DiscoveryBurstDetector:
+    """Detecteur a fenetre glissante par (tenant, hote). `observe(env)` renvoie la liste
+    (0 ou 1) des detections T1087/TA0007 declenchees par cet evenement.
+
+    On ne derive la reconnaissance sur hote que lorsqu'un MEME hote cumule un nombre de
+    CATEGORIES de decouverte DISTINCTES (comptes, systeme, reseau, connexions, processus,
+    partages/AD) superieur au seuil dans la fenetre. Une seule commande, ou plusieurs de la
+    meme categorie, ne declenchent pas : c'est l'enchainement de categories distinctes qui
+    signe une reconnaissance active « mains sur le clavier »."""
+
+    def __init__(self, window_seconds=DISCOVERY_WINDOW_SECONDS, min_actions=DISCOVERY_MIN_ACTIONS):
+        self.window_ms = int(window_seconds) * _MS
+        self.min_actions = int(min_actions)
+        self._win = {}
+        self._emitted = {}
+
+    def observe(self, env):
+        sig = _discovery_signal(env)
+        if sig is None:
+            return []
+        tenant, host, ts, category = sig
+        key = (tenant, host)
+        win = self._win.setdefault(key, deque())
+        win.append((ts, category))
+        horizon = ts - self.window_ms
+        while win and win[0][0] < horizon:
+            win.popleft()
+        if not win:
+            self._emitted.pop(key, None)
+            return []
+        distinct = {c for _, c in win}
+        if len(distinct) < self.min_actions:
+            return []
+        if self._emitted.get(key):
+            return []                     # une seule detection par salve et par hote
+        self._emitted[key] = True
+        return [self._detection(tenant, host, ts, sorted(distinct), first_ms=win[0][0])]
+
+    def _detection(self, tenant, host, ts, categories, first_ms=None):
+        window_s = self.window_ms // _MS
+        technique, tactic, sev, label = _DISCOVERY
+        joined = ", ".join(categories)
+        msg = (f"Correlation {label} : {host} -> {len(categories)} categories de decouverte "
+               f"en {window_s}s ({joined})")
+        return _envelope(
+            "process", severity_id=_sev(sev), time=ts, message=msg,
+            feature="Correlation", tenant=tenant,
+            raw={"pattern": label, "host": host, "categories": categories,
+                 "window_seconds": window_s, **_seen(first_ms if first_ms is not None else ts, ts)},
+            mitre=technique, tactic=tactic, rule_id="discovery",
+            device={"hostname": host, "uid": None, "ip": None},
+            observables=_dedupe_observables([("host", host)]))
+
+
 class FootholdDetector:
     """Detecteur a fenetre glissante par (tenant, hote). `observe(env)` renvoie la liste
     (0 ou 1) des detections de chaine execution->persistance declenchees par cet evenement.
@@ -963,6 +1072,16 @@ def correlate_defense_evasion(envelopes, **kwargs):
     """Rejoue une sequence d'enveloppes dans un detecteur d'alteration des defenses neuf et
     renvoie toutes les detections T1562 derivees, dans l'ordre de declenchement."""
     det = DefenseEvasionDetector(**kwargs)
+    out = []
+    for env in envelopes:
+        out.extend(det.observe(env))
+    return out
+
+
+def correlate_discovery(envelopes, **kwargs):
+    """Rejoue une sequence d'enveloppes dans un detecteur de reconnaissance sur hote neuf et
+    renvoie toutes les detections T1087/TA0007 derivees, dans l'ordre de declenchement."""
+    det = DiscoveryBurstDetector(**kwargs)
     out = []
     for env in envelopes:
         out.extend(det.observe(env))
@@ -1047,7 +1166,7 @@ def correlate_bus(bus, group="correlator", source=EVENTS_TOPIC, dest=DETECTIONS_
         detectors = (ExfiltrationDetector(), RansomwareDetector(),
                      RestorationInhibitionDetector(), PrivilegeChainDetector(),
                      LateralMovementDetector(), DefenseEvasionDetector(),
-                     FootholdDetector())
+                     FootholdDetector(), DiscoveryBurstDetector())
         published, last_off = 0, cons.committed()
         for off, rec in records:
             v = rec.get("v")

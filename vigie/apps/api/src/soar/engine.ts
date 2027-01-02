@@ -130,6 +130,21 @@ const CATALOG: PlaybookSpec[] = [
     ],
   },
   {
+    id: 'pb-discovery',
+    title: 'Reconnaissance sur hôte (cartographie avant la suite)',
+    respondsTo: ['discovery'],
+    trigger: (c) => c.kind === 'incident' && c.ruleGroups.includes('discovery'),
+    // Réponse MESURÉE : une rafale de reconnaissance révèle une intention, pas encore un
+    // impact — on renforce la surveillance et on collecte, sans confinement (le confinement
+    // sur simple recon serait disproportionné). Toutes les actions sont sans effet (auto).
+    actions: [
+      { kind: 'raise_monitoring', description: 'Renforcer la surveillance de l’hôte (collecte accrue)', risk: 'low' },
+      { kind: 'collect_host_inventory', description: 'Collecter l’inventaire de l’hôte (comptes, services, connexions)', risk: 'low' },
+      { kind: 'open_ticket', description: 'Ouvrir un ticket d’investigation', risk: 'low' },
+      { kind: 'notify_csirt', description: 'Notifier le CSIRT interne (reconnaissance détectée)', risk: 'low' },
+    ],
+  },
+  {
     id: 'pb-exfiltration',
     title: 'Exfiltration de données',
     respondsTo: ['T1041'],

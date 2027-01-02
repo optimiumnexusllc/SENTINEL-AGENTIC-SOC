@@ -13,6 +13,13 @@ function chainClass(row: ChainCoverageRow): string {
   return 'chain';
 }
 
+// Libellé lisible de la criticité (le sens passe par le texte, pas la couleur seule — WCAG).
+function severityLabel(row: ChainCoverageRow): string {
+  if (row.severity === 'critical') return 'Critique';
+  if (row.severity === 'medium') return 'Moyenne';
+  return 'Élevée';
+}
+
 // Total observé, avec le détail par fenêtre (7/30 j) quand il existe. Tiret si aucune détection.
 function countLabel(row: ChainCoverageRow): string {
   if (row.count === NONE) return EM_DASH;
@@ -56,7 +63,7 @@ export function CorrelationChainsPanel({ detections }: { detections?: readonly D
                 {countLabel(c)}
               </span>
             ) : (
-              <span className="chain-severity">{c.severity === 'critical' ? 'Critique' : 'Élevée'}</span>
+              <span className="chain-severity">{severityLabel(c)}</span>
             )}
           </li>
         ))}
