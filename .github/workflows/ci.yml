@@ -176,6 +176,11 @@ jobs:
           python3 -I scale/sentinel_scale.py chains --from-bus --tenant corp --json \
             | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['from_bus'] and d['bus_records']==1 and any(c['id']=='discovery' and c['active'] for c in d['chains']), d" \
             || { echo "sentinel-scale chains --from-bus : lecture du bus invalide"; exit 1; }
+          # Vue plateforme : un second tenant, puis agregation sur tous les topics detections.*.
+          python3 -I -c "import os,sys; sys.path.insert(0,'scale'); import sentinel_bus; b=sentinel_bus.Bus(cfg={'BUS_DIR':os.environ['BUS_DIR'],'BUS_BACKEND':'file'}); b.publish('detections',{'finding':{'mitre':'T1041'},'tenant':'acme','time':1700000000000},tenant='acme')"
+          python3 -I scale/sentinel_scale.py chains --from-bus --all-tenants --json \
+            | python3 -I -c "import sys,json; d=json.load(sys.stdin); assert d['all_tenants'] and d['bus_records']==2 and d['tenants']==['acme','corp'] and {c['id'] for c in d['chains'] if c['active']}=={'discovery','exfiltration'}, d" \
+            || { echo "sentinel-scale chains --all-tenants : agregation plateforme invalide"; exit 1; }
 
       - name: Content pack — modules compile & tests
         run: |

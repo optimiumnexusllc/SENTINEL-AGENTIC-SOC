@@ -235,3 +235,93 @@ class TestScaleChainsFromBus(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with redirect_stdout(io.StringIO()):
                 cli.cmd_chains(args)
+
+
+class TestScaleChainsAllTenants(unittest.TestCase):
+    """`chains --from-bus --all-tenants` agrege la couverture sur tous les topics detections.*."""
+
+    def setUp(self):
+        import tempfile
+        import sentinel_bus
+        self._dir = tempfile.mkdtemp(prefix="sc_bus_mt_")
+        self._prev = os.environ.get("BUS_DIR")
+        os.environ["BUS_DIR"] = self._dir
+        self._bus = sentinel_bus.Bus(cfg={"BUS_DIR": self._dir, "BUS_BACKEND": "file"})
+
+    def tearDown(self):
+        import shutil
+        if self._prev is None:
+            os.environ.pop("BUS_DIR", None)
+        else:
+            os.environ["BUS_DIR"] = self._prev
+        shutil.rmtree(self._dir, ignore_errors=True)
+
+    def _publish(self, tenant, mitre, time_ms=1_700_000_000_000):
+        self._bus.publish("detections", {"finding": {"mitre": mitre}, "tenant": tenant, "time": time_ms},
+                          tenant=tenant)
+
+    def _run(self, json_mode=True):
+        args = _Args(json=json_mode)
+        args.from_bus = True
+        args.all_tenants = True
+        args.tenant = None
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.cmd_chains(args)
+        return buf.getvalue()
+
+    def test_aggregates_across_tenants(self):
+        import json
+        self._publish("corp", "T1087")
+        self._publish("acme", "T1041")
+        out = json.loads(self._run())
+        self.assertTrue(out["all_tenants"])
+        self.assertEqual(out["bus_records"], 2)
+        self.assertEqual(out["tenants"], ["acme", "corp"])
+        active = {c["id"] for c in out["chains"] if c["active"]}
+        self.assertEqual(active, {"discovery", "exfiltration"})
+
+    def test_sums_same_chain_across_tenants(self):
+        import json
+        self._publish("corp", "T1087")
+        self._publish("acme", "T1087")
+        out = json.loads(self._run())
+        disc = next(c for c in out["chains"] if c["id"] == "discovery")
+        self.assertEqual(disc["count"], 2)
+
+    def test_ignores_dlq_topics(self):
+        import json
+        self._publish("corp", "T1087")
+        # un message en DLQ ne doit pas etre compte comme une detection
+        self._bus.dead_letter(__import__("sentinel_bus").topic_for("detections", "corp"),
+                              {"finding": {"mitre": "T1041"}, "tenant": "corp"}, "boom")
+        out = json.loads(self._run())
+        self.assertEqual(out["bus_records"], 1)
+        active = {c["id"] for c in out["chains"] if c["active"]}
+        self.assertEqual(active, {"discovery"})
+
+    def test_empty_bus_degrades_honestly(self):
+        import json
+        out = json.loads(self._run())
+        self.assertTrue(out["all_tenants"])
+        self.assertEqual(out["bus_records"], 0)
+        self.assertEqual(out["tenants"], [])
+        self.assertEqual(out["active_count"], 0)
+
+    def test_all_tenants_requires_from_bus(self):
+        args = _Args()
+        args.all_tenants = True
+        args.from_bus = False
+        args.tenant = None
+        with self.assertRaises(SystemExit):
+            with redirect_stdout(io.StringIO()):
+                cli.cmd_chains(args)
+
+    def test_all_tenants_excludes_tenant(self):
+        args = _Args()
+        args.all_tenants = True
+        args.from_bus = True
+        args.tenant = "corp"
+        with self.assertRaises(SystemExit):
+            with redirect_stdout(io.StringIO()):
+                cli.cmd_chains(args)

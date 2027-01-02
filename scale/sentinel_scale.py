@@ -9,6 +9,7 @@ Commandes :
   status                      carte des capacites (couche, backend, etat)
   chains [--detections F]     inventaire des chaines XDR ; couverture observee (fichier)
   chains --from-bus --tenant  couverture observee lue sur le bus (detections.<tenant>)
+  chains --from-bus --all-tenants  couverture plateforme agregee (tous les tenants)
   bus stats                   topics, offsets, taille, lag, DLQ
   bus tail <topic> [-n N]     derniers N enregistrements d'un topic
   bus replay <topic> [...]    rejeu (par temps/offset, ou depuis une DLQ)
@@ -128,13 +129,50 @@ def _read_bus_detections(tenant):
     return [d for d in dets if isinstance(d, dict)], head
 
 
+_DETECTIONS_PREFIX = "detections."
+_DLQ_SUFFIX = ".dlq"
+
+
+def _read_bus_all_detections():
+    """Lit les detections de TOUS les topics detections.<tenant> du bus (vue plateforme).
+    Renvoie (liste d'enveloppes, nombre total d'enregistrements, liste triee des tenants).
+    Les topics DLQ sont ignores. Aucun topic -> ([], 0, [])."""
+    bus = _bus()
+    dets = []
+    total = 0
+    tenants = set()
+    for topic in bus.topics():
+        if not topic.startswith(_DETECTIONS_PREFIX) or topic.endswith(_DLQ_SUFFIX):
+            continue
+        head = bus.backend.head(topic)
+        if head <= 0:
+            continue
+        tenants.add(topic[len(_DETECTIONS_PREFIX):])
+        for _off, rec in bus.backend.read(topic, from_offset=0, max_records=head):
+            if isinstance(rec, dict) and isinstance(rec.get("v"), dict):
+                dets.append(rec["v"])
+                total += 1
+    return dets, total, sorted(tenants)
+
+
 def cmd_chains(args):
     """Inventaire des chaines de correlation XDR du moteur Scale, ordonne selon la
     kill-chain ATT&CK. Meme source que le portail (export_correlation_chains.build) :
     aucune derive possible entre la console et la vue analyste. Avec --detections, superpose
     la couverture OBSERVEE d'un tenant (memes semantiques que buildChainCoverage du portail)."""
-    bus_records = None
-    if getattr(args, "from_bus", False):
+    all_tenants = getattr(args, "all_tenants", False)
+    if all_tenants and not getattr(args, "from_bus", False):
+        raise SystemExit("chains --all-tenants : valable uniquement avec --from-bus")
+    if all_tenants and args.tenant:
+        raise SystemExit("chains : --all-tenants et --tenant sont mutuellement exclusifs")
+    if getattr(args, "from_bus", False) and all_tenants:
+        dets, bus_records, tenants = _read_bus_all_detections()
+        data = export_correlation_chains.coverage(dets, tenant=None)
+        data["from_bus"] = True
+        data["all_tenants"] = True
+        data["bus_records"] = bus_records
+        data["tenants"] = tenants
+    elif getattr(args, "from_bus", False):
         if not args.tenant:
             raise SystemExit("chains --from-bus : --tenant <id> requis (topic detections.<tenant>)")
         dets, bus_records = _read_bus_detections(args.tenant)
@@ -150,7 +188,11 @@ def cmd_chains(args):
         print(json.dumps(data, ensure_ascii=False, indent=2))
         return
     observed = data.get("observed", False)
-    if observed:
+    if observed and data.get("all_tenants"):
+        nb = len(data.get("tenants", []))
+        print(f"{C['b']}SENTINEL-AGENTIC-SOC — Couverture detection XDR (plateforme){C['r']} "
+              f"({data['active_count']} active(s) sur {data['count']} · {nb} tenant(s))\n")
+    elif observed:
         scope = f" · tenant {data['tenant']}" if data.get("tenant") else ""
         print(f"{C['b']}SENTINEL-AGENTIC-SOC — Couverture detection XDR{C['r']} "
               f"({data['active_count']} active(s) sur {data['count']}{scope})\n")
@@ -172,7 +214,15 @@ def cmd_chains(args):
         if techs != c["technique"]:
             print(f"      {C['dim']}techniques : {techs}{C['r']}")
     if observed:
-        if data.get("from_bus"):
+        if data.get("all_tenants"):
+            tenants = data.get("tenants", [])
+            rec = data.get("bus_records", 0)
+            who = ", ".join(tenants) if tenants else "aucun"
+            src = (f"agrege sur tout le bus : {rec} detection(s) de {len(tenants)} tenant(s) ({who})"
+                   if rec else "aucune detection sur le bus (aucun topic detections.*) — "
+                   "couverture a zero, rien masque")
+            print(f"\n{C['dim']}Source : {src}.{C['r']}")
+        elif data.get("from_bus"):
             rec = data.get("bus_records", 0)
             src = (f"lu sur le bus : {rec} detection(s) (topic detections.{data.get('tenant')})"
                    if rec else f"bus vide pour ce tenant (topic detections.{data.get('tenant')}) — "
@@ -386,6 +436,8 @@ def build_parser():
     src.add_argument("--detections", help="JSONL de detections (fichier ou -) : superpose la couverture observee")
     src.add_argument("--from-bus", action="store_true",
                      help="lit les detections du bus (topic detections.<tenant>) ; requiert --tenant")
+    ch.add_argument("--all-tenants", action="store_true",
+                    help="avec --from-bus : agrege la couverture sur tous les topics detections.*")
     ch.set_defaults(func=cmd_chains)
 
     bus = sub.add_parser("bus", help="operations sur le bus semantique")
